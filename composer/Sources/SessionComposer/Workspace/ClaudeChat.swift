@@ -1,0 +1,225 @@
+import Foundation
+import Observation
+
+struct ChatItem: Identifiable {
+    enum Kind { case user, assistant, tool, notice }
+    let id = UUID()
+    let kind: Kind
+    var text: String
+    var toolID: String?
+    var toolName = ""
+    var input: [String: Any] = [:]
+    var output: String?
+    var failed = false
+}
+
+/// A tool call (or a question) waiting for the user's answer.
+struct ApprovalRequest: Identifiable {
+    let id: String
+    let toolName: String
+    let input: [String: Any]
+    let suggestions: [Any]
+}
+
+/// Drives one `claude -p` process over stream-json, replacing the terminal UI.
+@MainActor
+@Observable
+final class ClaudeChat: AgentChat {
+    private(set) var items: [ChatItem] = []
+    private(set) var approvals: [ApprovalRequest] = []
+    private(set) var busy = false
+    private(set) var ended = false
+
+    @ObservationIgnored private let process = Process()
+    @ObservationIgnored private let input = Pipe()
+    @ObservationIgnored private var buffer = Data()
+    @ObservationIgnored private var errorTail = ""
+    @ObservationIgnored private var streamedMessages = Set<String>()
+
+    init(agent: AgentID, directory: String, arguments: [String], prompt: String) {
+        let binary = ExecutableLocator.find("claude") ?? "claude"
+        let command = agent.executablePrefix.dropLast() + [SessionLauncher.quote(binary)]
+        let flags = ["-p", "--input-format", "stream-json", "--output-format", "stream-json",
+                     "--verbose", "--include-partial-messages",
+                     "--permission-prompts", "host", "--permission-prompt-tool", "stdio"]
+        let words = command + (flags + arguments).map(SessionLauncher.quote)
+
+        // A login shell, so hooks and tools see the same PATH as in a terminal.
+        process.executableURL = URL(fileURLWithPath: "/bin/zsh")
+        process.arguments = ["-lc", "exec " + words.joined(separator: " ")]
+        process.currentDirectoryURL = URL(fileURLWithPath: directory)
+
+        let output = Pipe(), errors = Pipe()
+        process.standardInput = input
+        process.standardOutput = output
+        process.standardError = errors
+        // Writing to a process that already exited must not kill the app.
+        _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+
+        // The main queue is FIFO, so chunks and the final EOF stay in order.
+        output.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            if data.isEmpty { handle.readabilityHandler = nil }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.receive(data) } }
+        }
+        errors.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            if data.isEmpty { handle.readabilityHandler = nil; return }
+            let text = String(decoding: data, as: UTF8.self)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.errorTail = String((self.errorTail + text).suffix(2000))
+                }
+            }
+        }
+
+        do {
+            try process.run()
+            write(["type": "control_request", "request_id": UUID().uuidString,
+                   "request": ["subtype": "initialize"]])
+            send(prompt)
+        } catch {
+            ended = true
+            notice("Could not start Claude: \(error.localizedDescription)")
+        }
+    }
+
+    func send(_ text: String) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !ended else { return }
+        items.append(ChatItem(kind: .user, text: text))
+        busy = true
+        write(["type": "user", "message": ["role": "user", "content": text]])
+    }
+
+    func interrupt() {
+        write(["type": "control_request", "request_id": UUID().uuidString,
+               "request": ["subtype": "interrupt"]])
+    }
+
+    func stop() {
+        if process.isRunning { process.terminate() }
+    }
+
+    func allow(_ request: ApprovalRequest, always: Bool, answers: [String: String]?) {
+        var updated = request.input
+        if let answers { updated["answers"] = answers }
+        var response: [String: Any] = ["behavior": "allow", "updatedInput": updated]
+        if always { response["updatedPermissions"] = request.suggestions }
+        respond(request, response)
+    }
+
+    func deny(_ request: ApprovalRequest) {
+        respond(request, ["behavior": "deny", "message": "The user denied this action."])
+    }
+
+    private func respond(_ request: ApprovalRequest, _ response: [String: Any]) {
+        approvals.removeAll { $0.id == request.id }
+        write(["type": "control_response",
+               "response": ["subtype": "success", "request_id": request.id, "response": response]])
+    }
+
+    private func write(_ object: [String: Any]) {
+        guard var data = try? JSONSerialization.data(withJSONObject: object) else { return }
+        data.append(0x0A)
+        try? input.fileHandleForWriting.write(contentsOf: data)
+    }
+
+    private func notice(_ text: String) {
+        items.append(ChatItem(kind: .notice, text: text))
+    }
+
+    private func receive(_ data: Data) {
+        if data.isEmpty { return finish() }
+        buffer.append(data)
+        while let newline = buffer.firstIndex(of: 0x0A) {
+            let line = buffer[buffer.startIndex..<newline]
+            if let message = try? JSONSerialization.jsonObject(with: line) as? [String: Any] {
+                handle(message)
+            }
+            buffer.removeSubrange(buffer.startIndex...newline)
+        }
+    }
+
+    private func finish() {
+        guard !ended else { return }
+        ended = true
+        busy = false
+        approvals = []
+        let detail = errorTail.trimmingCharacters(in: .whitespacesAndNewlines)
+        notice(detail.isEmpty ? "Session ended." : "Session ended.\n\(detail)")
+    }
+
+    private func handle(_ message: [String: Any]) {
+        // Subagent traffic stays inside its parent's tool card.
+        let nested = message["parent_tool_use_id"] is String
+        let body = message["message"] as? [String: Any]
+
+        switch message["type"] as? String {
+        case "stream_event" where !nested:
+            guard let event = message["event"] as? [String: Any] else { return }
+            if event["type"] as? String == "message_start",
+               let id = (event["message"] as? [String: Any])?["id"] as? String {
+                streamedMessages.insert(id)
+            } else if event["type"] as? String == "content_block_start",
+                      (event["content_block"] as? [String: Any])?["type"] as? String == "text" {
+                items.append(ChatItem(kind: .assistant, text: ""))
+            } else if let delta = event["delta"] as? [String: Any], let text = delta["text"] as? String,
+                      let last = items.indices.last, items[last].kind == .assistant {
+                items[last].text += text
+            }
+
+        case "assistant" where !nested:
+            // Local commands such as /cost reply without streaming first.
+            let streamed = (body?["id"] as? String).map(streamedMessages.contains) ?? false
+            for block in body?["content"] as? [[String: Any]] ?? [] {
+                if block["type"] as? String == "tool_use" {
+                    var item = ChatItem(kind: .tool, text: "")
+                    item.toolID = block["id"] as? String
+                    item.toolName = block["name"] as? String ?? "Tool"
+                    item.input = block["input"] as? [String: Any] ?? [:]
+                    items.append(item)
+                } else if !streamed, let text = block["text"] as? String {
+                    items.append(ChatItem(kind: .assistant, text: text))
+                }
+            }
+
+        case "user" where !nested:
+            for block in body?["content"] as? [[String: Any]] ?? [] {
+                guard block["type"] as? String == "tool_result",
+                      let id = block["tool_use_id"] as? String,
+                      let index = items.lastIndex(where: { $0.toolID == id }) else { continue }
+                if let text = block["content"] as? String {
+                    items[index].output = text
+                } else {
+                    let parts = block["content"] as? [[String: Any]] ?? []
+                    items[index].output = parts.compactMap { $0["text"] as? String }.joined(separator: "\n")
+                }
+                items[index].failed = block["is_error"] as? Bool ?? false
+            }
+
+        case "control_request":
+            guard let id = message["request_id"] as? String,
+                  let request = message["request"] as? [String: Any],
+                  request["subtype"] as? String == "can_use_tool" else { return }
+            approvals.append(ApprovalRequest(id: id,
+                                             toolName: request["tool_name"] as? String ?? "Tool",
+                                             input: request["input"] as? [String: Any] ?? [:],
+                                             suggestions: request["permission_suggestions"] as? [Any] ?? []))
+
+        case "control_cancel_request":
+            approvals.removeAll { $0.id == message["request_id"] as? String }
+
+        case "result":
+            busy = false
+            approvals = []
+            if message["is_error"] as? Bool == true {
+                notice(message["result"] as? String ?? "The turn stopped before finishing.")
+            }
+
+        default:
+            break
+        }
+    }
+}
