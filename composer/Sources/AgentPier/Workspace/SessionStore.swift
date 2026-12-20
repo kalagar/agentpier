@@ -5,21 +5,35 @@ import Observation
 @Observable
 final class Session: Identifiable {
     let id = UUID()
-    let title: String
-    let agent: AgentID
-    let project: Project
+    private let fixedAgent: AgentID?
+    private let fixedProject: Project?
+    /// Agent/model/effort/project choices of a session that has not started yet.
+    let setup: ComposerModel?
     /// Set for terminal sessions; nil when `chat` drives a native view.
     let scriptPath: String?
     let chat: (any AgentChat)?
     var terminalEnded = false
     var ended: Bool { chat?.ended ?? terminalEnded }
 
-    init(title: String, agent: AgentID, project: Project,
-         scriptPath: String? = nil, chat: (any AgentChat)? = nil) {
-        self.title = title
-        self.agent = agent
-        self.project = project
+    var agent: AgentID { setup?.agent ?? fixedAgent ?? .fallback }
+    var project: Project? { setup?.project ?? fixedProject }
+    var title: String { project?.name ?? "New session" }
+    /// Options can only change until the first message starts the agent.
+    var locked: Bool { (chat as? DeferredChat)?.started ?? true }
+
+    init(agent: AgentID, project: Project, scriptPath: String? = nil, chat: (any AgentChat)? = nil) {
+        fixedAgent = agent
+        fixedProject = project
+        setup = nil
         self.scriptPath = scriptPath
+        self.chat = chat
+    }
+
+    init(setup: ComposerModel, chat: DeferredChat) {
+        fixedAgent = nil
+        fixedProject = nil
+        self.setup = setup
+        scriptPath = nil
         self.chat = chat
     }
 }
@@ -29,6 +43,8 @@ final class Session: Identifiable {
 final class SessionStore {
     var sessions: [Session] = []
     var selection: UUID?
+
+    var selected: Session? { sessions.first { $0.id == selection } }
 
     func add(_ session: Session) {
         sessions.append(session)
@@ -41,4 +57,37 @@ final class SessionStore {
         sessions.remove(at: index)
         if selection == session.id { selection = sessions.last?.id }
     }
+}
+
+/// A chat whose agent process starts with the first message, so the options
+/// in the side panel can still change until then.
+@MainActor
+@Observable
+final class DeferredChat: AgentChat {
+    private var inner: (any AgentChat)?
+    private var failures: [ChatItem] = []
+    @ObservationIgnored private let make: (String) throws -> any AgentChat
+
+    init(make: @escaping (String) throws -> any AgentChat) { self.make = make }
+
+    var started: Bool { inner != nil }
+    var items: [ChatItem] { failures + (inner?.items ?? []) }
+    var approvals: [ApprovalRequest] { inner?.approvals ?? [] }
+    var busy: Bool { inner?.busy ?? false }
+    var ended: Bool { inner?.ended ?? false }
+
+    func send(_ text: String) {
+        if let inner { return inner.send(text) }
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        do { inner = try make(text) } catch {
+            failures = [ChatItem(kind: .notice, text: error.localizedDescription)]
+        }
+    }
+
+    func interrupt() { inner?.interrupt() }
+    func stop() { inner?.stop() }
+    func allow(_ request: ApprovalRequest, always: Bool, answers: [String: String]?) {
+        inner?.allow(request, always: always, answers: answers)
+    }
+    func deny(_ request: ApprovalRequest) { inner?.deny(request) }
 }

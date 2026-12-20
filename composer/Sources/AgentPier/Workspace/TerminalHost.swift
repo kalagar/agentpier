@@ -15,7 +15,7 @@ struct TerminalHost: NSViewRepresentable {
         view.font = NSFont(name: "JetBrainsMono-Regular", size: 13)
             ?? .monospacedSystemFont(ofSize: 13, weight: .regular)
         view.startProcess(executable: "/bin/zsh", args: ["-l", session.scriptPath ?? ""],
-                          currentDirectory: session.project.path)
+                          currentDirectory: session.project?.path ?? NSHomeDirectory())
         return view
     }
 

@@ -75,6 +75,11 @@ struct ChatView: View {
                 // Return sends; Option-Return inserts a new line.
                 .onSubmit(send)
                 .disabled(chat.ended)
+            Button("Dictate", systemImage: "mic") {
+                NSApp.sendAction(Selector(("startDictation:")), to: nil, from: nil)
+            }
+            .disabled(chat.ended)
+            .help("Dictate")
             if chat.busy {
                 Button("Stop", systemImage: "stop.circle.fill", action: chat.interrupt)
             } else {

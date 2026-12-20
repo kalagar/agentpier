@@ -7,7 +7,6 @@ import SwiftUI
 final class WorkspaceController: NSObject, NSWindowDelegate {
     private let store = SessionStore()
     private var window: NSWindow?
-    private var composerWindow: ComposerWindow?
     private var settingsWindow: NSWindow?
 
     func start() {
@@ -27,34 +26,29 @@ final class WorkspaceController: NSObject, NSWindowDelegate {
         NSApp.activate()
     }
 
+    /// ⌘N / +: open a session at once. Its options sit in a side column and the
+    /// agent starts with the first message.
     @objc func newSession() {
-        if let composerWindow { composerWindow.makeKeyAndOrderFront(nil); return }
-        let model = ComposerModel(agent: nil)
-        model.onLaunch = { [weak self] request in
-            guard request.project.exists else {
-                throw LaunchError.projectMissing(request.project.abbreviatedPath)
-            }
-            let provider = request.agent.provider
-            let arguments = Providers.provider(for: provider)
-                .launchArguments(model: request.model, effort: request.effort)
-            let chat: any AgentChat = provider == .claude
-                ? ClaudeChat(agent: request.agent, directory: request.project.path,
-                             arguments: arguments, prompt: request.prompt)
-                : CodexChat(agent: request.agent, directory: request.project.path,
-                            arguments: arguments, prompt: request.prompt)
-            self?.store.add(Session(title: request.project.name, agent: request.agent,
-                                    project: request.project, chat: chat))
+        let setup = ComposerModel(agent: nil)
+        setup.onBrowse = { [weak self, weak setup] in if let setup { self?.browse(setup) } }
+        let chat = DeferredChat { [weak setup] prompt in
+            guard let setup, let project = setup.project else { throw SetupError(message: "Select a project folder") }
+            if let issue = setup.blockingIssue { throw SetupError(message: issue) }
+            let agent = setup.agent
+            let arguments = Providers.provider(for: agent.provider)
+                .launchArguments(model: setup.model, effort: setup.effort)
+            setup.store.recordLaunch(agent: agent, project: project.path,
+                                     preference: LaunchPreference(model: setup.model, effort: setup.effort))
+            return agent.provider == .claude
+                ? ClaudeChat(agent: agent, directory: project.path, arguments: arguments, prompt: prompt)
+                : CodexChat(agent: agent, directory: project.path, arguments: arguments, prompt: prompt)
         }
-        model.onFinished = { [weak self] _ in self?.composerWindow?.close() }
-        model.onBrowse = { [weak self] in self?.browse(model) }
+        store.add(Session(setup: setup, chat: chat))
+    }
 
-        let composer = ComposerWindow(model: model)
-        composer.delegate = self
-        composer.contentView = NSHostingView(rootView: ComposerView(model: model))
-        composer.setContentSize(NSSize(width: 880, height: 680))
-        composer.center()
-        composer.makeKeyAndOrderFront(nil)
-        composerWindow = composer
+    private struct SetupError: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
     }
 
     @objc func showSettings() {
@@ -73,29 +67,26 @@ final class WorkspaceController: NSObject, NSWindowDelegate {
     private func signIn(_ agent: AgentID) {
         guard let script = try? SessionLauncher.stageLogin(agent) else { return }
         let home = Project(path: FileManager.default.homeDirectoryForCurrentUser.path, lastOpened: nil, isFavorite: false)
-        store.add(Session(title: "Sign in", agent: agent, project: home, scriptPath: script.path))
+        store.add(Session(agent: agent, project: home, scriptPath: script.path))
         window?.makeKeyAndOrderFront(nil)
     }
 
     func windowWillClose(_ notification: Notification) {
-        let closing = notification.object as? NSWindow
-        if closing === composerWindow { composerWindow = nil }
-        if closing === settingsWindow { settingsWindow = nil }
+        if notification.object as? NSWindow === settingsWindow { settingsWindow = nil }
     }
 
     private func browse(_ model: ComposerModel) {
-        guard let composerWindow else { return }
+        guard let window else { return }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
         panel.prompt = "Select"
         panel.message = "Choose a project folder"
-        panel.beginSheetModal(for: composerWindow) { response in
+        panel.beginSheetModal(for: window) { response in
             guard response == .OK, let url = panel.url else { return }
             Task { @MainActor in
                 model.selectFolder(url)
-                model.promptFocusToken += 1
             }
         }
     }
