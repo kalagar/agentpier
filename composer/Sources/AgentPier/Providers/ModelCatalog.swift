@@ -99,7 +99,7 @@ enum Providers {
 enum CatalogCache {
     static var directory: URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("SessionComposer", isDirectory: true)
+            .appendingPathComponent("AgentPier", isDirectory: true)
     }
 
     private static func url(_ kind: ProviderKind) -> URL {

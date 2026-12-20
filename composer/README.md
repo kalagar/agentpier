@@ -1,4 +1,4 @@
-# Session Composer
+# AgentPier
 
 A native macOS (SwiftUI + AppKit) new-session screen for cmux. Clicking the
 Claude Personal, Claude Work or Codex toolbar icon in cmux opens the composer
@@ -6,14 +6,14 @@ with that agent preselected. Pick a project, model, effort and an optional
 first prompt, press ⌘↩, and the agent starts interactively in a new cmux
 workspace rooted at the project folder.
 
-No Electron, web server, daemon, private API or third-party dependency.
+Open AgentPier outside cmux for the full workspace. It uses SwiftTerm for terminals.
 
 ## How it fits together
 
 ```
 cmux toolbar icon ─► cmux action "compose-<agent>" (cmux.json, newTabInCurrentPane)
-   └─► ~/.local/bin/session-composer <agent>        temporary helper tab
-         └─► Session Composer.app --agent <agent>   (foreground, native window)
+   └─► ~/.local/bin/agentpier <agent>        temporary helper tab
+         └─► AgentPier.app --agent <agent>   (foreground, native window)
                └─► cmux new-workspace --name … --cwd <project> --command "zsh <one-shot script>"
          helper tab closes itself (cmux close-surface)
 ```
@@ -22,7 +22,7 @@ The composer has to run as a child of a cmux terminal because cmux's socket
 only accepts processes started inside cmux (`cmuxOnly`). That is why a helper
 tab appears briefly.
 
-The one-shot script lives in `~/.cache/session-composer/run` (mode 0700). It
+The one-shot script lives in `~/.cache/agentpier/run` (mode 0700). It
 reads the prompt file and deletes it, deletes itself, `cd`s into the project
 (it stops with an error if the folder is missing and never falls back to
 another directory), and then execs the same command the original toolbar
@@ -44,7 +44,7 @@ own configuration applies. The launcher never writes to agent settings.
   isn't verified.
 - **Codex**: models come live from `codex app-server` (`model/list`), including
   each model's supported efforts and their descriptions. Nothing is hardcoded.
-- Catalogues are cached in `~/Library/Caches/SessionComposer/`. If live
+- Catalogues are cached in `~/Library/Caches/AgentPier/`. If live
   discovery fails, the cached list is shown with a stale-data warning.
 
 ### Preferences
@@ -59,12 +59,12 @@ Prompt text is never stored.
 ## Build / update
 
 ```sh
-~/Code/session-composer/scripts/build.sh            # build, sign ad hoc, install
-~/Code/session-composer/scripts/build.sh --no-install
+~/agentpier/composer/scripts/build.sh            # build, sign ad hoc, install
+~/agentpier/composer/scripts/build.sh --no-install
 ```
 
-This installs `~/Applications/Session Composer.app` and
-`~/.local/bin/session-composer`. You don't need to restart cmux.
+This installs `~/Applications/AgentPier.app` and
+`~/.local/bin/agentpier`. You don't need to restart cmux.
 
 ## Keyboard
 
@@ -84,10 +84,10 @@ You can also drop a folder onto the window to select it.
 
 ## Accounts
 
-Accounts come from `~/.config/cmux-kit/accounts.json`, which cmux-kit's installer
+Accounts come from `~/.config/cmux-kit/accounts.json`, which AgentPier's installer
 writes. Without that file the composer falls back to Claude 5X, Claude 10X and
 Codex. ⌘1…⌘N follow the order of the file.
 
 ## Uninstall
 
-Run `../uninstall.sh` from the cmux-kit repo.
+Run `../uninstall.sh` from the composer folder.

@@ -2,16 +2,16 @@
 import PackageDescription
 
 let package = Package(
-    name: "SessionComposer",
+    name: "AgentPier",
     platforms: [.macOS(.v15)],
     dependencies: [
         .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", from: "1.0.0"),
     ],
     targets: [
         .executableTarget(
-            name: "SessionComposer",
+            name: "AgentPier",
             dependencies: ["SwiftTerm"],
-            path: "Sources/SessionComposer",
+            path: "Sources/AgentPier",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
     ]

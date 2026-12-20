@@ -2,10 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>Session Composer</string>
-    <key>CFBundleDisplayName</key><string>Session Composer</string>
-    <key>CFBundleIdentifier</key><string>local.cmux-kit.session-composer</string>
-    <key>CFBundleExecutable</key><string>SessionComposer</string>
+    <key>CFBundleName</key><string>AgentPier</string>
+    <key>CFBundleDisplayName</key><string>AgentPier</string>
+    <key>CFBundleIdentifier</key><string>com.kalagar.agentpier</string>
+    <key>CFBundleExecutable</key><string>AgentPier</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>1.0</string>

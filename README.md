@@ -1,16 +1,23 @@
-# My Multi-Agent Setup
+# AgentPier
 
-A one-command setup for running **Claude Code and Codex side by side in [cmux](https://www.cmux.dev/)**,
-with up to **two Claude and two Codex accounts**, a native **Session Composer** to start them,
-and a rich **Claude Code HUD**.
+AgentPier is a Mac workspace for Claude Code and Codex. Open it on its own
+to chat and use terminals, or launch sessions from [cmux](https://www.cmux.dev/).
 
-**[Website](https://kalagar.github.io/agentpier/)** · If it helps you, please ⭐ **star the repo**. It helps others find it.
+
+## Run the desktop app
+
+On macOS 15 or later with Swift 6, run these commands from the repo folder.
+
+```sh
+./composer/scripts/build.sh --no-install
+open composer/.build/bundle/AgentPier.app
+```
 
 <p align="center">
   <img src="docs/screenshots/cmux-claude-codex.png" alt="Claude Code and Codex side by side in cmux" width="100%">
 </p>
 
-## Quick start
+## Set up AgentPier with cmux
 
 ```sh
 git clone https://github.com/kalagar/agentpier.git ~/agentpier
@@ -25,14 +32,14 @@ and the JetBrains Mono font. It also backs up every file it changes.
 
 ## Features
 
-### Session Composer: start any agent with one shortcut
+### AgentPier: start any agent with one shortcut
 
 Press **⌘N** (or click an account in the toolbar). Pick a project, an account, a model and an
 effort level, and optionally type a first prompt. Then press **⌘↩**. The agent starts in a new
 cmux workspace in that folder.
 
 <p align="center">
-  <img src="docs/screenshots/composer-home.png" alt="Session Composer" width="49%">
+  <img src="docs/screenshots/composer-home.png" alt="AgentPier" width="49%">
   <img src="docs/screenshots/composer-ready.png" alt="Composer with a prompt, Claude 10X, Opus 5.5, High effort" width="49%">
 </p>
 
@@ -122,7 +129,7 @@ It adapts to narrow panes, and the account badge follows the account each sessio
 
 | Keys | Action |
 |---|---|
-| ⌘N | New session (Session Composer) |
+| ⌘N | New session (AgentPier) |
 | ⌘↩ | Start the session |
 | ⌘1–⌘4 | Switch account in the composer |
 | ⇧⌘M / ⇧⌘E | Model / effort menu |
@@ -155,7 +162,7 @@ saved in `~/.config/cmux-kit/backups/`.
 
 **What it changes:** the cmux config, icons, sidebar and appearance settings, the Ghostty config
 and theme, `~/.claude/statusline.sh`, and the `statusLine` entry in each Claude account's
-`settings.json`. It also installs `Session Composer.app` in `~/Applications`.
+`settings.json`. It also installs `AgentPier.app` in `~/Applications`.
 
 **What it never touches:** logins, tokens, Keychain items, `.claude.json`, plugins,
 permissions, hooks and memory files. It doesn't modify cmux itself either: everything goes
@@ -177,7 +184,7 @@ cmux/                        base UI settings, preferences, icons, sidebar, them
 ghostty/                     terminal config + Cmux Indigo theme
 claude/statusline.sh         the HUD
 templates/                   tinted toolbar icon templates
-composer/                    Session Composer (Swift, no dependencies)
+composer/                    AgentPier (Swift and SwiftTerm)
 ```
 
 Your accounts are saved in `~/.config/cmux-kit/accounts.json`. Edit it and re-run

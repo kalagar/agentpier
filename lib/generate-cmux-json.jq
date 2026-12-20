@@ -29,7 +29,7 @@ def icon($p): {type: "image", path: $p};
       key: "compose-\(.id)",
       value: {
         type: "command",
-        command: "\"$HOME/.local/bin/session-composer\" \(.id)",
+        command: "\"$HOME/.local/bin/agentpier\" \(.id)",
         target: "newTabInCurrentPane",
         title: "New \(.title) Session…",
         subtitle: "Choose project, model and effort",
@@ -39,10 +39,10 @@ def icon($p): {type: "image", path: $p};
 | {
     "compose-session": {
       type: "command",
-      command: "\"$HOME/.local/bin/session-composer\"",
+      command: "\"$HOME/.local/bin/agentpier\"",
       target: "newTabInCurrentPane",
       title: "New Session…",
-      subtitle: "Open Session Composer (last-used account)",
+      subtitle: "Open AgentPier (last-used account)",
       keywords: ["composer", "launcher", "new", "session", "claude", "codex"],
       shortcut: "cmd+n"
     }

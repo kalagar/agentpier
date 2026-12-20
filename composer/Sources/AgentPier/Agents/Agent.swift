@@ -4,7 +4,7 @@ enum ProviderKind: String, Codable, Sendable {
     case claude, codex
 }
 
-/// One account as written by cmux-kit's installer to
+/// One account as written by AgentPier's installer to
 /// `~/.config/cmux-kit/accounts.json`. Only `id` and `provider` are required.
 struct AccountConfig: Codable, Sendable, Equatable {
     var id: String

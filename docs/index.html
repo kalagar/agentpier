@@ -3,11 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>My Multi-Agent Setup: Claude Code + Codex in cmux</title>
-<meta name="description" content="One-command macOS setup for running Claude Code and Codex side by side in cmux: a native Session Composer, a rich Claude Code HUD, and two Claude + two Codex accounts.">
-<meta property="og:title" content="My Multi-Agent Setup">
+<title>AgentPier: Claude Code + Codex in cmux</title>
+<meta name="description" content="One-command macOS setup for running Claude Code and Codex side by side in cmux: AgentPier, a rich Claude Code HUD, and two Claude + two Codex accounts.">
+<meta property="og:title" content="AgentPier">
 <meta property="og:description" content="Claude Code and Codex side by side in cmux. One command to install.">
-<meta property="og:image" content="https://kalagar.github.io/agentpier/screenshots/cmux-claude-codex.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231e1e2e'/><g stroke='%23C79BEA' stroke-width='2.4' stroke-linecap='round'><path d='M16 6v20M6 16h20M9 9l14 14M23 9L9 23'/></g></svg>">
 <style>
@@ -149,7 +148,7 @@
   <div class="wrap">
     <a class="brand" href="#">
       <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1e1e2e" stroke="#45475f"/><g stroke="#C79BEA" stroke-width="2.4" stroke-linecap="round"><path d="M16 7v18M7 16h18M10 10l12 12M22 10L10 22"/></g></svg>
-      My Multi-Agent Setup
+      AgentPier
     </a>
     <div class="links">
       <a href="#features">Features</a>
@@ -158,8 +157,7 @@
       <a href="#quick-start">Quick start</a>
     </div>
     <a class="btn star-btn small" href="https://github.com/kalagar/agentpier" target="_blank" rel="noopener">
-      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>
-      Star<span class="count" data-stars>★</span>
+      Open on GitHub
     </a>
   </div>
 </nav>
@@ -168,12 +166,11 @@
   <div class="wrap">
     <span class="pill">macOS · open source · <b>MIT</b></span>
     <h1>Claude Code and Codex, <span class="grad">side by side</span> in cmux.</h1>
-    <p class="lead">One command sets up a native Session Composer, a rich Claude Code HUD, and up to two Claude and two Codex accounts, all running together in cmux.</p>
+    <p class="lead">One command sets up AgentPier, a rich Claude Code HUD, and up to two Claude and two Codex accounts, all running together in cmux.</p>
     <div class="cta">
       <a class="btn primary" href="#quick-start">Get started</a>
       <a class="btn star-btn" href="https://github.com/kalagar/agentpier" target="_blank" rel="noopener">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.1l-5.9 3.2 1.3-6.6L2.5 9.1l6.6-.8z"/></svg>
-        Star on GitHub<span class="count" data-stars>★</span>
+        Open on GitHub
       </a>
     </div>
     <div class="install">
@@ -194,7 +191,7 @@
     <div class="grid">
       <div class="card">
         <div class="icon" style="background:rgb(199 155 234 / .14);color:var(--accent)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 15h6M7 11h10"/></svg></div>
-        <h3>Session Composer</h3>
+        <h3>AgentPier</h3>
         <p>A native macOS window. Press ⌘N, pick a project, account, model and effort, type a prompt and start with ⌘↩.</p>
       </div>
       <div class="card">
@@ -288,7 +285,7 @@ CODEX_HOME=~/.codex-work codex login</pre>
       <div class="box">
         <h3>Keyboard shortcuts</h3>
         <table class="keys">
-          <tr><td><kbd>⌘N</kbd></td><td>New session (Session Composer)</td></tr>
+          <tr><td><kbd>⌘N</kbd></td><td>New session (AgentPier)</td></tr>
           <tr><td><kbd>⌘↩</kbd></td><td>Start the session</td></tr>
           <tr><td><kbd>⌘1</kbd> – <kbd>⌘4</kbd></td><td>Switch account in the composer</td></tr>
           <tr><td><kbd>⇧⌘M</kbd> <kbd>⇧⌘E</kbd></td><td>Model / effort menu</td></tr>
@@ -310,18 +307,6 @@ CODEX_HOME=~/.codex-work codex login</pre>
     </div>
   </section>
 
-  <div class="starband">
-    <svg class="bigstar" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.1l-5.9 3.2 1.3-6.6L2.5 9.1l6.6-.8z"/></svg>
-    <h2>Find it useful? Give it a star.</h2>
-    <p>A star helps other developers who run several AI agents find this project, and tells me it's worth improving.</p>
-    <div class="cta" style="margin:0">
-      <a class="btn primary star-btn" href="https://github.com/kalagar/agentpier" target="_blank" rel="noopener">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.1l-5.9 3.2 1.3-6.6L2.5 9.1l6.6-.8z"/></svg>
-        Star on GitHub<span class="count" data-stars>★</span>
-      </a>
-      <a class="btn" href="https://github.com/kalagar/agentpier/issues" target="_blank" rel="noopener">Suggest a feature</a>
-    </div>
-  </div>
 </main>
 
 <footer>
@@ -374,11 +359,6 @@ CODEX_HOME=~/.codex-work codex login</pre>
     setTimeout(() => { btn.textContent = "Copy"; btn.classList.remove("done"); }, 1600);
   }));
 
-  fetch("https://api.github.com/repos/kalagar/agentpier")
-    .then(r => r.ok ? r.json() : null)
-    .then(d => { if (d && typeof d.stargazers_count === "number")
-      document.querySelectorAll("[data-stars]").forEach(el => el.textContent = d.stargazers_count.toLocaleString()); })
-    .catch(() => {});
 </script>
 </body>
 </html>

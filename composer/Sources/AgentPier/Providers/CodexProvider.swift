@@ -103,7 +103,7 @@ private enum AppServerSession {
         }
 
         try send(["id": 1, "method": "initialize",
-                  "params": ["clientInfo": ["name": "session-composer", "title": "Session Composer", "version": "1.0"]]])
+                  "params": ["clientInfo": ["name": "agentpier", "title": "AgentPier", "version": "1.0"]]])
         _ = try response(id: 1)
         try send(["method": "initialized"])
 

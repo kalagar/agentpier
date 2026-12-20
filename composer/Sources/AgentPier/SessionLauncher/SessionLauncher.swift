@@ -28,7 +28,7 @@ enum LaunchError: LocalizedError {
 /// or a command line.
 enum SessionLauncher {
     static var runDirectory: URL {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".cache/session-composer/run")
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".cache/agentpier/run")
     }
 
     static func launch(_ request: LaunchRequest) async throws -> CMUX.WorkspaceResult {
@@ -107,13 +107,13 @@ enum SessionLauncher {
         let prefix = executablePrefix(request.agent).joined(separator: " ")
         let dir = quote(request.project.path)
         return """
-        # Session Composer one-shot launcher — deletes itself on start.
+        # AgentPier one-shot launcher — deletes itself on start.
         self_path=${0:A}
         prompt_file=${self_path:r}.prompt
         prompt=""
         if [[ -f $prompt_file ]]; then prompt=$(<$prompt_file); rm -f -- $prompt_file; fi
         rm -f -- $self_path
-        cd -- \(dir) || { print -u2 -r -- "Session Composer: cannot enter folder" \(dir); exit 1; }
+        cd -- \(dir) || { print -u2 -r -- "AgentPier: cannot enter folder" \(dir); exit 1; }
         args=(\(args))
         if [[ -n $prompt ]]; then args+=(-- "$prompt"); fi
         unset prompt prompt_file self_path

@@ -28,7 +28,7 @@ struct WorkspaceView: View {
                     let selected = session.id == store.selection
                     Group {
                         if let chat = session.chat {
-                            ChatView(chat: chat, agent: session.agent)
+                            ChatView(chat: chat, agent: session.agent, directory: session.project.path)
                         } else {
                             TerminalHost(session: session)
                         }

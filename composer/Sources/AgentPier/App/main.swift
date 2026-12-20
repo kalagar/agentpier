@@ -1,7 +1,7 @@
 import AppKit
 
 // Single instance: a second click while the composer is open just focuses it.
-let bundleID = Bundle.main.bundleIdentifier ?? "local.session-composer"
+let bundleID = Bundle.main.bundleIdentifier ?? "com.kalagar.agentpier"
 let me = ProcessInfo.processInfo.processIdentifier
 if let existing = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
     .first(where: { $0.processIdentifier != me }) {

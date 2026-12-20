@@ -3,12 +3,12 @@
 # Runs the composer as a child of this cmux terminal (so it may use the cmux
 # socket), then closes this temporary tab whether a session was started or not.
 agent=${1:-}
-app="$HOME/Applications/Session Composer.app/Contents/MacOS/SessionComposer"
+app="$HOME/Applications/AgentPier.app/Contents/MacOS/AgentPier"
 clear
 if [[ -x $app ]]; then
-  "$app" ${agent:+--agent "$agent"} >/dev/null 2>>"$HOME/.cache/session-composer/composer.log"
+  "$app" ${agent:+--agent "$agent"} >/dev/null 2>>"$HOME/.cache/agentpier/composer.log"
 else
-  print -u2 "Session Composer is not installed at: $app"
+  print -u2 "AgentPier is not installed at: $app"
   sleep 4
 fi
 [[ -n $CMUX_SURFACE_ID ]] && cmux close-surface --force --surface "$CMUX_SURFACE_ID" >/dev/null 2>&1

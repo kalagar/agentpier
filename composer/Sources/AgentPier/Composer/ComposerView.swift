@@ -159,6 +159,11 @@ private struct ComposerCard: View {
             .padding(.horizontal, 18)
             .padding(.top, 16)
 
+            SuggestionMenu(text: $model.prompt, agent: model.agent,
+                           directory: model.project?.path, focused: focused)
+                .padding(.horizontal, 10)
+                .padding(.top, 8)
+
             ComposerToolbar(model: model)
                 .padding(.horizontal, 10)
                 .padding(.top, 8)

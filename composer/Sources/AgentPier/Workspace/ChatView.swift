@@ -5,6 +5,7 @@ private typealias Palette = Theme.Palette
 struct ChatView: View {
     let chat: any AgentChat
     let agent: AgentID
+    let directory: String
     @State private var draft = ""
     @FocusState private var focused: Bool
 
@@ -32,6 +33,7 @@ struct ChatView: View {
                 if let request = chat.approvals.first {
                     ApprovalCard(chat: chat, request: request, accent: agent.accent).id(request.id)
                 }
+                SuggestionMenu(text: $draft, agent: agent, directory: directory, focused: focused && !chat.ended)
                 inputBar
             }
             .padding(Theme.Space.md)

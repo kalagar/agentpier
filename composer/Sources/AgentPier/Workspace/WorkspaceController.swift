@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Standalone desktop mode: a workspace window (session sidebar + embedded
-/// terminals). ⌘N opens the existing Session Composer window to add a session.
+/// terminals). ⌘N opens the existing AgentPier window to add a session.
 @MainActor
 final class WorkspaceController: NSObject, NSWindowDelegate {
     private let store = SessionStore()
@@ -17,7 +17,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 780),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
-        window.title = "Multi-Agent"
+        window.title = "AgentPier"
         window.contentView = NSHostingView(rootView: WorkspaceView(store: store) { [weak self] in self?.newSession() })
         window.isReleasedWhenClosed = false
         window.setFrameAutosaveName("Workspace")
@@ -113,7 +113,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate {
         new.target = self
         let prefs = NSMenuItem(title: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
         prefs.target = self
-        add("Multi-Agent", [prefs, NSMenuItem(title: "Quit Multi-Agent", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")])
+        add("AgentPier", [prefs, NSMenuItem(title: "Quit AgentPier", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")])
         add("Session", [new])
         add("Edit", [
             NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"),
