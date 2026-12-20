@@ -22,13 +22,15 @@ struct WorkspaceView: View {
             .navigationSplitViewColumnWidth(min: 180, ideal: 220)
             .toolbar { Button("New Session", systemImage: "plus", action: onNew) }
         } detail: {
-            HStack(spacing: 0) {
             ZStack {
                 // Every session view stays alive; only the selected one is visible.
                 ForEach(store.sessions) { session in
                     let selected = session.id == store.selection
                     Group {
-                        if let chat = session.chat {
+                        if let setup = session.setup, !session.locked {
+                            // Not started yet: the composer picks agent, project, model, effort.
+                            NewSessionView(setup: setup)
+                        } else if let chat = session.chat {
                             ChatView(chat: chat, agent: session.agent,
                                      directory: session.project?.path ?? NSHomeDirectory())
                         } else {
@@ -49,11 +51,29 @@ struct WorkspaceView: View {
                     }
                 }
             }
-            if let session = store.selected, let setup = session.setup {
-                Divider()
-                SessionSetupPanel(setup: setup, locked: session.locked)
-            }
-            }
         }
+    }
+}
+
+/// The standalone composer, with the shortcuts its hint bar shows.
+private struct NewSessionView: View {
+    @Bindable var setup: ComposerModel
+
+    var body: some View {
+        ComposerView(model: setup)
+            .background {
+                Group {
+                    Button("Start") { setup.start() }.keyboardShortcut(.return, modifiers: .command)
+                    Button("Browse") { setup.browse() }.keyboardShortcut("o", modifiers: .command)
+                    Button("Projects") { setup.popover = .project }.keyboardShortcut("f", modifiers: .command)
+                    ForEach(Array(AgentID.allCases.prefix(9).enumerated()), id: \.offset) { index, agent in
+                        Button(agent.label) { setup.selectAgent(agent) }
+                            .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+                    }
+                }
+                .opacity(0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
     }
 }

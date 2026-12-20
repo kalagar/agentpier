@@ -80,7 +80,7 @@ struct AgentID: Hashable, Codable, Identifiable, Sendable {
     /// Short descriptor shown under the label.
     var descriptor: String { config.descriptor ?? (provider == .claude ? "Claude account" : "OpenAI account") }
 
-    /// Name used in cmux workspace titles, e.g. "acme-api · Claude Work".
+    /// Name used in ZenTerm pane names, e.g. "acme-api · Claude Work".
     var workspaceTitle: String { config.title ?? label }
 
     var mark: BrandMark { provider == .claude ? .claude : .codex }

@@ -29,7 +29,7 @@ def icon($p): {type: "image", path: $p};
       key: "compose-\(.id)",
       value: {
         type: "command",
-        command: "\"$HOME/.local/bin/agentpier\" \(.id)",
+        command: "\"$HOME/.local/bin/agentpier\" --gui \(.id)",
         target: "newTabInCurrentPane",
         title: "New \(.title) Session…",
         subtitle: "Choose project, model and effort",
@@ -39,7 +39,7 @@ def icon($p): {type: "image", path: $p};
 | {
     "compose-session": {
       type: "command",
-      command: "\"$HOME/.local/bin/agentpier\"",
+      command: "\"$HOME/.local/bin/agentpier\" --gui",
       target: "newTabInCurrentPane",
       title: "New Session…",
       subtitle: "Open AgentPier (last-used account)",

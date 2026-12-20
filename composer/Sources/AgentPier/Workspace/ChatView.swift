@@ -8,6 +8,8 @@ struct ChatView: View {
     let directory: String
     @State private var draft = ""
     @FocusState private var focused: Bool
+    /// False for sessions hidden behind the selected one.
+    @Environment(\.isEnabled) private var active
 
     var body: some View {
         VStack(spacing: 0) {
@@ -33,7 +35,7 @@ struct ChatView: View {
                 if let request = chat.approvals.first {
                     ApprovalCard(chat: chat, request: request, accent: agent.accent).id(request.id)
                 }
-                SuggestionMenu(text: $draft, agent: agent, directory: directory, focused: focused && !chat.ended)
+                SuggestionMenu(text: $draft, agent: agent, directory: directory, focused: active && !chat.ended)
                 inputBar
             }
             .padding(Theme.Space.md)
@@ -42,6 +44,7 @@ struct ChatView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Palette.windowBackground)
         .onAppear { focused = true }
+        .onChange(of: active) { if active { focused = true } }
     }
 
     @ViewBuilder

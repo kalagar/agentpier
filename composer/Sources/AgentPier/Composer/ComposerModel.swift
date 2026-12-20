@@ -43,7 +43,7 @@ final class ComposerModel {
 
     @ObservationIgnored let store = PreferencesStore()
     @ObservationIgnored var onFinished: ((_ launched: Bool) -> Void)?
-    /// Standalone app: start the session in-process instead of via cmux.
+    /// Standalone app: start the session in-process instead of via a terminal.
     @ObservationIgnored var onLaunch: ((LaunchRequest) throws -> Void)?
     @ObservationIgnored var onBrowse: (() -> Void)?
 

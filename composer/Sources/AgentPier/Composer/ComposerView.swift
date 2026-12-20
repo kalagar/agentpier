@@ -330,7 +330,7 @@ private struct SendButton: View {
         .onHover { hovering = $0 }
         .help(model.blockingIssue ?? "Start session (⌘↩)")
         .accessibilityLabel("Start session")
-        .accessibilityHint(model.blockingIssue ?? "Opens a new cmux workspace")
+        .accessibilityHint(model.blockingIssue ?? "Opens a new \(Terminal.current?.newSessionNoun ?? "terminal tab")")
         .motion(Theme.Motion.quick, value: model.canStart)
         .motion(Theme.Motion.standard, value: model.agent)
     }

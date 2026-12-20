@@ -10,17 +10,17 @@ struct LaunchRequest: Sendable {
 
 enum LaunchError: LocalizedError {
     case projectMissing(String)
-    case notInsideCMUX
+    case notInTerminal
 
     var errorDescription: String? {
         switch self {
         case .projectMissing(let path): return "The folder \(path) no longer exists."
-        case .notInsideCMUX: return "Open the launcher from the cmux toolbar so it can create a workspace."
+        case .notInTerminal: return "Run this from a cmux or ZenTerm terminal so it can open a new tab."
         }
     }
 }
 
-/// Starts a normal interactive agent session in a new cmux workspace.
+/// Starts a normal interactive agent session in a new cmux workspace or ZenTerm tab.
 ///
 /// Safety: every argument is single-quoted for zsh; the optional prompt is
 /// written to a private (0600) file that the one-shot script reads and deletes
@@ -31,13 +31,19 @@ enum SessionLauncher {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".cache/agentpier/run")
     }
 
-    static func launch(_ request: LaunchRequest) async throws -> CMUX.WorkspaceResult {
-        guard CMUX.isInsideCMUX else { throw LaunchError.notInsideCMUX }
+    static func launch(_ request: LaunchRequest) async throws {
+        guard let terminal = Terminal.current else { throw LaunchError.notInTerminal }
         let scriptURL = try stage(request)
         let name = "\(request.project.name) · \(request.agent.workspaceTitle)"
         do {
-            return try await CMUX.newWorkspace(name: name, cwd: request.project.path,
-                                               command: "zsh \(quote(scriptURL.path))")
+            switch terminal {
+            case .cmux:
+                _ = try await CMUX.newWorkspace(name: name, cwd: request.project.path,
+                                                command: "zsh \(quote(scriptURL.path))")
+            case .zenTerm:
+                _ = try await ZenTerm.newSession(name: name, cwd: request.project.path,
+                                                 command: ["zsh", scriptURL.path])
+            }
         } catch {
             try? FileManager.default.removeItem(at: scriptURL)
             try? FileManager.default.removeItem(at: scriptURL.deletingPathExtension().appendingPathExtension("prompt"))
@@ -99,7 +105,7 @@ enum SessionLauncher {
             .launchArguments(model: request.model, effort: request.effort)
     }
 
-    /// Same command the account's direct cmux action runs.
+    /// Same command the account's direct toolbar action runs.
     private static func executablePrefix(_ agent: AgentID) -> [String] { agent.executablePrefix }
 
     private static func makeScript(_ request: LaunchRequest) -> String {

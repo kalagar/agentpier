@@ -26,8 +26,9 @@ final class WorkspaceController: NSObject, NSWindowDelegate {
         NSApp.activate()
     }
 
-    /// ⌘N / +: open a session at once. Its options sit in a side column and the
-    /// agent starts with the first message.
+    /// ⌘N / +: open a session showing the composer ("What are we building
+    /// today?"). The agent starts with the first message, which turns the view
+    /// into the chat.
     @objc func newSession() {
         let setup = ComposerModel(agent: nil)
         setup.onBrowse = { [weak self, weak setup] in if let setup { self?.browse(setup) } }
@@ -37,13 +38,22 @@ final class WorkspaceController: NSObject, NSWindowDelegate {
             let agent = setup.agent
             let arguments = Providers.provider(for: agent.provider)
                 .launchArguments(model: setup.model, effort: setup.effort)
-            setup.store.recordLaunch(agent: agent, project: project.path,
-                                     preference: LaunchPreference(model: setup.model, effort: setup.effort))
             return agent.provider == .claude
                 ? ClaudeChat(agent: agent, directory: project.path, arguments: arguments, prompt: prompt)
                 : CodexChat(agent: agent, directory: project.path, arguments: arguments, prompt: prompt)
         }
-        store.add(Session(setup: setup, chat: chat))
+        setup.onLaunch = { [weak chat] request in
+            guard !request.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw SetupError(message: "Write a first message")
+            }
+            try chat?.start(request.prompt)
+        }
+        let session = Session(setup: setup, chat: chat)
+        // Esc on a session that never started closes it.
+        setup.onFinished = { [weak self, weak session] launched in
+            if !launched, let session { self?.store.close(session) }
+        }
+        store.add(session)
     }
 
     private struct SetupError: LocalizedError {
@@ -87,6 +97,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate {
             guard response == .OK, let url = panel.url else { return }
             Task { @MainActor in
                 model.selectFolder(url)
+                model.promptFocusToken += 1
             }
         }
     }

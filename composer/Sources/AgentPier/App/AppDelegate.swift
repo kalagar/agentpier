@@ -8,8 +8,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var finished = false
     private var workspace: WorkspaceController?
 
-    /// No `--agent` argument and not started from cmux: run as a full desktop app.
-    static var standalone: Bool { requestedAgent() == nil && !CMUX.isInsideCMUX }
+    /// No `--agent` argument and not started from cmux or ZenTerm: run as a full desktop app.
+    static var standalone: Bool { requestedAgent() == nil && Terminal.current == nil }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.appearance = NSAppearance(named: .darkAqua)
@@ -29,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.delegate = self
         window.contentView = NSHostingView(rootView: ComposerView(model: model))
         window.setContentSize(NSSize(width: 880, height: 680))
-        window.center(on: CMUX.screenOfFrontWindow() ?? NSScreen.main)
+        window.center(on: Terminal.screenOfFrontWindow() ?? NSScreen.main)
         self.window = window
 
         window.makeKeyAndOrderFront(nil)
@@ -39,15 +39,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func windowWillClose(_ notification: Notification) {
-        if !finished { finished = true; CMUX.activate() }
+        if !finished { finished = true; Terminal.activate() }
     }
 
-    /// Close after launching (cmux is already focused on the new workspace)
-    /// or after cancelling (focus goes back to cmux).
+    /// Close after launching (ZenTerm is already focused on the new workspace)
+    /// or after cancelling (focus goes back to ZenTerm).
     private func finish(launched: Bool) {
         guard !finished else { return }
         finished = true
-        CMUX.activate()
+        Terminal.activate()
         window?.orderOut(nil)
         NSApp.terminate(nil)
     }

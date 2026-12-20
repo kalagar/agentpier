@@ -1,5 +1,11 @@
 import AppKit
 
+// `AgentPier --cli`: text composer in the current terminal; no window, no app.
+if CommandLine.arguments.contains("--cli") {
+    Task { @MainActor in await TerminalComposer.run(Array(CommandLine.arguments.dropFirst())) }
+    dispatchMain()
+}
+
 // Single instance: a second click while the composer is open just focuses it.
 let bundleID = Bundle.main.bundleIdentifier ?? "com.kalagar.agentpier"
 let me = ProcessInfo.processInfo.processIdentifier

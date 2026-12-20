@@ -1,26 +1,43 @@
 # AgentPier
 
-A native macOS (SwiftUI + AppKit) new-session screen for cmux. Clicking the
-Claude Personal, Claude Work or Codex toolbar icon in cmux opens the composer
-with that agent preselected. Pick a project, model, effort and an optional
-first prompt, press ⌘↩, and the agent starts interactively in a new cmux
-workspace rooted at the project folder.
+Native macOS (SwiftUI + AppKit) launcher for Claude and Codex sessions. One
+app, three ways in, all sharing the same accounts, projects, preferences and
+model lists:
 
-Open AgentPier outside cmux for the full workspace. It uses SwiftTerm for terminals.
+| How | What you get |
+| --- | --- |
+| `agentpier` (any terminal: cmux, ZenTerm, Terminal, iTerm…) | **Terminal composer.** Text menus to pick account, project, model, effort and a first prompt. Press ↩ and the agent starts right in this terminal. `w` opens it in a new cmux workspace / ZenTerm tab instead. |
+| `agentpier --gui [agent]` (or the cmux toolbar buttons) | **Native composer window**, then the session opens in a new cmux workspace or ZenTerm tab. |
+| Open AgentPier.app (Dock/Finder, or `agentpier --app`) | **Desktop app** with the full workspace and chat. Uses SwiftTerm for terminals. |
 
-## How it fits together
+## Terminal composer
+
+```sh
+agentpier                      # pick everything interactively
+agentpier claude-work          # account preselected (id, or claude / codex)
+agentpier -a codex -p ~/code/api -m gpt-5 -e high --prompt "fix the tests" --yes
+```
+
+The summary screen shows the current choice. Keys: `a` account · `p` project ·
+`m` model · `e` effort · `t` prompt · `↩` start here · `w` new tab/workspace
+(inside cmux or ZenTerm) · `q` quit. The project defaults to the current
+folder. `--tab` always opens a new tab/workspace, `--yes` skips the screen when
+account and project are known.
+
+## How the window composer fits together
 
 ```
-cmux toolbar icon ─► cmux action "compose-<agent>" (cmux.json, newTabInCurrentPane)
-   └─► ~/.local/bin/agentpier <agent>        temporary helper tab
-         └─► AgentPier.app --agent <agent>   (foreground, native window)
-               └─► cmux new-workspace --name … --cwd <project> --command "zsh <one-shot script>"
-         helper tab closes itself (cmux close-surface)
+cmux toolbar icon ─► cmux action "compose-<agent>"
+   └─► ~/.local/bin/agentpier --gui <agent>   temporary helper tab/pane
+         └─► AgentPier.app --agent <agent>    (native window)
+               ├─ in cmux:    cmux new-workspace --name … --cwd <project> --command "zsh <one-shot script>"
+               └─ in ZenTerm: zen pane run --cwd <project> --tab --focus --outlive-parent --name … -- zsh <one-shot script>
+         helper tab closes itself
 ```
 
-The composer has to run as a child of a cmux terminal because cmux's socket
-only accepts processes started inside cmux (`cmuxOnly`). That is why a helper
-tab appears briefly.
+cmux's socket only accepts processes started inside cmux, which is why the
+window composer runs from a helper tab there. `zen` works from any process.
+The terminal is detected from `CMUX_SURFACE_ID` / `HC_TERMINAL_ID`.
 
 The one-shot script lives in `~/.cache/agentpier/run` (mode 0700). It
 reads the prompt file and deletes it, deletes itself, `cd`s into the project
@@ -64,13 +81,13 @@ Prompt text is never stored.
 ```
 
 This installs `~/Applications/AgentPier.app` and
-`~/.local/bin/agentpier`. You don't need to restart cmux.
+`~/.local/bin/agentpier`.
 
-## Keyboard
+## Keyboard (window composer)
 
 | Keys | Action |
 | --- | --- |
-| ⌘N (in cmux) | Open the composer with the last-used agent |
+| ⌘N (in cmux, via the toolbar action) | Open the window composer with the last-used agent |
 | ⌘↩ | Start session |
 | Esc | Close dropdown, then cancel (no workspace is created) |
 | ⌘O | Browse for folder |

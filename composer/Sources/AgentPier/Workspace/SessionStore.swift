@@ -76,10 +76,13 @@ final class DeferredChat: AgentChat {
     var busy: Bool { inner?.busy ?? false }
     var ended: Bool { inner?.ended ?? false }
 
+    /// Starts the agent with the first message; throws if it cannot start.
+    func start(_ text: String) throws { inner = try make(text) }
+
     func send(_ text: String) {
         if let inner { return inner.send(text) }
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        do { inner = try make(text) } catch {
+        do { try start(text) } catch {
             failures = [ChatItem(kind: .notice, text: error.localizedDescription)]
         }
     }
