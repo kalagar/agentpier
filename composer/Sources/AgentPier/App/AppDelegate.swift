@@ -36,7 +36,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.activate()
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    /// The workspace keeps running while it has sessions or drafts. Otherwise it
+    /// quits, so a hidden instance never blocks the cmux launcher.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        !(workspace?.hasWork ?? false)
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        workspace?.confirmQuit() ?? true ? .terminateNow : .terminateCancel
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) { workspace?.showIfClosed() }
+
+    /// Dock click while the app is already active.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        workspace?.showIfClosed()
+        return true
+    }
 
     func windowWillClose(_ notification: Notification) {
         if !finished { finished = true; Terminal.activate() }

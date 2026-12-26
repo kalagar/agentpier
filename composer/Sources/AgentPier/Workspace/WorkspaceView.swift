@@ -4,6 +4,7 @@ struct WorkspaceView: View {
     @Bindable var store: SessionStore
     @Bindable var panel: SidePanel
     let onNew: () -> Void
+    let onClose: (Session) -> Void
 
     var body: some View {
         NavigationSplitView {
@@ -17,7 +18,7 @@ struct WorkspaceView: View {
                         }
                     }
                     .tag(session.id)
-                    .contextMenu { Button("Close Session") { store.close(session) } }
+                    .contextMenu { Button("Close Session") { onClose(session) } }
                 }
             }
             .navigationSplitViewColumnWidth(min: 180, ideal: 220)
@@ -33,7 +34,8 @@ struct WorkspaceView: View {
                             NewSessionView(setup: setup)
                         } else if let chat = session.chat {
                             ChatView(chat: chat, agent: session.agent,
-                                     directory: session.project?.path ?? NSHomeDirectory())
+                                     directory: session.project?.path ?? NSHomeDirectory(),
+                                     draft: Bindable(session).chatDraft)
                         } else {
                             TerminalHost(session: session)
                         }

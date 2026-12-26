@@ -85,12 +85,14 @@ final class ClaudeChat: AgentChat {
         }
     }
 
-    func send(_ text: String) {
+    @discardableResult
+    func send(_ text: String) -> Bool {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !ended else { return }
+        guard !text.isEmpty, !ended else { return false }
         items.append(ChatItem(kind: .user, text: text))
         busy = true
         write(["type": "user", "message": ["role": "user", "content": text]])
+        return true
     }
 
     func interrupt() {

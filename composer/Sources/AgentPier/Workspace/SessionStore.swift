@@ -13,6 +13,8 @@ final class Session: Identifiable {
     let scriptPath: String?
     let chat: (any AgentChat)?
     var terminalEnded = false
+    /// Text in the chat field. In memory only; never saved.
+    var chatDraft = ""
     var ended: Bool { chat?.ended ?? terminalEnded }
 
     var agent: AgentID { setup?.agent ?? fixedAgent ?? .fallback }
@@ -20,6 +22,14 @@ final class Session: Identifiable {
     var title: String { project?.name ?? "New session" }
     /// Options can only change until the first message starts the agent.
     var locked: Bool { (chat as? DeferredChat)?.started ?? true }
+
+    var busy: Bool { chat?.busy ?? false }
+    /// Text typed in the composer or the chat field but not sent yet.
+    var hasDraft: Bool {
+        !(locked ? chatDraft : setup?.prompt ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+    /// Worth keeping the app running for: started and not ended, or a draft.
+    var hasWork: Bool { !ended && (locked || hasDraft) }
 
     init(agent: AgentID, project: Project, scriptPath: String? = nil, chat: (any AgentChat)? = nil) {
         fixedAgent = agent
@@ -79,12 +89,14 @@ final class DeferredChat: AgentChat {
     /// Starts the agent with the first message; throws if it cannot start.
     func start(_ text: String) throws { inner = try make(text) }
 
-    func send(_ text: String) {
+    func send(_ text: String) -> Bool {
         if let inner { return inner.send(text) }
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
         do { try start(text) } catch {
             failures = [ChatItem(kind: .notice, text: error.localizedDescription)]
+            return false
         }
+        return true
     }
 
     func interrupt() { inner?.interrupt() }

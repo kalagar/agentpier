@@ -18,13 +18,51 @@ final class WorkspaceController: NSObject, NSWindowDelegate {
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
         window.title = "AgentPier"
-        window.contentView = NSHostingView(rootView: WorkspaceView(store: store, panel: panel) { [weak self] in self?.newSession() })
+        window.contentView = NSHostingView(rootView: WorkspaceView(
+            store: store, panel: panel,
+            onNew: { [weak self] in self?.newSession() },
+            onClose: { [weak self] in self?.close($0) }))
         window.isReleasedWhenClosed = false
         window.setFrameAutosaveName("Workspace")
         window.center()
         window.makeKeyAndOrderFront(nil)
         self.window = window
         NSApp.activate()
+    }
+
+    var hasWork: Bool { store.sessions.contains(where: \.hasWork) }
+
+    func showIfClosed() {
+        guard let window, !window.isVisible, !window.isMiniaturized else { return }
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    /// True when nothing would be lost, or the user agrees to lose it.
+    func confirmQuit() -> Bool {
+        let busy = store.sessions.filter(\.busy).count
+        let drafts = store.sessions.filter(\.hasDraft).count
+        guard busy + drafts > 0 else { return true }
+        var lost: [String] = []
+        if busy > 0 { lost.append(busy == 1 ? "1 agent is still working and will stop." : "\(busy) agents are still working and will stop.") }
+        if drafts > 0 { lost.append(drafts == 1 ? "1 unsent draft will be lost." : "\(drafts) unsent drafts will be lost.") }
+        return Self.confirm("Quit AgentPier?", lost.joined(separator: " "), action: "Quit")
+    }
+
+    private func close(_ session: Session) {
+        if session.busy || session.hasDraft {
+            let lost = session.busy ? "\(session.agent.label) is still working and will stop." : "Your unsent draft will be lost."
+            guard Self.confirm("Close this session?", lost, action: "Close Session") else { return }
+        }
+        store.close(session)
+    }
+
+    private static func confirm(_ title: String, _ detail: String, action: String) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = detail
+        alert.addButton(withTitle: action).hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     /// ⌘N / +: open a session showing the composer ("What are we building
@@ -50,11 +88,12 @@ final class WorkspaceController: NSObject, NSWindowDelegate {
             try chat?.start(request.prompt)
         }
         let session = Session(setup: setup, chat: chat)
-        // Esc on a session that never started closes it.
+        // Esc closes a session that never started, unless it holds a draft.
         setup.onFinished = { [weak self, weak session] launched in
-            if !launched, let session { self?.store.close(session) }
+            if !launched, let session, !session.hasDraft { self?.store.close(session) }
         }
         store.add(session)
+        showIfClosed()
     }
 
     private struct SetupError: LocalizedError {
@@ -123,6 +162,10 @@ final class WorkspaceController: NSObject, NSWindowDelegate {
         add("AgentPier", [prefs, NSMenuItem(title: "Quit AgentPier", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")])
         add("Session", [new])
         add("Edit", [
+            NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "z"),
+            NSMenuItem(title: "Redo", action: Selector(("redo:")), keyEquivalent: "Z"),
+            .separator(),
+            NSMenuItem(title: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x"),
             NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"),
             NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v"),
             NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"),

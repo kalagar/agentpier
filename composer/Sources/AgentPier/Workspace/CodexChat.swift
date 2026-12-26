@@ -8,7 +8,8 @@ protocol AgentChat: AnyObject {
     var approvals: [ApprovalRequest] { get }
     var busy: Bool { get }
     var ended: Bool { get }
-    func send(_ text: String)
+    /// False when the message was not accepted, so the caller keeps the draft.
+    func send(_ text: String) -> Bool
     func interrupt()
     func stop()
     func allow(_ request: ApprovalRequest, always: Bool, answers: [String: String]?)
@@ -41,12 +42,14 @@ final class CodexChat: AgentChat {
         send(prompt)
     }
 
-    func send(_ text: String) {
+    @discardableResult
+    func send(_ text: String) -> Bool {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !ended, !busy else { return }
+        guard !text.isEmpty, !ended, !busy else { return false }
         items.append(ChatItem(kind: .user, text: text))
         busy = true
         run(text)
+        return true
     }
 
     func interrupt() { process?.terminate() }

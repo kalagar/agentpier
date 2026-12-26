@@ -6,7 +6,7 @@ struct ChatView: View {
     let chat: any AgentChat
     let agent: AgentID
     let directory: String
-    @State private var draft = ""
+    @Binding var draft: String
     @FocusState private var focused: Bool
     /// False for sessions hidden behind the selected one.
     @Environment(\.isEnabled) private var active
@@ -100,9 +100,8 @@ struct ChatView: View {
     }
 
     private func send() {
-        guard !chat.ended else { return }
-        chat.send(draft)
-        draft = ""
+        // Codex takes no messages while it works; keep the text for later.
+        if chat.send(draft) { draft = "" } else if !draft.isEmpty { NSSound.beep() }
     }
 }
 
