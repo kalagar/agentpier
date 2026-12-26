@@ -9,16 +9,17 @@ struct WorkspaceView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $store.selection) {
-                ForEach(store.sessions) { session in
-                    HStack {
-                        Circle().fill(session.ended ? .gray : session.agent.accent).frame(width: 8, height: 8)
-                        VStack(alignment: .leading) {
-                            Text(session.title).lineLimit(1)
-                            Text(session.agent.label).font(.caption).foregroundStyle(.secondary)
+                ForEach(store.groups, id: \.project?.path) { group in
+                    Section {
+                        ForEach(group.sessions) { session in
+                            SessionRow(session: session)
+                                .tag(session.id)
+                                .contextMenu { Button("Close Session") { onClose(session) } }
                         }
+                    } header: {
+                        Text(group.project?.name ?? "No project")
+                            .help(group.project?.abbreviatedPath ?? "")
                     }
-                    .tag(session.id)
-                    .contextMenu { Button("Close Session") { onClose(session) } }
                 }
             }
             .navigationSplitViewColumnWidth(min: 180, ideal: 220)
@@ -66,6 +67,49 @@ struct WorkspaceView: View {
                 }
             }
         }
+    }
+}
+
+/// One session: account icon, first message, and what the agent is doing.
+/// Every state is written out, so colour is never the only cue.
+private struct SessionRow: View {
+    let session: Session
+
+    private var status: String? {
+        if session.ended { return "Ended" }
+        if session.needsYou { return "Needs you" }
+        return session.busy ? "Working" : nil
+    }
+
+    var body: some View {
+        HStack(spacing: Theme.Space.xs) {
+            BrandGlyph(mark: session.agent.mark,
+                       color: session.ended ? Theme.Palette.textMuted : session.agent.accent, size: 14)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(session.title)
+                    .lineLimit(1)
+                    .foregroundStyle(session.ended ? Theme.Palette.textSecondary : Theme.Palette.textPrimary)
+                HStack(spacing: Theme.Space.xxs) {
+                    if session.needsYou {
+                        Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Theme.Palette.warning)
+                    } else if session.busy {
+                        ProgressView().controlSize(.mini)
+                    }
+                    if let status {
+                        Text(status)
+                            .foregroundStyle(session.needsYou ? Theme.Palette.warning : Theme.Palette.textSecondary)
+                            .fontWeight(session.needsYou ? .semibold : .regular)
+                            .layoutPriority(1)
+                        Text("·")
+                    }
+                    Text(session.agent.label).lineLimit(1)
+                }
+                .font(Theme.Typeface.caption)
+                .foregroundStyle(Theme.Palette.textSecondary)
+            }
+        }
+        .help(session.title)
+        .accessibilityElement(children: .combine)
     }
 }
 

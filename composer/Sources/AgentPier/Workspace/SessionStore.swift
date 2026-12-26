@@ -19,11 +19,19 @@ final class Session: Identifiable {
 
     var agent: AgentID { setup?.agent ?? fixedAgent ?? .fallback }
     var project: Project? { setup?.project ?? fixedProject }
-    var title: String { project?.name ?? "New session" }
+    /// The first line of the first message, so sessions in one project differ.
+    var title: String {
+        if scriptPath != nil { return "Sign in" }
+        let line = (chat as? DeferredChat)?.firstMessage?
+            .split(whereSeparator: \.isNewline).first { !$0.allSatisfy(\.isWhitespace) }
+        return line.map { $0.trimmingCharacters(in: .whitespaces) } ?? "New session"
+    }
     /// Options can only change until the first message starts the agent.
     var locked: Bool { (chat as? DeferredChat)?.started ?? true }
 
     var busy: Bool { chat?.busy ?? false }
+    /// Stopped until the user approves a tool or answers a question.
+    var needsYou: Bool { !(chat?.approvals.isEmpty ?? true) }
     /// Text typed in the composer or the chat field but not sent yet.
     var hasDraft: Bool {
         !(locked ? chatDraft : setup?.prompt ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -56,6 +64,14 @@ final class SessionStore {
 
     var selected: Session? { sessions.first { $0.id == selection } }
 
+    /// Sessions by project folder, in the order each project was first opened.
+    var groups: [(project: Project?, sessions: [Session])] {
+        var order: [String?] = []
+        let byPath = Dictionary(grouping: sessions) { $0.project?.path }
+        for session in sessions where !order.contains(session.project?.path) { order.append(session.project?.path) }
+        return order.map { path in (byPath[path]?.first?.project, byPath[path] ?? []) }
+    }
+
     func add(_ session: Session) {
         sessions.append(session)
         selection = session.id
@@ -76,6 +92,7 @@ final class SessionStore {
 final class DeferredChat: AgentChat {
     private var inner: (any AgentChat)?
     private var failures: [ChatItem] = []
+    private(set) var firstMessage: String?
     @ObservationIgnored private let make: (String) throws -> any AgentChat
 
     init(make: @escaping (String) throws -> any AgentChat) { self.make = make }
@@ -87,7 +104,10 @@ final class DeferredChat: AgentChat {
     var ended: Bool { inner?.ended ?? false }
 
     /// Starts the agent with the first message; throws if it cannot start.
-    func start(_ text: String) throws { inner = try make(text) }
+    func start(_ text: String) throws {
+        inner = try make(text)
+        firstMessage = text
+    }
 
     func send(_ text: String) -> Bool {
         if let inner { return inner.send(text) }
