@@ -20,11 +20,12 @@ risk: high
 A restored chat already shows its earlier messages and carries on when Mansour sends a message. This story covers what happens after a crash, and when a conversation cannot go on.
 
 - **Stopped work:** if the app closed while the agent worked, by a crash or a confirmed quit, the tab says "Stopped" until the next message is sent. An agent waiting for an answer counts as working. A first message that was never answered is the exception: it comes back as unsent text, without the mark.
+- **How it looks:** as drawn in Figma. The project in the sidebar shows "Stopped" too. The chat ends with a line such as "AgentPier closed while Claude was working, 14:32", naming the agent, and below it the note "This conversation is ready to continue. Nothing runs until you send a message." The time is the last one AgentPier recorded before it closed. The sidebar mark and the note go away with the next message.
 - **Leftovers:** a normal quit already stops every agent. After a crash, an agent can keep running and changing files. AgentPier ends it, and any command it was running, when it opens again, before any message can be sent.
 - **Only its own:** AgentPier ends a process only if it recorded starting it, the process is still that same one, and the AgentPier that started it is gone. In doubt, it leaves the process alone.
 - **When it cannot end one:** that conversation does not resume, and its tab says why. It offers no new chat, because that would work in the same folder as the agent still running.
 - **When a resume fails:** if the conversation is gone or the agent says it cannot be resumed, the tab shows the agent's reason and offers a new chat with the same project, account, model and effort. Today the message just sent leaves the input and is lost there; it must come back as unsent text.
-- **New chat:** opens in a new tab with the unsent text in its input. Nothing is sent. The old tab stays readable.
+- **New chat:** offered with Figma's existing notice and button. It opens in a new tab with the unsent text in its input. Nothing is sent. The old tab stays readable.
 - **No new chat offered:** when the folder or account is missing, because a new chat would fail too. The same goes for a network error, a usage limit or a sign-out, because the conversation still exists. Those tabs keep today's behaviour.
 
 ## Requirements
@@ -45,11 +46,12 @@ A restored chat already shows its earlier messages and carries on when Mansour s
 | Case / ID | Input / Condition | Expected Observable Output | Check Method |
 |---|---|---|---|
 | E01-REQ-10 | Force-quit while an agent works, then reopen; do it for Claude and for Codex | The tab is marked as stopped | By hand in the app |
+| E01-REQ-10, look | The same as above, compared with Figma's restored session | The project shows "Stopped" in the sidebar; the chat ends with the line naming the agent and the time, then the note | By hand in the app |
 | E01-REQ-10 | Then send nothing, quit and reopen | The tab is still marked as stopped | By hand in the app |
 | E01-REQ-10 | Force-quit while Claude waits for an answer to a question, then reopen | The tab is marked as stopped | By hand in the app |
 | E01-REQ-10 | Quit normally while an agent works and confirm, then reopen | The tab is marked as stopped | By hand in the app |
 | E01-REQ-10 | Force-quit while one tab works and another is idle, then reopen | Only the first is marked as stopped | By hand in the app |
-| E01-REQ-10 | Send a message in the stopped tab and let it finish; quit and reopen | The mark is gone | By hand in the app |
+| E01-REQ-10 | Send a message in the stopped tab and let it finish; quit and reopen | The mark in the tab and the sidebar and the note are gone | By hand in the app |
 | E01-REQ-12 | Type text without sending it, quit, move the conversation file away, reopen, choose the new chat | The old tab shows the reason; the new tab has the same project, account, model and effort, with the unsent text, and nothing was sent | By hand in the app |
 | E01-REQ-12 | Reopen, then move the conversation file away, then send a message; do it for Claude and for Codex | The tab shows the agent's reason and offers a new chat; the message is back as unsent text | By hand in the app |
 | E01-REQ-12 | Remove the account, or move the project folder, then reopen | The tab names what is missing and offers no new chat | By hand in the app |
@@ -76,6 +78,9 @@ Verify: Tell an agent a word, force-quit while it works, reopen, ask for the wor
 
 - parent — _bmad-output/initiative-desktop-app/tickets/epic-projects-and-tabs/epic-projects-and-tabs.md, section Requirements
 - prd — _bmad-output/initiative-desktop-app/tickets/epic-projects-and-tabs/prd-epic-projects-and-tabs/prd-epic-projects-and-tabs.md, section Rules, edge cases and failure modes
+- design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=1-2364 (06 Restored Session)
+- design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=11-338 (Notice)
+- design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=8-366 (Button)
 
 ## Notes
 
@@ -90,4 +95,5 @@ Verify: Tell an agent a word, force-quit while it works, reopen, ask for the wor
 - Decision: 2026-12-26 — Ending a leftover agent also ends the command it was running. Confirmed by Mansour, like the next two.
 - Decision: 2026-12-26 — A new chat is offered only when the conversation is gone or the agent says it cannot be resumed, not after other errors.
 - Decision: 2026-12-26 — A tab whose leftover agent cannot be ended offers no new chat.
+- Decision: 2026-12-26 — Figma is the source of truth for all UI and UX, so the stopped chat follows its restored session screen. Figma does not draw a failed resume; it reuses the existing notice and button. Confirmed by Mansour.
 - Risk to check early: how `codex exec resume` reacts to a conversation that is gone. If it starts a new one without an error, AgentPier must notice this itself.
