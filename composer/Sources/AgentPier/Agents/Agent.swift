@@ -36,6 +36,10 @@ enum AccountRegistry {
         return builtIn
     }()
 
+    /// Accounts of saved tabs. Used only to name one that is no longer
+    /// configured and to read its chats. Set once, before the tabs are restored.
+    nonisolated(unsafe) static var remembered: [AccountConfig] = []
+
     static let builtIn: [AccountConfig] = [
         AccountConfig(id: "claude-personal", provider: .claude, label: "Claude 5X", descriptor: "Personal account",
                       title: "Claude Personal", accent: "#D97757", home: "~/.claude"),
@@ -68,8 +72,23 @@ struct AgentID: Hashable, Codable, Identifiable, Sendable {
         return id
     }
 
-    private var config: AccountConfig {
-        AccountRegistry.accounts.first { $0.id == rawValue } ?? AccountRegistry.accounts[0]
+    private var known: AccountConfig? {
+        (AccountRegistry.accounts + AccountRegistry.remembered + AccountRegistry.builtIn).first { $0.id == rawValue }
+    }
+
+    /// An unknown account must not pass for another one, so it only has its id.
+    var config: AccountConfig {
+        known ?? AccountConfig(id: rawValue, provider: rawValue.contains("codex") ? .codex : .claude, label: rawValue)
+    }
+
+    /// False when nothing but the id is left of a removed account.
+    var isKnown: Bool { known != nil }
+
+    /// Nothing may run under an account that is not configured.
+    var isConfigured: Bool { Self.configured(self) != nil }
+
+    var missingText: String {
+        "Account not configured: \(label == rawValue ? label : "\(label) (\(rawValue))")"
     }
 
     var provider: ProviderKind { config.provider }

@@ -35,17 +35,28 @@ and shells keep running while another tab or project is in front.
 | ⌘O | Add a project |
 | ⌘N / ⌘T | New session tab / new terminal tab |
 | ⌘W | Close the tab (in other windows: close the window) |
-| ⇧⌘W | Close the window |
+| ⇧⌘T | Reopen the last closed tab, until the app quits |
+| ⇧⌘W | Close the window; quits the app, or once the last working agent finishes |
 | ⌘J | Terminal panel, one shell per project |
 
 A session tab shows Working, Needs you, Finished (until you open it), Idle or
 Stopped. A new one starts with the account, model and effort last used in the
 project. Removing a project closes its tabs; the folder and conversations stay.
-After a restart, tabs with a conversation come back with their projects.
-Terminal tabs, empty tabs and projects without a conversation do not yet.
+After a restart or a crash, all projects, tabs and unsent text come back. A
+terminal tab gets a fresh shell. If the account of a tab is no longer
+configured, the tab says so and does not run under another one.
 
-`~/.config/session-composer/days.txt` holds the days on which you sent a
-message, one `yyyy-MM-dd` per line.
+The desktop app keeps these files in `~/.config/session-composer/`:
+
+| File | Content |
+| --- | --- |
+| `sessions.json` | Projects and tabs, without any message text |
+| `drafts.json` | Unsent text; removed from it once sent |
+| `restores.txt` | How many tabs came back at each start, and how many failed |
+| `days.txt` | The days on which you sent a message, one `yyyy-MM-dd` per line |
+
+A file that cannot be read is renamed to `….damaged-<time>.json`, never
+overwritten. Unsent text is then set aside with the damaged tabs.
 
 ## How the window composer fits together
 
@@ -94,7 +105,7 @@ own configuration applies. The launcher never writes to agent settings.
 - last agent, overall and per project
 - the last model and effort per agent, and per project+agent
 
-Prompt text is never stored.
+It never holds prompt text. Unsent text of the desktop app is in `drafts.json`.
 
 ## Build / update
 

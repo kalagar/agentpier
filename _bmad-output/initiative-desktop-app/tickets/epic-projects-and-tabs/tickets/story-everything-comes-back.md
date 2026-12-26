@@ -28,7 +28,7 @@ Started chats already come back after a restart. This story brings back the rest
 - **README:** the line that says prompts are "never stored" changes.
 - **Damaged state:** today a file that cannot be read counts as empty and is then overwritten. It must be set aside first, and never overwritten if that fails.
 - **Missing account:** today the chat is skipped, and the next save removes it for good. The tab must stay, show its earlier messages if they can still be read, and name the missing account. A tab whose agent never started keeps its text and waits until Mansour chooses an account.
-- **Closing the window:** quits the app, unless an agent is working. Today any started chat, unsent text or open terminal keeps it running.
+- **Closing the window:** quits the app, unless an agent is working. Today any started chat, unsent text or open terminal keeps it running. When the last agent finishes behind the closed window, the app quits by itself.
 - **New:** ⇧⌘T reopens the last closed tab in its project; pressed again, the one closed before it. The list lasts until the app quits and leaves out tabs of a removed project. A log also counts the restored and failed tabs.
 
 ## Requirements
@@ -60,6 +60,7 @@ Started chats already come back after a restart. This story brings back the rest
 | E01-REQ-20 | Reopen after a force-quit | The log shows how many tabs were restored and how many failed, and no message text | By hand in the app |
 | E01-REQ-22 | Type, wait one second, force-quit, reopen | The text is back | By hand in the app |
 | Close the window | Close it with only idle tabs and unsent text open; reopen, then close it while an agent works | The first time the app quits without a warning and everything returns on reopening; the second time the app and the agent keep running | By hand in the app |
+| Last agent finishes | Close the window while two agents work; let both finish. Repeat with one agent and reopen the window before it finishes | The app keeps running after the first and quits after the second, without a question; with the window open again it stays | By hand in the app |
 | E01-REQ-22 | Type, then quit normally within one second; reopen | The text is back | By hand in the app |
 | E01-REQ-22 | Send the text, then look in its file | The text is gone from the file once the conversation can be reopened | By hand |
 | Remove a project | Remove one that has a tab with unsent text | It warns first | By hand in the app |
@@ -83,3 +84,5 @@ Verify: With two projects, several tabs and a half-written message open, force-q
 - Decision: 2026-12-26 — Unsent text is saved. This replaces the rule in `_bmad-output/plan-session-restore.md` that drafts are not saved.
 - Decision: 2026-12-26 — Closing the window quits the app unless an agent is working, so idle tabs never block the cmux launcher. An agent waiting for an answer counts as working. A command running in a terminal tab does not, so it ends. Confirmed by Mansour.
 - Decision: 2026-12-26 — Refined against the tab code merged in d28d71a. The first-message rule, the length of the ⇧⌘T list and the warning on removing a project were added by Sofia so that nothing is lost silently.
+- Decision: 2026-12-26 — File names, recorded by the builder: `sessions.json` (projects and tabs; its `sessions` key repeats the started chats for older versions), `drafts.json` (unsent text), `restores.txt` (restore log). A damaged file becomes `<name>.damaged-<time>.json`. `drafts.json` is set aside together with a damaged `sessions.json`, so the app opens empty.
+- Decision: 2026-12-26 — With the window closed, AgentPier quits by itself when the last agent finishes, so it does not block the cmux launcher. An agent waiting for an answer still counts as working; an open Settings or sign-in window keeps the app running. Confirmed by Mansour.

@@ -10,6 +10,9 @@ protocol AgentChat: AnyObject {
     var ended: Bool { get }
     /// The agent's own id for this conversation, once it has one.
     var sessionID: String? { get }
+    /// The agent began to answer, so it has saved the message and the
+    /// conversation can be reopened by its id.
+    var answered: Bool { get }
     /// False when the message was not accepted, so the caller keeps the draft.
     func send(_ text: String) -> Bool
     func interrupt()
@@ -35,6 +38,7 @@ final class CodexChat: AgentChat {
     let approvals: [ApprovalRequest] = []
     private(set) var turn = TurnState()
     private(set) var ended = false
+    private(set) var answered = false
 
     @ObservationIgnored private let agent: AgentID
     @ObservationIgnored private let directory: String
@@ -155,6 +159,8 @@ final class CodexChat: AgentChat {
         case "item.started", "item.completed":
             guard let item = event["item"] as? [String: Any], let id = item["id"] as? String else { return }
             apply(item, id: id, done: event["type"] as? String == "item.completed")
+            // `error` items are config warnings from before the message is saved.
+            if !answered, item["type"] as? String != "error" { answered = true }
         case "turn.completed":
             turn.busy = false
         case "turn.failed":

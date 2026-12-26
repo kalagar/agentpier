@@ -1,40 +1,5 @@
 import Foundation
 
-/// The open sessions, by reference only. Never holds prompts, replies or names:
-/// those are read back from the agents' own files.
-struct SavedSessions: Codable, Equatable {
-    struct Entry: Codable, Equatable {
-        var id: String
-        var agent: AgentID
-        var project: String
-        var model: String?
-        var effort: String?
-    }
-
-    var version = 1
-    var selected: String?
-    var sessions: [Entry] = []
-
-    private static var fileURL: URL {
-        PreferencesStore.fileURL.deletingLastPathComponent().appendingPathComponent("sessions.json")
-    }
-
-    static func load() -> SavedSessions {
-        guard let data = try? Data(contentsOf: fileURL),
-              let saved = try? JSONDecoder().decode(SavedSessions.self, from: data) else { return SavedSessions() }
-        return saved
-    }
-
-    func save() {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        guard let data = try? encoder.encode(self) else { return }
-        try? FileManager.default.createDirectory(at: Self.fileURL.deletingLastPathComponent(),
-                                                 withIntermediateDirectories: true)
-        try? data.write(to: Self.fileURL, options: .atomic)
-    }
-}
-
 /// Reads a past conversation from the agent that owns it. Read-only.
 enum SessionHistory {
     /// `ChatItem` holds JSON values, which are never changed after parsing.
@@ -49,6 +14,7 @@ enum SessionHistory {
     private static let limit = 200
 
     static func load(id: String, agent: AgentID) async -> Loaded {
+        guard agent.isKnown else { return Loaded(unreadable: true) }
         let codex = ExecutableLocator.find("codex")
         return await Task.detached(priority: .userInitiated) {
             var loaded = agent.provider == .claude
@@ -184,7 +150,7 @@ enum SessionHistory {
     // MARK: Check
 
     /// `AgentPier --self-check`: both parsers against made-up conversations, then
-    /// tab states, project and tab selection, and the days log.
+    /// tab states, project and tab selection, the saved state and the days log.
     static func selfCheck() {
         func describe(_ items: [ChatItem]) -> [String] {
             items.map { "\($0.kind) \($0.kind == .tool ? "\($0.toolName) \($0.output ?? "nil") \($0.failed)" : $0.text)" }
@@ -220,7 +186,10 @@ enum SessionHistory {
         precondition(codex.name == "Add tests")
         checkTabs()
         checkDaysLog()
-        MainActor.assumeIsolated { checkStore() }
+        MainActor.assumeIsolated {
+            checkStore()
+            checkSavedState()
+        }
         print("Self-check passed.")
     }
 
@@ -273,6 +242,126 @@ enum SessionHistory {
         let chat = DeferredChat(project: a) { _ in preconditionFailure("started in a missing folder") }
         precondition(!chat.send("one") && !chat.send("two") && !chat.started)
         precondition(chat.items.map(\.text) == [a.missingText])
+    }
+
+    /// In a temporary folder, with projects that do not exist, so nothing starts.
+    @MainActor
+    private static func checkSavedState() {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        DaysLog.fileURL = folder.appendingPathComponent("days.txt")
+        func write(_ text: String, _ name: String) { try! Data(text.utf8).write(to: folder.appendingPathComponent(name)) }
+        func read(_ name: String) -> String? { try? String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8) }
+        func files() -> [String] { try! FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() }
+        let a = Project(path: "/nonexistent/a", lastOpened: nil, isFavorite: false)
+        let b = Project(path: "/nonexistent/b", lastOpened: nil, isFavorite: false)
+
+        // Everything comes back as it was written.
+        let store = SessionStore(folder: folder)
+        precondition(store.load().saved.tabs(with: []).isEmpty)
+        [b, a].forEach { store.open($0) }
+        let agent = AgentID(rawValue: "removed-account")
+        func chat(_ id: String) -> DeferredChat {
+            DeferredChat(restoring: id, project: a, unavailable: "no account") { _ in preconditionFailure("ran without its account") }
+        }
+        let started = Session(id: UUID(), agent: agent, project: a,
+                              preference: LaunchPreference(model: "m", effort: "high"), chat: chat("c1"))
+        let terminal = Session(terminalIn: a)
+        [started, terminal].forEach(store.add)
+        store.select(started)
+        started.chatDraft = "half-written"
+        store.save()
+        let (saved, drafts, aside) = SessionStore(folder: folder).load()
+        precondition(aside.isEmpty && saved.projects == [.init(path: b.path), .init(path: a.path, front: started.id)])
+        precondition(saved.tabs(with: drafts) == [started.saved, terminal.saved] && saved.selectedProject == a.path)
+        precondition(drafts == [SavedDraft(tab: started.saved, text: "half-written")])
+        precondition(!read("sessions.json")!.contains("half-written"))
+
+        // The fields that versions from before this file format read.
+        let old = try! JSONSerialization.jsonObject(with: Data(read("sessions.json")!.utf8)) as! [String: Any]
+        let entry = (old["sessions"] as! [[String: String]])
+        precondition(entry == [["id": "c1", "agent": agent.rawValue, "project": a.path, "model": "m", "effort": "high"]])
+        precondition(old["version"] as? Int == 1 && old["selected"] as? String == "c1")
+
+        // A chat without its account keeps its text and does not run.
+        started.chat!.restored(Loaded(items: [ChatItem(kind: .user, text: "hi")]))
+        precondition(!started.chat!.send("x") && !started.chat!.ended && !started.usable)
+        precondition(started.chat!.items.map(\.text) == ["hi", "no account"])
+        precondition(AgentID(rawValue: "removed-account").label == "removed-account" && !agent.isKnown)
+
+        let gone = chat("c9")
+        gone.restored(Loaded(missing: true))
+        precondition(!gone.ended && gone.items.last?.text == "no account")
+
+        // A file from an older version, which knows started chats only. The
+        // draft finds its chat again, and an unstarted tab returns with its text.
+        write(#"{"version":1,"selected":"c1","sessions":[{"id":"c0","agent":"codex","project":"/x"},{"id":"c1","agent":"codex","project":"/x"}]}"#, "sessions.json")
+        let unstarted = SavedTab(id: UUID(), project: b.path, agent: agent)
+        let older = SessionStore(folder: folder).load().saved
+        let tabs = older.tabs(with: drafts + [SavedDraft(tab: unstarted, text: "new")])
+        precondition(older.selected == "c1" && tabs.map(\.conversation) == ["c0", "c1", nil])
+        precondition(tabs[1].id == started.id && tabs[2] == unstarted)
+
+        // Closing keeps the text for reopening; removing the project does not.
+        store.close(started)
+        store.close(terminal)
+        precondition(store.draftCount(in: a) == 1 && store.draftCount(in: b) == 0)
+        precondition(store.takeLastClosed()?.tab == terminal.saved)
+        precondition(store.takeLastClosed() == drafts[0] && !store.canReopen)
+        store.add(Session(terminalIn: a))
+        store.close(store.selected!)
+        store.remove(a)
+        precondition(!store.canReopen)
+        store.save()
+        precondition(SessionStore(folder: folder).load().drafts.isEmpty)
+
+        // A damaged file is renamed, unsent text with it.
+        write("not json", "sessions.json")
+        write("[]", "drafts.json")
+        let damaged = SessionStore(folder: folder)
+        let result = damaged.load()
+        precondition(result.saved == SavedSessions() && result.aside.count == 2 && damaged.blockedFiles.isEmpty)
+        precondition(read(result.aside[0]) == "not json" && read("sessions.json") == nil)
+        damaged.save()
+        precondition(read(result.aside[0]) == "not json" && read("sessions.json") != nil)
+
+        // It is not overwritten when it cannot be renamed.
+        write("still not json", "sessions.json")
+        try! FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
+        let stuck = SessionStore(folder: folder)
+        precondition(stuck.load().aside.isEmpty && stuck.blockedFiles.count == 2)
+        try! FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+        stuck.open(a)
+        stuck.add(Session(id: UUID(), agent: agent, project: a, preference: LaunchPreference(), chat: chat("c1")))
+        stuck.selected!.chatDraft = "not saved"
+        stuck.save()
+        precondition(stuck.unsavedDrafts == 1 && store.unsavedDrafts == 0)
+        precondition(read("sessions.json") == "still not json" && files().count == 4)
+
+        checkFirstMessage(in: a)
+    }
+
+    /// A first message is unsent text until the agent answers.
+    @MainActor
+    private static func checkFirstMessage(in project: Project) {
+        final class Fake: AgentChat {
+            var items: [ChatItem] = [], approvals: [ApprovalRequest] = [], turn = TurnState()
+            var ended = false, sessionID: String?, answered = false
+            func send(_ text: String) -> Bool { true }
+            func interrupt() {}
+            func stop() {}
+            func allow(_ request: ApprovalRequest, always: Bool, answers: [String: String]?) {}
+            func deny(_ request: ApprovalRequest) {}
+        }
+        let fake = Fake()
+        let chat = DeferredChat(project: project) { _ in fake }
+        try! chat.start("first")
+        let tab = Session(id: UUID(), setup: ComposerModel(agent: nil, project: project), project: project, chat: chat)
+        tab.chatDraft = "next"
+        fake.sessionID = "c2"
+        precondition(tab.unsent == "first\n\nnext" && tab.saved.conversation == nil)
+        fake.answered = true
+        precondition(tab.unsent == "next" && tab.saved.conversation == "c2")
     }
 
     private static func checkDaysLog() {

@@ -30,6 +30,7 @@ final class ClaudeChat: AgentChat {
     private(set) var turn = TurnState()
     private(set) var ended = false
     private(set) var sessionID: String?
+    private(set) var answered = false
 
     @ObservationIgnored private let process = Process()
     @ObservationIgnored private let input = Pipe()
@@ -194,13 +195,15 @@ final class ClaudeChat: AgentChat {
         switch message["type"] as? String {
         case "system" where message["subtype"] as? String == "init":
             sessionID = message["session_id"] as? String ?? sessionID
+            turn.busy = true // Opens every turn; a queued one follows a `result` at once.
 
         case "stream_event" where !nested:
             guard let event = message["event"] as? [String: Any] else { return }
             if event["type"] as? String == "message_start",
                let id = (event["message"] as? [String: Any])?["id"] as? String {
                 streamedMessages.insert(id)
-                turn.busy = true // A queued message starts its turn without a new `send`.
+                turn.busy = true
+                if !answered { answered = true }
             } else if event["type"] as? String == "content_block_start",
                       (event["content_block"] as? [String: Any])?["type"] as? String == "text" {
                 items.append(ChatItem(kind: .assistant, text: ""))
@@ -213,6 +216,7 @@ final class ClaudeChat: AgentChat {
             // Local commands such as /cost reply without streaming first.
             let streamed = (body?["id"] as? String).map(streamedMessages.contains) ?? false
             Self.appendAssistant(body, text: !streamed, to: &items)
+            if !answered { answered = true }
 
         case "user" where !nested:
             Self.applyToolResults(body, to: &items)

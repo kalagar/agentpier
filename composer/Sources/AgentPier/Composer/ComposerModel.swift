@@ -63,6 +63,13 @@ final class ComposerModel {
         for kind in [ProviderKind.claude, .codex] { loadCatalog(kind) }
     }
 
+    /// A tab from the last run: its own choices win over the project's.
+    func restore(_ choice: LaunchPreference, prompt: String) {
+        model = choice.model
+        effort = choice.effort
+        self.prompt = prompt
+    }
+
     // MARK: Derived
 
     var provider: ModelProvider { Providers.provider(for: agent.provider) }
@@ -127,6 +134,7 @@ final class ComposerModel {
     /// Non-nil when the current combination cannot be launched.
     var blockingIssue: String? {
         guard let project else { return "Select a project folder" }
+        if !agent.isConfigured { return "\(agent.missingText). Choose an account." }
         // A fixed project is checked in `start()`: nothing re-renders this when the folder comes back.
         if !hasFixedProject, !project.exists { return "\(project.abbreviatedPath) no longer exists" }
         if let model, let catalog, catalog.source != .documented, catalog.model(model) == nil {
