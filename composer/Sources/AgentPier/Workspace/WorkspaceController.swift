@@ -32,6 +32,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate {
 
     var hasWork: Bool { store.sessions.contains(where: \.hasWork) }
 
+    func stopAll() { store.sessions.forEach { $0.chat?.stop() } }
+
     func showIfClosed() {
         guard let window, !window.isVisible, !window.isMiniaturized else { return }
         window.makeKeyAndOrderFront(nil)

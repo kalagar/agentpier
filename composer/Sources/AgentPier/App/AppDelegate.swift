@@ -46,6 +46,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         workspace?.confirmQuit() ?? true ? .terminateNow : .terminateCancel
     }
 
+    /// Agents are separate processes and would otherwise outlive the app.
+    func applicationWillTerminate(_ notification: Notification) { workspace?.stopAll() }
+
     func applicationDidBecomeActive(_ notification: Notification) { workspace?.showIfClosed() }
 
     /// Dock click while the app is already active.
