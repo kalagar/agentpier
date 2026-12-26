@@ -42,6 +42,7 @@ title = "Readable transcript"
 description = "Long answers show proper Markdown and real diffs in the chat."
 covers = ["CAP-6"]
 okrs = ["OKR-1"]
+after = [{ epic = 2, needs = "the Codex connection, for the second story only" }]
 
 [[epic]]
 id = 6
