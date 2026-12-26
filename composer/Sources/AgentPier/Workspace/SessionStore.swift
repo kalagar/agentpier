@@ -86,12 +86,16 @@ final class Session: Identifiable {
         returnTexts()
     }
 
-    /// Messages that a failed resume gives back go before what is typed.
+    /// Messages that the agent did not take go before what is typed.
     private func returnTexts() {
         chat?.onResumeFailed = { [weak self] failure in
-            guard let self else { return }
-            chatDraft = [failure.unsent, chatDraft].filter { !$0.isEmpty }.joined(separator: "\n\n")
+            self?.putBack([failure.unsent])
         }
+        chat?.onReturned = { [weak self] texts, _ in self?.putBack(texts) }
+    }
+
+    private func putBack(_ texts: [String]) {
+        chatDraft = (texts + [chatDraft]).filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
     init(id: UUID = UUID(), terminalIn project: Project) {
@@ -346,6 +350,7 @@ final class DeferredChat: AgentChat {
         kind: .info, text: "This conversation is ready to continue. Nothing runs until you send a message.")
     private let agentName: String
     @ObservationIgnored var onResumeFailed: ((ResumeFailure) -> Void)?
+    @ObservationIgnored var onReturned: ((_ texts: [String], _ accepted: Bool) -> Void)?
     private let project: Project
     @ObservationIgnored private let make: (String) throws -> any AgentChat
 
@@ -404,7 +409,8 @@ final class DeferredChat: AgentChat {
     var answered: Bool { savedID != nil || inner?.answered ?? false }
     /// Set once a restart can continue the conversation.
     var resumableID: String? { answered ? sessionID : nil }
-    var unconfirmed: [String] { resumableID == nil ? sent : [] }
+    var unconfirmed: [String] { resumableID == nil ? sent : undelivered }
+    var undelivered: [String] { inner?.undelivered ?? [] }
 
     var started: Bool { inner != nil }
     var items: [ChatItem] {
@@ -427,6 +433,7 @@ final class DeferredChat: AgentChat {
     func start(_ text: String) throws {
         let chat = try make(text)
         chat.onResumeFailed = { [weak self] in self?.resumeFailed($0) }
+        chat.onReturned = { [weak self] in self?.returned($0, accepted: $1) }
         inner = chat
         firstMessage = text
         if resumableID == nil { sent.append(text) }
@@ -455,6 +462,14 @@ final class DeferredChat: AgentChat {
         if !failure.acceptedBefore { stopped = stoppedBefore }
         gone = ChatItem(kind: .gone, text: failure.reason)
         onResumeFailed?(failure)
+    }
+
+    private func returned(_ texts: [String], accepted: Bool) {
+        if !accepted { stopped = stoppedBefore }
+        for text in texts {
+            if let index = sent.lastIndex(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines) == text }) { sent.remove(at: index) }
+        }
+        onReturned?(texts, accepted)
     }
 
     func interrupt() { inner?.interrupt() }

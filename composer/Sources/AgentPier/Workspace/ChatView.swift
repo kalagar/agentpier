@@ -145,7 +145,7 @@ struct ChatView: View {
     }
 
     private func send() {
-        // Codex takes no messages while it works; keep the text for later.
+        // Not taken while the chat loads or cannot run; keep the text for later.
         if chat.send(draft) { draft = "" } else if !draft.isEmpty { NSSound.beep() }
     }
 }
