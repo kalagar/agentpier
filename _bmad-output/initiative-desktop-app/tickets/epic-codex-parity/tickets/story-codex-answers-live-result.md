@@ -3,7 +3,7 @@ title: 'Codex answers live'
 type: feature
 ticket: '1'
 created: '2026-12-26'
-status: built
+status: done
 baseline_revision: '4130ddad117a288893b494194f23b2f42301739b'
 route: 'full'
 route_source: 'auto'
