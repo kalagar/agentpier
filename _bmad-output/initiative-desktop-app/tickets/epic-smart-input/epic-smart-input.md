@@ -26,7 +26,7 @@ Mansour writes messages with images, files and earlier prompts without leaving A
 
 | ID | Measure | Baseline | Passable | Good | Excellent | How Measured | Owning Stories |
 |---|---|---|---|---|---|---|---|
-| OKR-1 | Working days in a row with all Claude and Codex work done in AgentPier | Not measured | 5 | 10 | 30 | A daily tally by Mansour, read weekly | S1, S2 |
+| OKR-1 | Working days in a row with all Claude and Codex work done in AgentPier | Not measured | 5 | 10 | 30 | A daily tally by Mansour, read weekly | S1, S2, S3 |
 
 ## Invariants
 
@@ -73,8 +73,9 @@ Mansour writes messages with images, files and earlier prompts without leaving A
 
 | Story | Chunky Vertical Slice | Requirements Covered | Binding Invariants | OKRs Moved |
 |---|---|---|---|---|
-| **S1** | Less typing in every chat | E04-REQ-01 to E04-REQ-07 | INV-1, INV-5, INV-7 | OKR-1 |
+| **S1** | Less typing in every chat | E04-REQ-04 to E04-REQ-07 | INV-1, INV-5, INV-7 | OKR-1 |
 | **S2** | Images and files in a message | E04-REQ-08 to E04-REQ-20 | INV-1, INV-2, INV-3, INV-4, INV-5, INV-6, INV-7 | OKR-1 |
+| **S3** | Codex suggests a reply | E04-REQ-01 to E04-REQ-03 | INV-1, INV-5, INV-7 | OKR-1 |
 
 ## Done when
 
@@ -110,7 +111,8 @@ Mansour writes messages with images, files and earlier prompts without leaving A
 - Decision: 2026-12-26 — The file list opens and works with the same keys as the slash command menu.
 - Decision: 2026-12-26 — No separate PRD for this epic, because the parent PRD, Figma and the code settle the rest.
 - Decision: 2026-12-26 — Two stories in one lane, because both change the message box; the untested Codex request comes first.
+- Decision: 2026-12-26 — Suggestions from Codex are a third story, which waits until Codex offers them. Confirmed by Mansour.
 - Answer to the parent's question about Codex suggestions: after a turn, AgentPier sends `thread/prediction/request` with the conversation and the turn; the text arrives as `thread/prediction/updated`. Found in the experimental interface of codex-cli 0.180.0, not tried with a real conversation.
-- Risk to check first in S1: whether that request returns suggestions with Mansour's accounts, and what it costs. If it does not work, S1 ships recall alone and Codex suggestions wait.
+- Checked with a real conversation, 2026-12-26: Codex 0.180.0, the newest version, answers that request with "thread/prediction/request is not implemented yet". So S1 ships recall alone, as planned for this case, and the suggestions wait in S3 for a Codex that has them.
 - Checked: Codex accepts local image files with a message, by its interface description.
-- Risk to check early in S2: how Claude takes images in its `stream-json` input, and its size and type limits. Not checked.
+- Checked with real conversations, 2026-12-26: Claude takes images inside the message (PNG, HEIC, and a PNG of 20 MB), alone or with text. Codex takes the same three as local files.
