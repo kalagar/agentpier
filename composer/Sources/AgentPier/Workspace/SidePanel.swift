@@ -60,6 +60,7 @@ struct SidePanelView: View {
                         Button("Open Terminal") { panel.openShell(in: project.path) }
                             .buttonStyle(.borderedProminent)
                     }
+                    .frame(maxHeight: .infinity) // keeps the header at the top
                 }
             }
         } else {

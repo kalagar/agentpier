@@ -57,7 +57,8 @@ struct WorkspaceView: View {
                     .inspectorColumnWidth(min: 280, ideal: 420, max: 800)
             }
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Spacer() // pushes the button to the window's right edge
                     Button("Terminal Panel", systemImage: "sidebar.right") { panel.shown.toggle() }
                         .help("Show or hide the terminal panel (⌘J)")
                 }
