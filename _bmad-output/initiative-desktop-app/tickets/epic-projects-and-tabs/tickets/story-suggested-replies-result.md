@@ -3,7 +3,7 @@ title: 'Suggested replies'
 type: feature
 ticket: '4'
 created: '2026-12-26'
-status: built
+status: done
 baseline_revision: '5d86cfd8d2e3289ce16b161ad3a783efdf2eae5a'
 route: 'oneshot'
 route_source: 'auto'
