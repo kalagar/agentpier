@@ -27,12 +27,17 @@ final class WorkspaceController: NSObject, NSWindowDelegate {
         window.center()
         window.makeKeyAndOrderFront(nil)
         self.window = window
+        restore()
+        store.keepSaved()
         NSApp.activate()
     }
 
     var hasWork: Bool { store.sessions.contains(where: \.hasWork) }
 
-    func stopAll() { store.sessions.forEach { $0.chat?.stop() } }
+    func stopAll() {
+        store.save()
+        store.sessions.forEach { $0.chat?.stop() }
+    }
 
     func showIfClosed() {
         guard let window, !window.isVisible, !window.isMiniaturized else { return }
@@ -76,12 +81,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate {
         let chat = DeferredChat { [weak setup] prompt in
             guard let setup, let project = setup.project else { throw SetupError(message: "Select a project folder") }
             if let issue = setup.blockingIssue { throw SetupError(message: issue) }
-            let agent = setup.agent
-            let arguments = Providers.provider(for: agent.provider)
-                .launchArguments(model: setup.model, effort: setup.effort)
-            return agent.provider == .claude
-                ? ClaudeChat(agent: agent, directory: project.path, arguments: arguments, prompt: prompt)
-                : CodexChat(agent: agent, directory: project.path, arguments: arguments, prompt: prompt)
+            return Self.startChat(setup.agent, project, LaunchPreference(model: setup.model, effort: setup.effort), prompt)
         }
         setup.onLaunch = { [weak chat] request in
             guard !request.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -96,6 +96,34 @@ final class WorkspaceController: NSObject, NSWindowDelegate {
         }
         store.add(session)
         showIfClosed()
+    }
+
+    private static func startChat(_ agent: AgentID, _ project: Project, _ preference: LaunchPreference,
+                                  _ prompt: String, resuming id: String? = nil) -> any AgentChat {
+        let arguments = Providers.provider(for: agent.provider)
+            .launchArguments(model: preference.model, effort: preference.effort)
+        return agent.provider == .claude
+            ? ClaudeChat(agent: agent, directory: project.path, arguments: arguments, prompt: prompt, resuming: id)
+            : CodexChat(agent: agent, directory: project.path, arguments: arguments, prompt: prompt, resuming: id)
+    }
+
+    /// Reopens the sessions of the last run. Conversations load in the
+    /// background; no agent starts until the user sends a message.
+    private func restore() {
+        let saved = SavedSessions.load()
+        for entry in saved.sessions {
+            // An account that was removed must not fall back to another one.
+            guard let agent = AgentID.configured(entry.agent) else { continue }
+            let project = Project(path: entry.project, lastOpened: nil, isFavorite: false)
+            let preference = LaunchPreference(model: entry.model, effort: entry.effort)
+            let chat = DeferredChat(restoring: entry.id) { prompt in
+                Self.startChat(agent, project, preference, prompt, resuming: entry.id)
+            }
+            let session = Session(agent: agent, project: project, preference: preference, chat: chat)
+            store.add(session)
+            Task { chat.restored(await SessionHistory.load(id: entry.id, agent: agent), project: project) }
+        }
+        if let selected = store.sessions.first(where: { $0.saved?.id == saved.selected }) { store.selection = selected.id }
     }
 
     private struct SetupError: LocalizedError {

@@ -29,6 +29,7 @@ final class ClaudeChat: AgentChat {
     private(set) var approvals: [ApprovalRequest] = []
     private(set) var busy = false
     private(set) var ended = false
+    private(set) var sessionID: String?
 
     @ObservationIgnored private let process = Process()
     @ObservationIgnored private let input = Pipe()
@@ -36,13 +37,14 @@ final class ClaudeChat: AgentChat {
     @ObservationIgnored private var errorTail = ""
     @ObservationIgnored private var streamedMessages = Set<String>()
 
-    init(agent: AgentID, directory: String, arguments: [String], prompt: String) {
+    init(agent: AgentID, directory: String, arguments: [String], prompt: String, resuming id: String? = nil) {
+        sessionID = id
         let binary = ExecutableLocator.find("claude") ?? "claude"
         let command = agent.executablePrefix.dropLast() + [SessionLauncher.quote(binary)]
         let flags = ["-p", "--input-format", "stream-json", "--output-format", "stream-json",
                      "--verbose", "--include-partial-messages",
                      "--permission-prompts", "host", "--permission-prompt-tool", "stdio"]
-        let words = command + (flags + arguments).map(SessionLauncher.quote)
+        let words = command + (flags + (id.map { ["--resume", $0] } ?? []) + arguments).map(SessionLauncher.quote)
 
         // A login shell, so hooks and tools see the same PATH as in a terminal.
         process.executableURL = URL(fileURLWithPath: "/bin/zsh")
@@ -153,12 +155,45 @@ final class ClaudeChat: AgentChat {
         notice(detail.isEmpty ? "Session ended." : "Session ended.\n\(detail)")
     }
 
+    /// Shared by the live stream and saved transcripts.
+    nonisolated static func appendAssistant(_ body: [String: Any]?, text includeText: Bool, to items: inout [ChatItem]) {
+        for block in body?["content"] as? [[String: Any]] ?? [] {
+            if block["type"] as? String == "tool_use" {
+                var item = ChatItem(kind: .tool, text: "")
+                item.toolID = block["id"] as? String
+                item.toolName = block["name"] as? String ?? "Tool"
+                item.input = block["input"] as? [String: Any] ?? [:]
+                items.append(item)
+            } else if includeText, let text = block["text"] as? String {
+                items.append(ChatItem(kind: .assistant, text: text))
+            }
+        }
+    }
+
+    nonisolated static func applyToolResults(_ body: [String: Any]?, to items: inout [ChatItem]) {
+        for block in body?["content"] as? [[String: Any]] ?? [] {
+            guard block["type"] as? String == "tool_result",
+                  let id = block["tool_use_id"] as? String,
+                  let index = items.lastIndex(where: { $0.toolID == id }) else { continue }
+            if let text = block["content"] as? String {
+                items[index].output = text
+            } else {
+                let parts = block["content"] as? [[String: Any]] ?? []
+                items[index].output = parts.compactMap { $0["text"] as? String }.joined(separator: "\n")
+            }
+            items[index].failed = block["is_error"] as? Bool ?? false
+        }
+    }
+
     private func handle(_ message: [String: Any]) {
         // Subagent traffic stays inside its parent's tool card.
         let nested = message["parent_tool_use_id"] is String
         let body = message["message"] as? [String: Any]
 
         switch message["type"] as? String {
+        case "system" where message["subtype"] as? String == "init":
+            sessionID = message["session_id"] as? String ?? sessionID
+
         case "stream_event" where !nested:
             guard let event = message["event"] as? [String: Any] else { return }
             if event["type"] as? String == "message_start",
@@ -175,31 +210,10 @@ final class ClaudeChat: AgentChat {
         case "assistant" where !nested:
             // Local commands such as /cost reply without streaming first.
             let streamed = (body?["id"] as? String).map(streamedMessages.contains) ?? false
-            for block in body?["content"] as? [[String: Any]] ?? [] {
-                if block["type"] as? String == "tool_use" {
-                    var item = ChatItem(kind: .tool, text: "")
-                    item.toolID = block["id"] as? String
-                    item.toolName = block["name"] as? String ?? "Tool"
-                    item.input = block["input"] as? [String: Any] ?? [:]
-                    items.append(item)
-                } else if !streamed, let text = block["text"] as? String {
-                    items.append(ChatItem(kind: .assistant, text: text))
-                }
-            }
+            Self.appendAssistant(body, text: !streamed, to: &items)
 
         case "user" where !nested:
-            for block in body?["content"] as? [[String: Any]] ?? [] {
-                guard block["type"] as? String == "tool_result",
-                      let id = block["tool_use_id"] as? String,
-                      let index = items.lastIndex(where: { $0.toolID == id }) else { continue }
-                if let text = block["content"] as? String {
-                    items[index].output = text
-                } else {
-                    let parts = block["content"] as? [[String: Any]] ?? []
-                    items[index].output = parts.compactMap { $0["text"] as? String }.joined(separator: "\n")
-                }
-                items[index].failed = block["is_error"] as? Bool ?? false
-            }
+            Self.applyToolResults(body, to: &items)
 
         case "control_request":
             guard let id = message["request_id"] as? String,

@@ -62,8 +62,12 @@ struct CodexProvider: ModelProvider {
 }
 
 /// Minimal newline-delimited JSON-RPC client for `codex app-server` (stdio).
-private enum AppServerSession {
-    static func listModels(codexPath: String, environment: [String: String], timeout: TimeInterval) throws -> [ModelOption] {
+enum AppServerSession {
+    typealias Call = (_ method: String, _ params: [String: Any]) throws -> [String: Any]
+
+    /// Starts the server, signs on, runs `body` and stops the server.
+    static func run<T>(codexPath: String, environment: [String: String], timeout: TimeInterval,
+                       _ body: (Call) throws -> T) throws -> T {
         let process = Process()
         if !environment.isEmpty {
             process.environment = ProcessInfo.processInfo.environment.merging(environment) { $1 }
@@ -107,21 +111,29 @@ private enum AppServerSession {
         _ = try response(id: 1)
         try send(["method": "initialized"])
 
-        var models: [ModelOption] = []
-        var cursor: String?
-        var requestID = 2
-        repeat {
-            var params: [String: Any] = [:]
-            if let cursor { params["cursor"] = cursor }
-            try send(["id": requestID, "method": "model/list", "params": params])
-            let result = try response(id: requestID)
-            for entry in result["data"] as? [[String: Any]] ?? [] {
-                if let model = parse(entry) { models.append(model) }
-            }
-            cursor = result["nextCursor"] as? String
+        var requestID = 1
+        return try body { method, params in
             requestID += 1
-        } while cursor != nil && requestID < 12
-        return models
+            try send(["id": requestID, "method": method, "params": params])
+            return try response(id: requestID)
+        }
+    }
+
+    static func listModels(codexPath: String, environment: [String: String], timeout: TimeInterval) throws -> [ModelOption] {
+        try run(codexPath: codexPath, environment: environment, timeout: timeout) { call in
+            var models: [ModelOption] = []
+            var cursor: String?
+            var pages = 0
+            repeat {
+                let result = try call("model/list", cursor.map { ["cursor": $0] } ?? [:])
+                for entry in result["data"] as? [[String: Any]] ?? [] {
+                    if let model = parse(entry) { models.append(model) }
+                }
+                cursor = result["nextCursor"] as? String
+                pages += 1
+            } while cursor != nil && pages < 10
+            return models
+        }
     }
 
     private static func parse(_ entry: [String: Any]) -> ModelOption? {
@@ -144,6 +156,8 @@ private enum AppServerSession {
 private final class LineReader {
     private let handle: FileHandle
     private var buffer = Data()
+    /// Bytes already searched, so a long line is not rescanned for each chunk.
+    private var searched = 0
     private let lock = NSCondition()
     private var eof = false
 
@@ -164,11 +178,13 @@ private final class LineReader {
     func nextLine(until deadline: Date) -> String? {
         lock.lock(); defer { lock.unlock() }
         while true {
-            if let newline = buffer.firstIndex(of: 0x0A) {
+            if let newline = buffer[(buffer.startIndex + searched)...].firstIndex(of: 0x0A) {
+                searched = 0
                 let line = buffer[buffer.startIndex..<newline]
                 buffer.removeSubrange(buffer.startIndex...newline)
                 return String(decoding: line, as: UTF8.self)
             }
+            searched = buffer.count
             if eof { return nil }
             if !lock.wait(until: deadline) { return nil }
         }

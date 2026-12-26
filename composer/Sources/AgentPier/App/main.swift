@@ -6,6 +6,11 @@ if CommandLine.arguments.contains("--cli") {
     dispatchMain()
 }
 
+if CommandLine.arguments.contains("--self-check") {
+    SessionHistory.selfCheck()
+    exit(0)
+}
+
 // Single instance: a second click while the composer is open just focuses it.
 let bundleID = Bundle.main.bundleIdentifier ?? "com.kalagar.agentpier"
 let me = ProcessInfo.processInfo.processIdentifier

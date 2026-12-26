@@ -8,6 +8,8 @@ protocol AgentChat: AnyObject {
     var approvals: [ApprovalRequest] { get }
     var busy: Bool { get }
     var ended: Bool { get }
+    /// The agent's own id for this conversation, once it has one.
+    var sessionID: String? { get }
     /// False when the message was not accepted, so the caller keeps the draft.
     func send(_ text: String) -> Bool
     func interrupt()
@@ -33,12 +35,14 @@ final class CodexChat: AgentChat {
     @ObservationIgnored private let agent: AgentID
     @ObservationIgnored private let directory: String
     @ObservationIgnored private let arguments: [String]
-    @ObservationIgnored private var threadID: String?
+    private var threadID: String?
+    var sessionID: String? { threadID }
     @ObservationIgnored private var process: Process?
     @ObservationIgnored private var buffer = Data()
     @ObservationIgnored private var errorTail = ""
 
-    init(agent: AgentID, directory: String, arguments: [String], prompt: String) {
+    init(agent: AgentID, directory: String, arguments: [String], prompt: String, resuming id: String? = nil) {
+        threadID = id
         self.agent = agent
         self.directory = directory
         self.arguments = arguments
@@ -130,7 +134,7 @@ final class CodexChat: AgentChat {
     private func handle(_ event: [String: Any]) {
         switch event["type"] as? String {
         case "thread.started":
-            threadID = event["thread_id"] as? String
+            threadID = event["thread_id"] as? String ?? threadID
         case "item.started", "item.completed":
             guard let item = event["item"] as? [String: Any], let id = item["id"] as? String else { return }
             apply(item, id: id, done: event["type"] as? String == "item.completed")
