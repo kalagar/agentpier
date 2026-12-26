@@ -34,6 +34,7 @@ context: ["AGENTS.md", "_bmad-output/initiative-desktop-app/tickets/epic-project
 - A queued message starts its turn right after the `result`. Two queued messages can become one turn, or join the running one, so the chat keeps a flag and does not count messages.
 - Tried the input in a small test window with simulated keys: Tab types the full text with the cursor at its end, Return sends nothing, Shift-Tab takes nothing, an unfinished accent removes the suggestion.
 - A suggestion that is wider than the input is cut on screen; Tab gives the full text.
+- 2026-12-26: Mansour tested the installed build by hand and reported that it all works.
 
 ## Plan Change Log
 
