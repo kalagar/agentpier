@@ -56,6 +56,8 @@ struct SavedTab: Codable, Equatable {
     var effort: String?
     /// The agent's id for the conversation; nil until it can be reopened.
     var conversation: String?
+    /// When the agent was last known to work, if the app closed meanwhile.
+    var stopped: Date?
 }
 
 /// A tab with its unsent text.

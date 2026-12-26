@@ -7,6 +7,8 @@ struct ChatView: View {
     let agent: AgentID
     let directory: String
     @Binding var draft: String
+    /// Opens a new chat when this conversation cannot continue.
+    let onNewChat: () -> Void
     @FocusState private var focused: Bool
     /// False for sessions hidden behind the selected one.
     @Environment(\.isEnabled) private var active
@@ -91,6 +93,23 @@ struct ChatView: View {
                 .font(Theme.Typeface.secondary)
                 .foregroundStyle(Palette.warning)
                 .textSelection(.enabled)
+        case .stopped:
+            HStack(spacing: Theme.Space.sm) {
+                Rectangle().fill(Palette.divider).frame(height: 1)
+                Text(item.text)
+                    .font(Theme.Typeface.secondary)
+                    .foregroundStyle(Palette.textMuted)
+                    .layoutPriority(1)
+                Rectangle().fill(Palette.divider).frame(height: 1)
+            }
+            // With the list's spacing, Figma's 32 points above and below.
+            .padding(.vertical, Theme.Space.xl - Theme.Space.sm)
+        case .info:
+            NoticeBox(text: item.text) { EmptyView() }
+        case .gone:
+            NoticeBox(text: item.text) {
+                Button("New Chat", action: onNewChat).buttonStyle(AccountButtonStyle(agent: agent))
+            }
         }
     }
 
@@ -128,6 +147,43 @@ struct ChatView: View {
     private func send() {
         // Codex takes no messages while it works; keep the text for later.
         if chat.send(draft) { draft = "" } else if !draft.isEmpty { NSSound.beep() }
+    }
+}
+
+/// Figma's "Notice": a quiet message in the conversation.
+private struct NoticeBox<Action: View>: View {
+    let text: String
+    @ViewBuilder let action: Action
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "info.circle").font(.system(size: 14)).frame(width: 16, height: 16)
+            Text(text)
+                .font(Theme.Typeface.secondary)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            action
+        }
+        .foregroundStyle(Palette.textSecondary)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(Palette.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Palette.border))
+    }
+}
+
+/// Figma's small "Account" button: the main action in a session.
+private struct AccountButtonStyle: ButtonStyle {
+    let agent: AgentID
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(Theme.Typeface.secondary.weight(.medium))
+            .foregroundStyle(agent.onAccent)
+            .padding(.horizontal, Theme.Space.sm)
+            .frame(height: 28)
+            .background(agent.accent, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 

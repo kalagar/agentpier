@@ -2,7 +2,13 @@ import Foundation
 import Observation
 
 struct ChatItem: Identifiable {
-    enum Kind { case user, assistant, tool, notice }
+    enum Kind {
+        case user, assistant, tool, notice
+        /// A line across the chat: the app closed while the agent worked.
+        case stopped
+        /// A quiet message; `gone` also offers a new chat.
+        case info, gone
+    }
     let id = UUID()
     let kind: Kind
     var text: String
@@ -31,15 +37,23 @@ final class ClaudeChat: AgentChat {
     private(set) var ended = false
     private(set) var sessionID: String?
     private(set) var answered = false
+    @ObservationIgnored var onResumeFailed: ((ResumeFailure) -> Void)?
 
     @ObservationIgnored private let process = Process()
     @ObservationIgnored private let input = Pipe()
     @ObservationIgnored private var buffer = Data()
     @ObservationIgnored private var errorTail = ""
     @ObservationIgnored private var streamedMessages = Set<String>()
+    @ObservationIgnored private let resuming: Bool
+    /// The agent's words when it could not resume the conversation.
+    @ObservationIgnored private var resumeError: String?
+    /// Output and errors; the reason for an end can be in either.
+    @ObservationIgnored private var openPipes = 2
+    @ObservationIgnored private var outputClosed = false
 
-    init(agent: AgentID, directory: String, arguments: [String], prompt: String, resuming id: String? = nil) {
+    init(agent: AgentID, directory: String, arguments: [String], prompt: String, tab: UUID, resuming id: String? = nil) {
         sessionID = id
+        resuming = id != nil
         let binary = ExecutableLocator.find("claude") ?? "claude"
         let command = agent.executablePrefix.dropLast() + [SessionLauncher.quote(binary)]
         let flags = ["-p", "--input-format", "stream-json", "--output-format", "stream-json",
@@ -67,18 +81,19 @@ final class ClaudeChat: AgentChat {
         }
         errors.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
-            if data.isEmpty { handle.readabilityHandler = nil; return }
+            if data.isEmpty { handle.readabilityHandler = nil }
             let text = String(decoding: data, as: UTF8.self)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self else { return }
+                    if data.isEmpty { return self.pipeClosed() }
                     self.errorTail = String((self.errorTail + text).suffix(2000))
                 }
             }
         }
 
         do {
-            try process.run()
+            try AgentRecords.run(process, tab: tab)
             write(["type": "control_request", "request_id": UUID().uuidString,
                    "request": ["subtype": "initialize"]])
             send(prompt)
@@ -91,7 +106,7 @@ final class ClaudeChat: AgentChat {
     @discardableResult
     func send(_ text: String) -> Bool {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !ended else { return false }
+        guard !text.isEmpty, !ended, !outputClosed else { return false }
         items.append(ChatItem(kind: .user, text: text))
         turn.busy = true
         write(["type": "user", "message": ["role": "user", "content": text]])
@@ -137,7 +152,16 @@ final class ClaudeChat: AgentChat {
     }
 
     private func receive(_ data: Data) {
-        if data.isEmpty { return finish() }
+        if data.isEmpty {
+            outputClosed = true
+            pipeClosed()
+            // A child process can keep the errors open after the agent ended.
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(2))
+                self?.finish()
+            }
+            return
+        }
         buffer.append(data)
         while let newline = buffer.firstIndex(of: 0x0A) {
             let line = buffer[buffer.startIndex..<newline]
@@ -148,9 +172,23 @@ final class ClaudeChat: AgentChat {
         }
     }
 
+    private func pipeClosed() {
+        openPipes -= 1
+        if openPipes == 0 { finish() }
+    }
+
     private func finish() {
         guard !ended else { return }
         ended = true
+        if resuming, !answered, let reason = resumeError ?? ResumeFailure.reason(in: errorTail) {
+            turn.stopped = true
+            turn.busy = false
+            approvals = []
+            let unsent = items.filter { $0.kind == .user }.map(\.text)
+            items.removeAll { $0.kind == .user }
+            onResumeFailed?(ResumeFailure(reason: reason, unsent: unsent.joined(separator: "\n\n")))
+            return
+        }
         turn.busy = false
         approvals = []
         let detail = errorTail.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -234,10 +272,16 @@ final class ClaudeChat: AgentChat {
             approvals.removeAll { $0.id == message["request_id"] as? String }
 
         case "result":
+            let failed = message["is_error"] as? Bool == true
+            let errors = (message["errors"] as? [String] ?? []).joined(separator: "\n")
+            if failed, resuming, !answered, let reason = ResumeFailure.reason(in: errors) {
+                resumeError = reason // The process ends now; `finish` reports it.
+                return
+            }
             turn.busy = false
             approvals = []
-            if message["is_error"] as? Bool == true {
-                notice(message["result"] as? String ?? "The turn stopped before finishing.")
+            if failed {
+                notice(message["result"] as? String ?? (errors.isEmpty ? "The turn stopped before finishing." : errors))
             }
 
         default:

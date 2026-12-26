@@ -26,7 +26,7 @@ Mansour works in several projects with several tabs each, and closing the app lo
 
 | ID | Measure | Baseline | Passable | Good | Excellent | How Measured | Owning Stories |
 |---|---|---|---|---|---|---|---|
-| OKR-1 | Working days in a row with all Claude and Codex work done in AgentPier | Not measured | 5 | 10 | 30 | A daily tally by Mansour, read weekly | S1, S4 |
+| OKR-1 | Working days in a row with all Claude and Codex work done in AgentPier | Not measured | 5 | 10 | 30 | A daily tally by Mansour, read weekly | S1, S4, S5, S6, S7 |
 | OKR-2 | Tabs or conversations lost after an accidental close, over the same days | Every tab is lost | 0 | 0 | 0 | Same tally, plus a forced quit before each release | S2, S3 |
 
 ## Invariants
@@ -71,6 +71,16 @@ Mansour works in several projects with several tabs each, and closing the app lo
 - **E01-REQ-30 — Leftover agent:** IF an agent from the last run is still running, THEN AgentPier shall end it before resuming its conversation.
 - **E01-REQ-31 — Sign-in window:** WHEN Mansour signs in to an account, AgentPier shall open the sign-in in its own window.
 - **E01-REQ-32 — Fixed project:** AgentPier shall run each tab only in the project that owns the tab.
+- **E01-REQ-33 — New Session:** WHEN a new chat opens, AgentPier shall show the shared sidebar, tab strip and centered composer from the approved frames.
+- **E01-REQ-34 — Working controls:** AgentPier shall keep project, account, model, effort, voice, send and keyboard actions reachable as the window narrows.
+- **E01-REQ-35 — Provider identity:** AgentPier shall pair each provider logo with its accent from one shared mapping (Claude #E88952, Codex #10B981, GitHub Copilot #9B7BFF).
+- **E01-REQ-36 — Selection:** WHEN the selected provider changes before sending, AgentPier shall update only that tab immediately without clearing its draft or sending a message.
+- **E01-REQ-37 — Tab identity:** WHEN switching or restoring tabs, AgentPier shall show the theme of each tab’s own provider, independent of model name.
+- **E01-REQ-38 — Accent scope:** AgentPier shall apply the accent to the tab dot, active tint and underline, center logo, soft glow, composer border, effort and send controls while keeping neutral surfaces and status colors.
+- **E01-REQ-39 — Zoom in:** WHEN Mansour presses ⌘+ or clicks plus, AgentPier shall increase the app scale by one step.
+- **E01-REQ-40 — Zoom out:** WHEN Mansour presses ⌘− or clicks minus, AgentPier shall decrease the app scale by one step.
+- **E01-REQ-41 — Reset:** WHEN Mansour presses ⌘0, AgentPier shall return to 100% across the app.
+- **E01-REQ-42 — Shared scale:** AgentPier shall use the same scale in all current and newly opened app windows, show the current percentage in the workspace and keep controls reachable without losing focus, draft text or terminal input.
 
 ## Story Coverage Matrix
 
@@ -80,8 +90,13 @@ Mansour works in several projects with several tabs each, and closing the app lo
 | **S2** | Everything comes back | E01-REQ-07, E01-REQ-08, E01-REQ-13, E01-REQ-18, E01-REQ-19, E01-REQ-20, E01-REQ-22 | INV-1, INV-4, INV-5, INV-6 | OKR-2 |
 | **S3** | Conversations continue | E01-REQ-10, E01-REQ-12, E01-REQ-30 | INV-4, INV-5, INV-6, INV-7 | OKR-2 |
 | **S4** | Suggested replies | E01-REQ-14, E01-REQ-15, E01-REQ-16 | INV-5, INV-7 | OKR-1 |
+| **S5** | New chat matches the approved layout | E01-REQ-33, E01-REQ-34 | INV-5, INV-6 | OKR-1 |
+| **S6** | Each tab follows its provider | E01-REQ-35, E01-REQ-36, E01-REQ-37, E01-REQ-38 | INV-1, INV-4, INV-5, INV-6, INV-7 | OKR-1 |
+| **S7** | Zoom the whole app with the keyboard | E01-REQ-39, E01-REQ-40, E01-REQ-41, E01-REQ-42 | INV-1, INV-5, INV-6 | OKR-1 |
 
 ## Done when
+
+- The three new chat states match the approved frames. Switching providers leaves other tabs unchanged. App-wide zoom works with ⌘+, ⌘− and ⌘0.
 
 - After a forced quit with two projects and several tabs open, every tab and unsent text returns (OKR-2, INV-4).
 - A Claude and a Codex conversation each continue after that quit, and nothing runs before Return (INV-7).
@@ -98,10 +113,16 @@ Mansour works in several projects with several tabs each, and closing the app lo
 
 ## References
 
+- [Claude New Session](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=25-1724)
+- [Codex New Session](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=25-1780)
+- [Copilot New Session](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=25-1836)
+
 - parent — _bmad-output/initiative-desktop-app/initiative-desktop-app.md, section Capabilities
 - prd — _bmad-output/initiative-desktop-app/tickets/epic-projects-and-tabs/prd-epic-projects-and-tabs/prd-epic-projects-and-tabs.md, section Requirements
 
 ## Notes
+
+- Decision: 2026-12-26 — This decision extends the epic PRD. Mansour approved the three New Session frames, per-tab provider themes and app-wide zoom. S5–S7 follow suggested replies because they share the same views. E03 supplies past sessions and E06 supplies live Copilot accounts. Sample rows and model names are examples.
 
 - Decision: 2026-12-26 — The side panel terminal stays beside terminal tabs.
 - Decision: 2026-12-26 — Unsent text is saved in a local file, not in preferences.

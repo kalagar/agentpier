@@ -8,6 +8,7 @@ struct WorkspaceView: View {
     let onNewSession: () -> Void
     let onNewTerminal: () -> Void
     let onClose: (Session) -> Void
+    let onNewChat: (Session) -> Void
 
     var body: some View {
         NavigationSplitView {
@@ -65,7 +66,7 @@ struct WorkspaceView: View {
                         NewSessionView(setup: setup)
                     } else if let chat = session.chat {
                         ChatView(chat: chat, agent: session.agent, directory: session.project.path,
-                                 draft: Bindable(session).chatDraft)
+                                 draft: Bindable(session).chatDraft, onNewChat: { onNewChat(session) })
                     }
                 }
                     .opacity(selected ? 1 : 0)
