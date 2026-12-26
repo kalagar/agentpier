@@ -141,14 +141,15 @@ Measured 2026-12-26, codex-cli 0.180.0:
 
 By the builder with real Codex 0.180.0, before the review fixes, through a scripted copy of the app without clicks: live text; a message joining the running turn; Stop during text and `sleep`; Codex killed and continued; a conversation from `codex exec`; two tabs with their folder, model and effort, also after a restart; force-quit during a command; conversation file moved away; writing outside the project; `config.toml` unchanged; an account without sign-in; the launcher window opens.
 
+By Mansour in the installed build with the review fixes, reported as working: live text, a message while Codex works, Stop, an older chat, and network off.
+
 Not verified:
-- Real typing and clicking.
-- Network off, and signing out of a real account.
+- Signing out of a real account.
 - Two signed-in Codex accounts side by side.
 - Codex missing in the real app (stub only).
 - Claude's approval card beside a working Codex tab. Suggested replies are not built yet.
 - INV-1 with a made-up word, and the full minute of INV-7 (4 seconds were checked).
 - Codex preselected in the launcher, and starting a session from it.
-- The three review fixes with real Codex (stubs only).
+- The three rare cases of the review fixes with real Codex (stubs only).
 
 Known: Codex does not save the partial text of a stopped answer, so it can be missing after a restart.
