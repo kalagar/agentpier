@@ -57,8 +57,10 @@ struct PromptEditor: NSViewRepresentable {
         scroll.borderType = .noBorder
         scroll.documentView = textView
         context.coordinator.textView = textView
+        // Restored tabs appear hidden, and typing must not end up in one.
+        let hidden = !context.environment.isEnabled
         DispatchQueue.main.async {
-            textView.window?.makeFirstResponder(textView)
+            if !hidden { textView.window?.makeFirstResponder(textView) }
             context.coordinator.recalculateHeight()
         }
         return scroll

@@ -50,7 +50,7 @@ cmux workspace in that folder.
 - **Project picker.** It has favourites, recent projects, search and a git badge, and it never
   scans your disk.
 - **It remembers your choices.** Model and effort are saved per account and per project, but
-  your prompts are never stored.
+  sent prompts are not. The desktop app keeps text you have not sent yet in a local file until you send it.
 
 <p align="center">
   <img src="docs/screenshots/composer-accounts.png" alt="Agent and account picker" width="49%">

@@ -6,7 +6,7 @@ import Observation
 @MainActor
 @Observable
 final class Session: Identifiable {
-    let id = UUID()
+    let id: UUID
     let project: Project
     private let fixedAgent: AgentID?
     private let fixedPreference: LaunchPreference?
@@ -15,7 +15,7 @@ final class Session: Identifiable {
     let chat: DeferredChat?
     /// Terminal tabs only; nil while the project folder is missing.
     private(set) var shell: TerminalProcess?
-    /// Text in the chat field. In memory only; never saved.
+    /// Text in the chat field.
     var chatDraft = ""
     /// Turns that had finished when the user last left this tab.
     var seen = 0
@@ -39,14 +39,17 @@ final class Session: Identifiable {
     var locked: Bool { chat?.started ?? true }
 
     var busy: Bool { chat?.busy ?? false }
-    /// Text typed in the composer or the chat field but not sent yet.
-    var hasDraft: Bool {
-        !(locked || setup == nil ? chatDraft : setup?.prompt ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    /// Text in the composer or the chat field.
+    private var typed: String { locked || setup == nil ? chatDraft : setup?.prompt ?? "" }
+    var hasDraft: Bool { !typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// Everything that would be lost without saving it: messages of a
+    /// conversation that cannot be reopened yet, then what is typed.
+    var unsent: String {
+        ((chat?.unconfirmed ?? []) + (hasDraft ? [typed] : [])).joined(separator: "\n\n")
     }
-    /// Worth keeping the app running for: started and not ended, or a draft.
-    var hasWork: Bool {
-        guard let chat else { return !(shell?.ended ?? true) }
-        return !chat.ended && (locked || hasDraft)
+    /// False when the tab came back but cannot continue as it was.
+    var usable: Bool {
+        project.exists && (chat.map { !$0.ended && agent.isConfigured } ?? true)
     }
 
     func state(front: Bool) -> TabState {
@@ -54,17 +57,17 @@ final class Session: Identifiable {
                  ended: chat?.ended ?? false, front: front, seen: seen)
     }
 
-    /// What is needed to reopen this session after a restart; nil until the
-    /// agent has given the conversation an id.
-    var saved: SavedSessions.Entry? {
-        guard let id = chat?.sessionID else { return nil }
-        return SavedSessions.Entry(id: id, agent: agent, project: project.path,
-                                   model: setup?.model ?? fixedPreference?.model,
-                                   effort: setup?.effort ?? fixedPreference?.effort)
+    /// What is needed to reopen this tab, without its unsent text.
+    var saved: SavedTab {
+        SavedTab(id: id, project: project.path, agent: isTerminal ? nil : agent,
+                 model: setup?.model ?? fixedPreference?.model,
+                 effort: setup?.effort ?? fixedPreference?.effort,
+                 conversation: chat?.resumableID)
     }
 
-    /// A session from before a restart.
-    init(agent: AgentID, project: Project, preference: LaunchPreference, chat: DeferredChat) {
+    /// A tab whose conversation exists already.
+    init(id: UUID, agent: AgentID, project: Project, preference: LaunchPreference, chat: DeferredChat) {
+        self.id = id
         fixedAgent = agent
         self.project = project
         fixedPreference = preference
@@ -72,7 +75,8 @@ final class Session: Identifiable {
         self.chat = chat
     }
 
-    init(setup: ComposerModel, project: Project, chat: DeferredChat) {
+    init(id: UUID, setup: ComposerModel, project: Project, chat: DeferredChat) {
+        self.id = id
         fixedAgent = nil
         self.project = project
         fixedPreference = nil
@@ -80,7 +84,8 @@ final class Session: Identifiable {
         self.chat = chat
     }
 
-    init(terminalIn project: Project) {
+    init(id: UUID = UUID(), terminalIn project: Project) {
+        self.id = id
         fixedAgent = nil
         self.project = project
         fixedPreference = nil
@@ -110,6 +115,15 @@ final class SessionStore {
     var folderChecks = 0
     /// Takes keyboard focus from the tab being left, whose view stays alive.
     @ObservationIgnored var onLeave: (() -> Void)?
+    /// Closed tabs, newest last. Kept until the app quits.
+    @ObservationIgnored private var closed: [SavedDraft] = []
+    @ObservationIgnored private let sessionsFile: StateFile
+    @ObservationIgnored private let draftsFile: StateFile
+
+    init(folder: URL = StateFile.folder) {
+        sessionsFile = StateFile("sessions.json", in: folder)
+        draftsFile = StateFile("drafts.json", in: folder)
+    }
 
     var selectedProject: Project? { projects.first { $0.path == selectedPath } }
     var selected: Session? {
@@ -132,20 +146,75 @@ final class SessionStore {
         return !project.exists
     }
 
-    // MARK: Restoring
+    // MARK: Saving
 
     private var snapshot: SavedSessions {
-        SavedSessions(selected: selected?.saved?.id, sessions: projects.flatMap(tabs).compactMap(\.saved))
+        let saved = projects.flatMap(tabs).map(\.saved)
+        var accounts: [AccountConfig] = []
+        for agent in saved.compactMap(\.agent) where agent.isKnown && !accounts.contains(where: { $0.id == agent.id }) {
+            accounts.append(agent.config)
+        }
+        return SavedSessions(
+            selected: selected?.saved.conversation,
+            sessions: saved.compactMap { tab in
+                guard let id = tab.conversation, let agent = tab.agent else { return nil }
+                return .init(id: id, agent: agent, project: tab.project, model: tab.model, effort: tab.effort)
+            },
+            projects: projects.map { .init(path: $0.path, front: selectedTabs[$0.path]) },
+            selectedProject: selectedPath, tabs: saved, accounts: accounts)
     }
 
-    func save() { snapshot.save() }
+    private func saveDrafts() {
+        draftsFile.save(sessions.filter { !$0.unsent.isEmpty }.map { SavedDraft(tab: $0.saved, text: $0.unsent) })
+    }
 
-    /// Saves now and after every change to the sessions, the selection or an id.
+    /// The tabs first: a crash in between then repeats a sent message as unsent
+    /// text instead of losing it.
+    func save() {
+        sessionsFile.save(snapshot)
+        saveDrafts()
+    }
+
+    /// Saves now and from then on: tabs at once, text within a second of a change.
     func keepSaved() {
-        withObservationTracking { save() } onChange: { [weak self] in
-            Task { @MainActor in self?.keepSaved() }
+        keepTabsSaved()
+        keepDraftsSaved()
+    }
+
+    private func keepTabsSaved() {
+        withObservationTracking { sessionsFile.save(snapshot) } onChange: { [weak self] in
+            Task { @MainActor in self?.keepTabsSaved() }
         }
     }
+
+    private func keepDraftsSaved() {
+        withObservationTracking { saveDrafts() } onChange: { [weak self] in
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(800))
+                self?.keepDraftsSaved()
+            }
+        }
+    }
+
+    /// What the last run saved. Damaged files are renamed; `aside` has their
+    /// new names. Unsent text goes with damaged tabs, because it belongs to them.
+    func load() -> (saved: SavedSessions, drafts: [SavedDraft], aside: [String]) {
+        do {
+            let saved: SavedSessions = try sessionsFile.load() ?? SavedSessions()
+            do { return (saved, try draftsFile.load() ?? [], []) }
+            catch { return (saved, [], [draftsFile.setAside()].compactMap { $0 }) }
+        } catch {
+            return (SavedSessions(), [], [sessionsFile.setAside(), draftsFile.setAside()].compactMap { $0 })
+        }
+    }
+
+    /// Tabs whose unsent text did not reach the disk.
+    var unsavedDrafts: Int {
+        sessionsFile.failed || draftsFile.failed ? sessions.filter { !$0.unsent.isEmpty }.count : 0
+    }
+
+    /// Damaged files that could not be renamed; they are left as they are.
+    var blockedFiles: [String] { [sessionsFile, draftsFile].filter(\.blocked).map(\.url.path) }
 
     // MARK: Changes
 
@@ -192,6 +261,7 @@ final class SessionStore {
         let path = session.project.path
         let tabs = tabs(of: session.project)
         guard let index = tabs.firstIndex(where: { $0.id == session.id }) else { return }
+        closed.append(SavedDraft(tab: session.saved, text: session.unsent))
         session.stop()
         change {
             sessions.removeAll { $0.id == session.id }
@@ -201,10 +271,20 @@ final class SessionStore {
         }
     }
 
-    /// Ends the project's tabs. Nothing on disk is touched.
+    /// Texts that removing the project deletes, those of its closed tabs too.
+    func draftCount(in project: Project) -> Int {
+        (tabs(of: project).map(\.unsent) + closed.filter { $0.tab.project == project.path }.map(\.text))
+            .filter { !$0.isEmpty }.count
+    }
+
+    var canReopen: Bool { !closed.isEmpty }
+    func takeLastClosed() -> SavedDraft? { closed.popLast() }
+
+    /// Ends the project's tabs. Nothing in its folder is touched.
     func remove(_ project: Project) {
         guard let index = projects.firstIndex(where: { $0.path == project.path }) else { return }
         tabs(of: project).forEach { $0.stop() }
+        closed.removeAll { $0.tab.project == project.path }
         change {
             sessions.removeAll { $0.project.path == project.path }
             selectedTabs[project.path] = nil
@@ -228,6 +308,10 @@ final class DeferredChat: AgentChat {
     /// Restored sessions only: the agent's name for the conversation.
     private(set) var name: String?
     private let savedID: String?
+    /// Why this restored session must not run, if so.
+    private let unavailable: String?
+    /// Messages sent while the conversation could not be reopened yet.
+    private var sent: [String] = []
     private var history: [ChatItem] = []
     private var loading = false
     /// Set when a restored session cannot continue.
@@ -239,13 +323,16 @@ final class DeferredChat: AgentChat {
         self.project = project
         self.make = make
         savedID = nil
+        unavailable = nil
     }
 
     /// A session from before a restart. `make` must resume `id`.
-    init(restoring id: String, project: Project, make: @escaping (String) throws -> any AgentChat) {
+    init(restoring id: String, project: Project, unavailable: String? = nil,
+         make: @escaping (String) throws -> any AgentChat) {
         self.project = project
         self.make = make
         savedID = id
+        self.unavailable = unavailable
         name = "Loading…"
         loading = true
     }
@@ -254,6 +341,12 @@ final class DeferredChat: AgentChat {
         loading = false
         name = loaded.name ?? "Earlier session"
         history = loaded.items
+        if let unavailable {
+            // Without its account, the conversation may only seem to be gone.
+            if loaded.missing || loaded.unreadable { note("Earlier messages can't be shown.") }
+            refuse(unavailable)
+            return
+        }
         if loaded.unreadable { note("Earlier messages can't be shown. You can still continue this conversation.") }
         if loaded.missing {
             closed = true
@@ -267,6 +360,10 @@ final class DeferredChat: AgentChat {
     private func refuse(_ text: String) { refusal = ChatItem(kind: .notice, text: text) }
 
     var sessionID: String? { inner?.sessionID ?? savedID }
+    var answered: Bool { savedID != nil || inner?.answered ?? false }
+    /// Set once a restart can continue the conversation.
+    var resumableID: String? { answered ? sessionID : nil }
+    var unconfirmed: [String] { resumableID == nil ? sent : [] }
 
     var started: Bool { inner != nil }
     var items: [ChatItem] { history + (inner?.items ?? []) + (refusal.map { [$0] } ?? []) }
@@ -278,14 +375,17 @@ final class DeferredChat: AgentChat {
     func start(_ text: String) throws {
         inner = try make(text)
         firstMessage = text
+        if resumableID == nil { sent.append(text) }
         DaysLog.record()
     }
 
     func send(_ text: String) -> Bool {
         guard !loading, !ended, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        if let unavailable { refuse(unavailable); return false }
         guard project.exists else { refuse(project.missingText); return false }
         if let inner {
             guard inner.send(text) else { return false }
+            if resumableID == nil { sent.append(text) }
             DaysLog.record()
         } else {
             do { try start(text) } catch { refuse(error.localizedDescription); return false }

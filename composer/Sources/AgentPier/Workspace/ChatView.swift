@@ -50,8 +50,27 @@ struct ChatView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Palette.windowBackground)
-        .onAppear { focused = true }
-        .onChange(of: active) { if active { focused = true } }
+        .onAppear(perform: takeFocus)
+        .onChange(of: active, takeFocus)
+    }
+
+    /// Focusing a field selects its text, and the next key would replace an
+    /// unsent draft. So this moves the cursor to the end.
+    private func takeFocus() {
+        guard active else { return }
+        focused = true
+        guard !draft.isEmpty else { return }
+        Task {
+            // SwiftUI moves the focus later, on a slow start much later.
+            for _ in 0..<100 where active {
+                try? await Task.sleep(for: .milliseconds(20))
+                for case let editor as NSTextView in NSApp.windows.map(\.firstResponder)
+                where editor.isFieldEditor && editor.string == draft && editor.selectedRange().length == (draft as NSString).length {
+                    editor.moveToEndOfDocument(nil)
+                    return
+                }
+            }
+        }
     }
 
     @ViewBuilder

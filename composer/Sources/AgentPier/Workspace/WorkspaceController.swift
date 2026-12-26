@@ -37,7 +37,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         NSApp.activate()
     }
 
-    var hasWork: Bool { store.sessions.contains(where: \.hasWork) }
+    /// Includes agents that wait for an answer.
+    var isWorking: Bool { store.sessions.contains(where: \.busy) }
 
     func stopAll() {
         store.save()
@@ -51,19 +52,24 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         window.makeKeyAndOrderFront(nil)
     }
 
-    /// True when nothing would be lost, or the user agrees to lose it.
+    /// True when nothing would be lost, or the user agrees to lose it. Tabs and
+    /// unsent text come back, so they need no question unless saving fails.
     func confirmQuit() -> Bool {
-        let lost = Self.lostWork(store.sessions)
+        store.save()
+        let unsaved = store.unsavedDrafts
+        let lost = [Self.workingText(store.sessions),
+                    unsaved == 0 ? nil : "AgentPier could not save its tabs. \(Self.draftText(unsaved))"].compactMap { $0 }
         return lost.isEmpty || Self.confirm("Quit AgentPier?", lost.joined(separator: " "), action: "Quit")
     }
 
-    private static func lostWork(_ sessions: [Session]) -> [String] {
+    private static func draftText(_ count: Int) -> String {
+        count == 1 ? "1 unsent draft will be lost." : "\(count) unsent drafts will be lost."
+    }
+
+    private static func workingText(_ sessions: [Session]) -> String? {
         let busy = sessions.filter(\.busy).count
-        let drafts = sessions.filter(\.hasDraft).count
-        var lost: [String] = []
-        if busy > 0 { lost.append(busy == 1 ? "1 agent is still working and will stop." : "\(busy) agents are still working and will stop.") }
-        if drafts > 0 { lost.append(drafts == 1 ? "1 unsent draft will be lost." : "\(drafts) unsent drafts will be lost.") }
-        return lost
+        guard busy > 0 else { return nil }
+        return busy == 1 ? "1 agent is still working and will stop." : "\(busy) agents are still working and will stop."
     }
 
     // MARK: Projects
@@ -91,9 +97,11 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     }
 
     private func remove(_ project: Project) {
-        let detail = Self.lostWork(store.tabs(of: project))
-            + ["Its tabs will close. The folder and its conversations stay on disk."]
-        guard Self.confirm("Remove \(project.name)?", detail.joined(separator: " "), action: "Remove Project") else { return }
+        let drafts = store.draftCount(in: project)
+        let detail = [Self.workingText(store.tabs(of: project)), drafts == 0 ? nil : Self.draftText(drafts),
+                      "Its tabs will close. The folder and its conversations stay on disk."]
+        guard Self.confirm("Remove \(project.name)?", detail.compactMap { $0 }.joined(separator: " "),
+                           action: "Remove Project") else { return }
         store.remove(project)
         panel.closeShell(in: project)
     }
@@ -118,11 +126,21 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     }
 
     private func close(_ session: Session) {
-        if session.busy || session.hasDraft {
-            let lost = session.busy ? "\(session.agent.label) is still working and will stop." : "Your unsent draft will be lost."
-            guard Self.confirm("Close this session?", lost, action: "Close Session") else { return }
+        if session.busy {
+            guard Self.confirm("Close this session?", "\(session.agent.label) is still working and will stop.",
+                               action: "Close Session") else { return }
         }
         store.close(session)
+    }
+
+    /// ⇧⌘T
+    @objc func reopenTab() {
+        guard let last = store.takeLastClosed() else { return }
+        let project = store.open(Project(path: last.tab.project, lastOpened: nil, isFavorite: false))
+        let session = session(for: last.tab, in: project, text: last.text)
+        store.add(session)
+        loadConversation(of: session)
+        window?.makeKeyAndOrderFront(nil)
     }
 
     private static func confirm(_ title: String, _ detail: String, action: String) -> Bool {
@@ -139,7 +157,12 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     /// chat.
     @objc func newSession() {
         guard let project = store.selectedProject else { return }
-        let setup = ComposerModel(agent: nil, project: project)
+        store.add(unstartedSession(in: project))
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    private func unstartedSession(id: UUID = UUID(), agent: AgentID? = nil, in project: Project) -> Session {
+        let setup = ComposerModel(agent: agent, project: project)
         let chat = DeferredChat(project: project) { [weak setup] prompt in
             guard let setup else { throw SetupError(message: "This tab was closed") }
             if let issue = setup.blockingIssue { throw SetupError(message: issue) }
@@ -151,13 +174,12 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             }
             try chat?.start(request.prompt)
         }
-        let session = Session(setup: setup, project: project, chat: chat)
+        let session = Session(id: id, setup: setup, project: project, chat: chat)
         // Esc closes a session that never started, unless it holds a draft.
         setup.onFinished = { [weak self, weak session] launched in
             if !launched, let session, !session.hasDraft { self?.store.close(session) }
         }
-        store.add(session)
-        window?.makeKeyAndOrderFront(nil)
+        return session
     }
 
     private static func startChat(_ agent: AgentID, _ project: Project, _ preference: LaunchPreference,
@@ -169,23 +191,70 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             : CodexChat(agent: agent, directory: project.path, arguments: arguments, prompt: prompt, resuming: id)
     }
 
-    /// Reopens the sessions of the last run. Conversations load in the
-    /// background; no agent starts until the user sends a message.
-    private func restore() {
-        let saved = SavedSessions.load()
-        for entry in saved.sessions {
-            // An account that was removed must not fall back to another one.
-            guard let agent = AgentID.configured(entry.agent) else { continue }
-            let project = store.open(Project(path: entry.project, lastOpened: nil, isFavorite: false))
-            let preference = LaunchPreference(model: entry.model, effort: entry.effort)
-            let chat = DeferredChat(restoring: entry.id, project: project) { prompt in
-                Self.startChat(agent, project, preference, prompt, resuming: entry.id)
-            }
-            let session = Session(agent: agent, project: project, preference: preference, chat: chat)
-            store.add(session)
-            Task { chat.restored(await SessionHistory.load(id: entry.id, agent: agent)) }
+    /// A saved or closed tab. No agent starts until the user sends a message.
+    private func session(for tab: SavedTab, in project: Project, text: String) -> Session {
+        guard let agent = tab.agent else { return Session(id: tab.id, terminalIn: project) }
+        let preference = LaunchPreference(model: tab.model, effort: tab.effort)
+        guard let conversation = tab.conversation else {
+            let session = unstartedSession(id: tab.id, agent: agent, in: project)
+            session.setup?.restore(preference, prompt: text)
+            return session
         }
-        if let selected = store.sessions.first(where: { $0.saved?.id == saved.selected }) { store.select(selected) }
+        // A removed account must not fall back to another one.
+        let chat = DeferredChat(restoring: conversation, project: project,
+                                unavailable: agent.isConfigured ? nil : agent.missingText) { prompt in
+            Self.startChat(agent, project, preference, prompt, resuming: conversation)
+        }
+        let session = Session(id: tab.id, agent: agent, project: project, preference: preference, chat: chat)
+        session.chatDraft = text
+        return session
+    }
+
+    /// Reads the earlier messages in the background, if the tab has any.
+    @discardableResult
+    private func loadConversation(of session: Session) -> Task<Void, Never> {
+        Task {
+            guard let chat = session.chat, let id = chat.resumableID else { return }
+            chat.restored(await SessionHistory.load(id: id, agent: session.agent))
+        }
+    }
+
+    /// Reopens the projects and tabs of the last run.
+    private func restore() {
+        let (saved, drafts, aside) = store.load()
+        AccountRegistry.remembered = saved.accounts ?? []
+        aside.forEach { RestoreLog.record("saved state could not be read, kept as \($0)") }
+
+        func listed(_ path: String) -> Project { store.open(Project(path: path, lastOpened: nil, isFavorite: false)) }
+        let texts = Dictionary(drafts.map { ($0.tab.id, $0.text) }) { $1 }
+        saved.projects?.forEach { _ = listed($0.path) }
+        for tab in saved.tabs(with: drafts) {
+            store.add(session(for: tab, in: listed(tab.project), text: texts[tab.id] ?? ""))
+        }
+        for front in saved.projects?.compactMap(\.front) ?? [] {
+            if let tab = store.sessions.first(where: { $0.id == front }) { store.select(tab) }
+        }
+        if let path = saved.selectedProject {
+            _ = listed(path)
+        } else if let id = saved.selected, let tab = store.sessions.first(where: { $0.saved.conversation == id }) {
+            store.select(tab)
+        }
+
+        let restored = store.sessions
+        let loads = restored.map { loadConversation(of: $0) }
+        Task {
+            for load in loads { await load.value }
+            let failed = restored.filter { !$0.usable }.count
+            RestoreLog.record("restored \(restored.count - failed), failed \(failed)")
+        }
+
+        if let window, !store.blockedFiles.isEmpty {
+            let alert = NSAlert()
+            alert.messageText = "AgentPier can't save its tabs"
+            alert.informativeText = "This file is damaged and could not be renamed: \(store.blockedFiles.joined(separator: ", ")). "
+                + "It stays as it is, and changes are not saved until you move it and reopen AgentPier."
+            alert.beginSheetModal(for: window)
+        }
     }
 
     private struct SetupError: LocalizedError {
@@ -239,6 +308,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         let needsProject: [Selector?] = [#selector(newSession), #selector(newTerminal), #selector(removeSelectedProject)]
+        if item.action == #selector(reopenTab) { return store.canReopen }
         return !needsProject.contains(item.action) || store.selectedProject != nil
     }
 
@@ -263,7 +333,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         add("Tab", [item("New Session", #selector(newSession), "n"),
                     item("New Terminal", #selector(newTerminal), "t"),
                     .separator(),
-                    item("Close Tab", #selector(closeTab), "w")])
+                    item("Close Tab", #selector(closeTab), "w"),
+                    item("Reopen Closed Tab", #selector(reopenTab), "T")])
         add("Edit", [
             NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "z"),
             NSMenuItem(title: "Redo", action: Selector(("redo:")), keyEquivalent: "Z"),

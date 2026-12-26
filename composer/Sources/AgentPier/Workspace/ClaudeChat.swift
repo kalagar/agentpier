@@ -30,6 +30,7 @@ final class ClaudeChat: AgentChat {
     private(set) var turn = TurnState()
     private(set) var ended = false
     private(set) var sessionID: String?
+    private(set) var answered = false
 
     @ObservationIgnored private let process = Process()
     @ObservationIgnored private let input = Pipe()
@@ -201,6 +202,7 @@ final class ClaudeChat: AgentChat {
                let id = (event["message"] as? [String: Any])?["id"] as? String {
                 streamedMessages.insert(id)
                 turn.busy = true // A queued message starts its turn without a new `send`.
+                if !answered { answered = true }
             } else if event["type"] as? String == "content_block_start",
                       (event["content_block"] as? [String: Any])?["type"] as? String == "text" {
                 items.append(ChatItem(kind: .assistant, text: ""))
@@ -213,6 +215,7 @@ final class ClaudeChat: AgentChat {
             // Local commands such as /cost reply without streaming first.
             let streamed = (body?["id"] as? String).map(streamedMessages.contains) ?? false
             Self.appendAssistant(body, text: !streamed, to: &items)
+            if !answered { answered = true }
 
         case "user" where !nested:
             Self.applyToolResults(body, to: &items)

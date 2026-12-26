@@ -36,14 +36,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.activate()
     }
 
-    /// The workspace keeps running while it has sessions or drafts. Otherwise it
-    /// quits, so a hidden instance never blocks the cmux launcher.
+    /// The workspace keeps running while an agent works. Otherwise it quits, so
+    /// a hidden instance never blocks the cmux launcher; its tabs come back.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        !(workspace?.hasWork ?? false)
+        !(workspace?.isWorking ?? false)
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        workspace?.confirmQuit() ?? true ? .terminateNow : .terminateCancel
+        guard let workspace, !workspace.confirmQuit() else { return .terminateNow }
+        // With no window left, AppKit would ask again at once.
+        workspace.showIfClosed()
+        return .terminateCancel
     }
 
     /// Agents are separate processes and would otherwise outlive the app.

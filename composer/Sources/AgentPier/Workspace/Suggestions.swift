@@ -14,6 +14,7 @@ enum SuggestionCatalog {
 
     /// ponytail: cached until the app quits; new skills show after a relaunch.
     static func load(agent: AgentID, directory: String) async -> [Suggestion] {
+        guard agent.isConfigured else { return [] }
         let key = agent.rawValue + "\n" + directory
         if let cached = cache[key] { return cached }
         let found: [Suggestion]
