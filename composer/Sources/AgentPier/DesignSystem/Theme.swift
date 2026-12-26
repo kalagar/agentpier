@@ -2,37 +2,42 @@ import SwiftUI
 import AppKit
 
 /// Semantic design tokens. Views never use raw hex values — only these.
-/// Neutrals are tuned between Claude Desktop's warm charcoal and the cool
-/// indigo of the cmux theme (#2F3145 panes, #C79BEA accent).
+/// Colours are the Dark mode of the Figma file's "Color" variables.
 enum Theme {
     enum Palette {
-        static let windowBackground = Color(hex: 0x1A1A1E)
-        static let composerBackground = Color(hex: 0x25252A)
-        static let elevated = Color(hex: 0x2C2D33)
-        static let popoverBackground = Color(hex: 0x27282D)
-        static let hover = Color(hex: 0x303139)
-        static let selection = Color(hex: 0x36373F)
+        static let windowBackground = Color(hex: 0x15171C)
+        /// The sidebar, and recessed areas such as code boxes.
+        static let sidebarBackground = Color(hex: 0x111318)
+        static let elevated = Color(hex: 0x1D2027)
+        static let composerBackground = elevated
+        static let popoverBackground = Color(hex: 0x232730)
+        static let hover = Color(hex: 0x262A33)
+        static let selection = Color(hex: 0x2D323D)
         /// Highlight for rows drawn on the native (vibrant) popover material.
         static let rowHighlight = Color.white.opacity(0.08)
 
-        static let textPrimary = Color(hex: 0xECECF0)
-        static let textSecondary = Color(hex: 0xA1A1AA)
-        static let textMuted = Color(hex: 0x73737D)
-        static let textPlaceholder = Color(hex: 0x6B6B75)
+        static let textPrimary = Color(hex: 0xECEEF2)
+        static let textSecondary = Color(hex: 0xA4AAB6)
+        static let textMuted = Color(hex: 0x7F8694)
+        static let textPlaceholder = textMuted
 
-        static let border = Color(hex: 0x383940)
-        static let borderStrong = Color(hex: 0x46474F)
-        static let divider = Color(hex: 0x313238)
+        static let border = Color(hex: 0x2A2E37)
+        static let borderStrong = Color(hex: 0x3A404C)
+        static let divider = border
 
         static let success = Color(hex: 0xA6DA95)
         static let warning = Color(hex: 0xE5C890)
         static let error = Color(hex: 0xED8796)
+        /// Links.
+        static let focus = Color(hex: 0x8FB4FF)
 
         static let claudeAccent = Color(hex: 0xD97757)
         static let claudeWorkAccent = Color(hex: 0xCBA6F7)
         static let codexAccent = Color(hex: 0xE5E7EB)
+        /// Text and icons on an account-coloured fill.
+        static let onAccent = Color(hex: 0x111318)
 
-        static let nsWindowBackground = NSColor(hex: 0x1A1A1E)
+        static let nsWindowBackground = NSColor(windowBackground)
     }
 
     /// 4-point spacing scale.
@@ -47,7 +52,7 @@ enum Theme {
     }
 
     enum Radius {
-        static let composer: CGFloat = 16
+        static let composer: CGFloat = 14
         static let popover: CGFloat = 12
         static let control: CGFloat = 8
         static let row: CGFloat = 8
@@ -55,17 +60,18 @@ enum Theme {
     }
 
     enum Typeface {
-        /// Editorial serif heading (New York), echoing Claude Desktop's welcome title.
-        static let welcome = Font.system(size: 32, weight: .regular, design: .serif)
-        static let prompt = NSFont.systemFont(ofSize: 15, weight: .regular)
+        // Sizes and weights follow Figma's text styles; the fonts are the
+        // system's, where Figma has Inter and JetBrains Mono.
+        static let welcome = Font.system(size: 26, weight: .semibold)
+        static let prompt = NSFont.systemFont(ofSize: 14, weight: .regular)
         static let body = Font.system(size: 14, weight: .regular)
-        static let bodyMedium = Font.system(size: 14, weight: .medium)
+        static let heading = Font.system(size: 14, weight: .semibold)
         static let control = Font.system(size: 13, weight: .regular)
         static let controlMedium = Font.system(size: 13, weight: .medium)
         static let secondary = Font.system(size: 12, weight: .regular)
         static let caption = Font.system(size: 11, weight: .regular)
-        static let sectionLabel = Font.system(size: 11.5, weight: .medium)
-        static let path = Font.system(size: 11.5, weight: .regular, design: .monospaced)
+        static let sectionLabel = Font.system(size: 11, weight: .medium)
+        static let path = Font.system(size: 12, weight: .regular, design: .monospaced)
     }
 
     enum Motion {
@@ -83,15 +89,6 @@ extension Color {
                   green: Double((hex >> 8) & 0xFF) / 255,
                   blue: Double(hex & 0xFF) / 255,
                   opacity: opacity)
-    }
-}
-
-extension NSColor {
-    convenience init(hex: UInt32) {
-        self.init(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
-                  green: CGFloat((hex >> 8) & 0xFF) / 255,
-                  blue: CGFloat(hex & 0xFF) / 255,
-                  alpha: 1)
     }
 }
 

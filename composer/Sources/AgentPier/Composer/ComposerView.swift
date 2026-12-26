@@ -142,7 +142,7 @@ private struct ComposerCard: View {
             ZStack(alignment: .topLeading) {
                 if model.prompt.isEmpty {
                     Text("Describe a task, explore an idea, or start building…")
-                        .font(.system(size: 15))
+                        .font(Theme.Typeface.body)
                         .foregroundStyle(Theme.Palette.textPlaceholder)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
@@ -184,7 +184,7 @@ private struct ComposerCard: View {
                     .font(Theme.Typeface.controlMedium)
                     .foregroundStyle(model.agent.accent)
                     .padding(.horizontal, 14).padding(.vertical, 8)
-                    .background(Capsule().fill(Theme.Palette.elevated))
+                    .background(Capsule().fill(Theme.Palette.popoverBackground))
             }
         }
         .motion(Theme.Motion.standard, value: focused)
@@ -312,7 +312,7 @@ private struct SendButton: View {
         Button { model.start() } label: {
             ZStack {
                 RoundedRectangle(cornerRadius: Theme.Radius.send, style: .continuous)
-                    .fill(model.canStart ? model.agent.accent : Theme.Palette.elevated)
+                    .fill(model.canStart ? model.agent.accent : Theme.Palette.popoverBackground)
                     .brightness(hovering && model.canStart ? 0.06 : 0)
                 if model.isLaunching {
                     ProgressView().controlSize(.small).tint(model.agent.onAccent)

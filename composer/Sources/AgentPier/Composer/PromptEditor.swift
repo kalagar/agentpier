@@ -24,7 +24,7 @@ struct PromptEditor: NSViewRepresentable {
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isAutomaticTextReplacementEnabled = false
         textView.font = Theme.Typeface.prompt
-        textView.textColor = NSColor(hex: 0xECECF0)
+        textView.textColor = NSColor(Theme.Palette.textPrimary)
         textView.insertionPointColor = accent
         textView.drawsBackground = false
         textView.textContainerInset = .zero
@@ -33,12 +33,12 @@ struct PromptEditor: NSViewRepresentable {
         textView.isVerticallyResizable = true
         textView.isHorizontallyResizable = false
         textView.autoresizingMask = [.width]
-        textView.selectedTextAttributes = [.backgroundColor: NSColor(hex: 0x3A3B45)]
+        textView.selectedTextAttributes = [.backgroundColor: NSColor(Theme.Palette.selection)]
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = 3
         textView.defaultParagraphStyle = paragraph
         textView.typingAttributes = [.font: Theme.Typeface.prompt,
-                                     .foregroundColor: NSColor(hex: 0xECECF0),
+                                     .foregroundColor: NSColor(Theme.Palette.textPrimary),
                                      .paragraphStyle: paragraph]
         textView.setAccessibilityLabel("Prompt")
         textView.setAccessibilityHelp("Optional initial prompt. Command-Return starts the session.")

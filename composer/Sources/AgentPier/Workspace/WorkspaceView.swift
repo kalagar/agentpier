@@ -21,6 +21,8 @@ struct WorkspaceView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Theme.Palette.sidebarBackground)
             .navigationSplitViewColumnWidth(min: 180, ideal: 220)
             .toolbar { Button("Add Project", systemImage: "folder.badge.plus", action: onAddProject).help("Add a project folder (⌘O)") }
         } detail: {

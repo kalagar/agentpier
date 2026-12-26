@@ -151,6 +151,7 @@ private struct MarkdownText: View {
             }
         }
         .foregroundStyle(Palette.textPrimary)
+        .tint(Palette.focus) // links
     }
 
     private static func inline(_ text: String) -> AttributedString {
@@ -171,7 +172,7 @@ private struct CodeBox: View {
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Theme.Space.xs)
-            .background(Palette.composerBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+            .background(Palette.sidebarBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
     }
 }
 
@@ -246,7 +247,7 @@ private struct ApprovalCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
             if questions.isEmpty {
-                Text("Allow \(request.toolName)?").font(Theme.Typeface.bodyMedium)
+                Text("Allow \(request.toolName)?").font(Theme.Typeface.controlMedium)
                 Text(ToolDetail.summary(request.input))
                     .font(Theme.Typeface.path)
                     .foregroundStyle(Palette.textSecondary)
@@ -287,7 +288,7 @@ private struct ApprovalCard: View {
         let labels = (question["options"] as? [[String: Any]] ?? []).compactMap { $0["label"] as? String }
         let chosen = (answers[title] ?? "").components(separatedBy: ", ").filter { !$0.isEmpty }
 
-        Text(title).font(Theme.Typeface.bodyMedium)
+        Text(title).font(Theme.Typeface.heading)
         ForEach(labels, id: \.self) { label in
             Button(label, systemImage: chosen.contains(label) ? "checkmark.circle.fill" : "circle") {
                 if !multiple { answers[title] = label; return }

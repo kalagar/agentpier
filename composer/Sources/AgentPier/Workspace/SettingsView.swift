@@ -30,7 +30,7 @@ struct SettingsView: View {
                         VStack(alignment: .trailing, spacing: 2) {
                             Label(status.loggedIn ? "Signed in" : "Signed out",
                                   systemImage: status.loggedIn ? "checkmark.circle.fill" : "xmark.circle")
-                                .foregroundStyle(status.loggedIn ? .green : .secondary)
+                                .foregroundStyle(status.loggedIn ? Theme.Palette.success : .secondary)
                             Text(status.detail).font(.caption).foregroundStyle(.secondary)
                         }
                         if status.loggedIn { Button("Sign out") { confirmSignOut = agent } }

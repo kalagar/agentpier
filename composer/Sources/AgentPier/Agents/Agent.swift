@@ -110,7 +110,7 @@ struct AgentID: Hashable, Codable, Identifiable, Sendable {
     }
 
     /// Foreground for content drawn on top of the accent (send button arrow).
-    var onAccent: Color { Theme.Palette.windowBackground }
+    var onAccent: Color { Theme.Palette.onAccent }
 
     /// The account's config home, resolved. Nil means the CLI default.
     var homeDirectory: URL? {
