@@ -8,6 +8,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     private let store = SessionStore()
     private let panel = SidePanel()
     private var window: NSWindow?
+    /// Closed by the user, not minimized or hidden with the app.
+    private var windowClosed = false
     private var settingsWindow: NSWindow?
     private var signIns: [AgentID: (window: NSWindow, terminal: TerminalProcess)] = [:]
 
@@ -27,6 +29,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             onNewTerminal: { [weak self] in self?.newTerminal() },
             onClose: { [weak self] in self?.close($0) }))
         window.isReleasedWhenClosed = false
+        window.delegate = self
         window.setFrameAutosaveName("Workspace")
         window.center()
         window.makeKeyAndOrderFront(nil)
@@ -34,11 +37,28 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         store.onLeave = { [weak window] in window?.makeFirstResponder(nil) }
         restore()
         store.keepSaved()
+        quitWhenDone()
         NSApp.activate()
     }
 
     /// Includes agents that wait for an answer.
     var isWorking: Bool { store.sessions.contains(where: \.busy) }
+
+    /// Quits once the last agent finishes behind a closed window, so the hidden
+    /// app does not block the cmux launcher.
+    private func quitWhenDone() {
+        let working = withObservationTracking { isWorking } onChange: { [weak self] in
+            Task { @MainActor in self?.quitWhenDone() }
+        }
+        guard !working else { return }
+        Task {
+            // A queued message starts its turn shortly after the last one ends.
+            try? await Task.sleep(for: .seconds(3))
+            guard windowClosed, window?.isVisible == false, !isWorking,
+                  settingsWindow == nil, signIns.isEmpty, NSApp.modalWindow == nil else { return }
+            NSApp.terminate(nil)
+        }
+    }
 
     func stopAll() {
         store.save()
@@ -49,6 +69,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
 
     func showIfClosed() {
         guard let window, !window.isVisible, !window.isMiniaturized else { return }
+        windowClosed = false
         window.makeKeyAndOrderFront(nil)
     }
 
@@ -298,8 +319,13 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         w.makeFirstResponder(terminal.view)
     }
 
+    func windowDidBecomeKey(_ notification: Notification) {
+        if notification.object as? NSWindow === window { windowClosed = false }
+    }
+
     func windowWillClose(_ notification: Notification) {
         guard let closing = notification.object as? NSWindow else { return }
+        if closing === window { windowClosed = true }
         if closing === settingsWindow { settingsWindow = nil }
         if let agent = signIns.first(where: { $0.value.window === closing })?.key {
             signIns.removeValue(forKey: agent)?.terminal.stop()

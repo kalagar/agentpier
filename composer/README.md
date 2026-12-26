@@ -36,7 +36,7 @@ and shells keep running while another tab or project is in front.
 | ⌘N / ⌘T | New session tab / new terminal tab |
 | ⌘W | Close the tab (in other windows: close the window) |
 | ⇧⌘T | Reopen the last closed tab, until the app quits |
-| ⇧⌘W | Close the window; quits the app unless an agent is working |
+| ⇧⌘W | Close the window; quits the app, or once the last working agent finishes |
 | ⌘J | Terminal panel, one shell per project |
 
 A session tab shows Working, Needs you, Finished (until you open it), Idle or
