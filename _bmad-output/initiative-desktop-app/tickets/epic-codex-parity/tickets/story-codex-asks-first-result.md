@@ -149,14 +149,12 @@ Pass 1: 0 high, 0 medium, 7 low, 1 false, 0 maybe-false.
 
 By the builder with real Codex 0.180.0, before the review fixes, in a copy of the app with its own app ID and home folder, with scripted keys and clicks: edits, `ls` and a file in `/tmp` without a card; Deny, Allow, Always Allow for the identical command, again after a restart and in a second tab; a card open for two minutes with the tab changed and the window minimized; held Return, Shift-Esc, typed text, the answer field and another app in front; a patch with two files, denied; cards in two tabs; Stop; questions answered during and after the turn, own answer, Skip, closed by a message and by Stop; force-quit with open cards; a conversation started with approval `never`; both requests of a connected tool; Allow, Deny, Answer and Skip in a Claude tab.
 
+By Mansour in the installed build with the review fixes, 2026-12-27, reported as working: Deny and Allow on a download with Esc and Return; a question with "Working…" beside it, then Skip and Stop; Return and Esc with the cursor in the terminal panel; folder and account in a tab of the second Codex account (INV-6); a command blocked by a Codex hook; both cards beside Figma.
+
 Not verified:
-- INV-6 with the second Codex account.
-- Always Allow in a Claude tab (never offered in the test; its code is unchanged).
-- A command blocked by one of Mansour's hooks, in the app. In a trial outside the app a hook blocked a subagent's command.
-- Keys during an unfinished accent, and with the cursor in the terminal panel.
+- Always Allow in a Claude tab (never offered in the builder's test; its code is unchanged).
+- Keys during an unfinished accent.
 - In the app: terminal input, wider access, a network prompt, a question as a request (self-check only). The end of a 6,000-character command on the card was not looked at.
-- The review fixes by hand, including the "Working…" row beside an open question.
-- Both cards beside Figma, by Mansour.
 
 Known:
 - A network prompt that names only a host and no command is refused.
