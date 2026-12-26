@@ -1,0 +1,53 @@
+# Epics in build order. `id` is permanent.
+
+[[epic]]
+id = 1
+slug = "epic-projects-and-tabs"
+title = "Projects and tabs"
+description = "Several projects with several tabs each stay open, come back after any close, and Claude chats suggest a reply."
+covers = ["CAP-1", "CAP-2", "CAP-4", "CAP-5"]
+okrs = ["OKR-1", "OKR-2"]
+
+[[epic]]
+id = 2
+slug = "epic-codex-parity"
+title = "Codex parity"
+description = "Codex streams its answers and asks for approval the way Claude does."
+covers = ["CAP-3"]
+okrs = ["OKR-1"]
+after = [{ epic = 1, needs = "session tabs" }]
+
+[[epic]]
+id = 3
+slug = "epic-history-and-resume"
+title = "History and resume"
+description = "Past Claude and Codex sessions are listed under their project and reopen as tabs."
+covers = ["CAP-4"]
+okrs = ["OKR-1", "OKR-2"]
+after = [{ epic = 1, needs = "the code that reads earlier messages" }, { epic = 2, needs = "the Codex session list" }]
+
+[[epic]]
+id = 4
+slug = "epic-smart-input"
+title = "Smart input"
+description = "Codex suggests replies too, and both agents accept recalled prompts, pasted images and file mentions."
+covers = ["CAP-5"]
+okrs = ["OKR-1"]
+after = [{ epic = 1, needs = "the suggestion display" }, { epic = 2, needs = "the Codex connection" }]
+
+[[epic]]
+id = 5
+slug = "epic-readable-transcript"
+title = "Readable transcript"
+description = "Long answers show proper Markdown and real diffs in the chat."
+covers = ["CAP-6"]
+okrs = ["OKR-1"]
+
+[[epic]]
+id = 6
+slug = "epic-copilot-accounts"
+title = "Copilot accounts"
+description = "A Copilot account is chosen and used like any other account."
+covers = ["CAP-7"]
+okrs = []
+after = [{ epic = 2, needs = "Claude and Codex being equal" }]

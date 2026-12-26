@@ -1,0 +1,73 @@
+---
+type: initiative
+title: "AgentPier replaces the official Claude and Codex apps for daily work"
+okrs: ["OKR-1", "OKR-2"]
+sources: ["_bmad-output/initiative-desktop-app/prd-desktop-app/prd-desktop-app.md", "_bmad-output/initiative-desktop-app/research-desktop-ux.md"]
+companions: ["_bmad-output/initiative-desktop-app/prd-desktop-app/prd-desktop-app.md"]
+risk: medium
+---
+
+# AgentPier replaces the official Claude and Codex apps for daily work
+
+## Description
+
+AgentPier becomes a native Mac app where one person runs Claude and Codex across several projects, each with its own tabs. It grows from the app that exists today.
+
+## Outcome
+
+Mansour does all daily Claude and Codex work in AgentPier and loses nothing when the app closes.
+
+## OKRs
+
+| ID | Measure | Baseline | Passable | Good | Excellent | How Measured | Owning Children |
+|---|---|---|---|---|---|---|---|
+| OKR-1 | Working days in a row with all Claude and Codex work done in AgentPier | Not measured | 5 | 10 | 30 | A daily tally by Mansour, read weekly | E01 to E05 |
+| OKR-2 | Tabs or conversations lost after an accidental close, over the same days | Every tab is lost | 0 | 0 | 0 | Same tally, plus a forced quit before each release | E01, E03 |
+
+## Capabilities
+
+| ID | Capability / Workstream | Owning Children | OKRs Moved |
+|---|---|---|---|
+| CAP-1 | Work in several projects, each with its own tabs | E01 | OKR-1, OKR-2 |
+| CAP-2 | Use a terminal beside the agent | E01 | OKR-1 |
+| CAP-3 | Use Codex as fully as Claude | E02 | OKR-1 |
+| CAP-4 | Return to any past conversation | E01, E03 | OKR-1, OKR-2 |
+| CAP-5 | Write the next message with less typing | E01, E04 | OKR-1 |
+| CAP-6 | Read long answers and changes comfortably | E05 | OKR-1 |
+| CAP-7 | Use a Copilot account | E06 | None yet |
+
+## Invariants
+
+- **INV-1 — No stored prompts:** AgentPier shall not store prompt text in preferences.
+- **INV-2 — Hands off logins:** AgentPier shall not directly read or change tokens, Keychain items or `.claude.json`. Sign-in and sign-out go through each CLI.
+- **INV-3 — Agent settings are read-only:** The app shall not write to agent settings files.
+- **INV-4 — Close is safe:** IF the app closes while an agent is working, THEN AgentPier shall reopen the same tabs and offer to resume each conversation.
+- **INV-5 — Launcher keeps working:** Every epic shall leave the cmux launcher and installer working.
+- **INV-6 — Right account, right folder:** A chat shall run only under the account and folder its tab shows.
+- **INV-7 — Resume waits for you:** Resuming a conversation shall not send a message or run a command until Mansour presses Return.
+
+## Done when
+
+- Ten working days in a row pass with all Claude and Codex work done in AgentPier (OKR-1, Good).
+- No tab or conversation is lost over those days, and none after a forced quit (OKR-2, INV-4).
+- Every capability except Copilot works in both a Claude tab and a Codex tab.
+- The cmux launcher and installer still work (INV-5).
+
+## Boundaries
+
+- Non-goal: platforms other than the Mac, or users other than the owner.
+- Non-goal: agents that keep running after the app closes.
+- Non-goal: new right sidebar panels, until there is a concrete need.
+
+## References
+
+- prd — _bmad-output/initiative-desktop-app/prd-desktop-app/prd-desktop-app.md, section Epic map
+- research — _bmad-output/initiative-desktop-app/research-desktop-ux.md
+
+## Notes
+
+- Decision: 2026-12-26 — Build order is E01 to E06, with Claude's suggested replies in E01.
+- Decision: 2026-12-26 — When the app closes, a running agent stops and its conversation can resume.
+- Open question: Does `claude -p` stay inside subscription limits? Owner: Mansour, before relying on the app daily.
+- Open question: How are Codex suggestions triggered? Settled in E04.
+- Open question: Can personal and work Copilot sign-ins run side by side? Settled in E06.
