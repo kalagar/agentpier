@@ -1,0 +1,44 @@
+# Stories in build order. `id` is permanent.
+
+[[entry]]
+id = 1
+type = "spike"
+title = "Can two Copilot accounts run side by side?"
+description = "A short trial shows whether a personal and a work Copilot account can answer at the same time without AgentPier touching a token. Mansour installs the Copilot CLI and signs in to both accounts."
+verify = "Two Copilot chats run at once, each reports its own GitHub account, and the result is written in the epic's Notes."
+covers = []
+invariants = ["INV-2"]
+references = ["docs — https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli", "docs — https://docs.github.com/en/copilot/reference/copilot-cli-reference/acp-server"]
+after = []
+hitl = true
+risk = "low"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Work with Copilot in a tab"
+description = "Mansour chooses a Copilot account for a new tab, chats, and answers its approvals as in a Claude tab. The tab comes back after a restart."
+verify = "Open a Copilot tab beside a Claude tab, ask it to change a file and run a command, answer the approval, restart, and continue."
+covers = ["E06-REQ-01", "E06-REQ-02", "E06-REQ-03", "E06-REQ-04", "E06-REQ-05", "E06-REQ-06", "E06-REQ-07", "E06-REQ-08", "E06-REQ-09", "E06-REQ-10", "E06-REQ-11", "E06-REQ-12", "E06-REQ-13", "E06-REQ-14", "E06-REQ-15", "E06-REQ-16"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5", "INV-6", "INV-7"]
+references = ["design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=1-1478", "design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=1-2605", "design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=11-342"]
+after = [1, "2.2"]
+hitl = false
+risk = "high"
+unknown = "How does a Copilot account look in Figma: icon, colour, labels and shortcut?"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Past Copilot conversations"
+description = "Earlier Copilot conversations are listed under their project, found by search, and reopened as tabs."
+verify = "Find last week's Copilot conversation with search, open it, and continue it."
+covers = ["E06-REQ-17", "E06-REQ-18", "E06-REQ-19"]
+invariants = ["INV-1", "INV-2", "INV-6", "INV-7"]
+references = ["design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=1-2062", "design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=1-1478"]
+after = [2, "3.2"]
+hitl = false
+risk = "medium"
+refine = true

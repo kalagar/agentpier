@@ -8,7 +8,7 @@ invariants: ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5", "INV-6", "INV-7"]
 sources: ["_bmad-output/initiative-desktop-app/prd-desktop-app/prd-desktop-app.md"]
 companions: []
 after: []
-refined: false
+refined: true
 risk: medium
 ---
 
@@ -16,11 +16,11 @@ risk: medium
 
 ## Description
 
-A Copilot account is chosen and used like any other account.
+GitHub Copilot becomes the third agent in AgentPier, beside Claude and Codex. Mansour chooses a Copilot account for a tab, chats with it, and answers its approvals the same way. A short trial comes first, because GitHub does not document whether a personal and a work account can run at the same time.
 
 ## Outcome
 
-A Copilot account is chosen and used like any other account.
+A Copilot account is chosen and used like any other account. This epic moves no OKR, so it is built last.
 
 ## Invariants
 
@@ -32,19 +32,81 @@ A Copilot account is chosen and used like any other account.
 - **INV-6 — Right account, right folder:** A chat shall run only under the account and folder its tab shows.
 - **INV-7 — Resume waits for you:** Resuming a conversation shall not send a message or run a command until Mansour presses Return.
 
+## Requirements
+
+**Accounts**
+
+- **E06-REQ-01 — Choose Copilot:** AgentPier shall list each Copilot account in the account menu of a new session.
+- **E06-REQ-02 — Add an account:** The installer shall ask how many Copilot accounts to set up, with 0 as the default.
+- **E06-REQ-03 — Sign in and out:** AgentPier shall sign a Copilot account in or out through the Copilot CLI.
+- **E06-REQ-04 — Sign-in state:** The Accounts window shall show whether each Copilot account is signed in.
+- **E06-REQ-05 — Side by side:** WHILE two Copilot tabs use different accounts, AgentPier shall keep each tab on its own account.
+- **E06-REQ-06 — CLI missing:** IF the Copilot CLI is not installed, THEN AgentPier shall say so in the new session view.
+- **E06-REQ-07 — Not allowed:** IF GitHub refuses the account, THEN AgentPier shall show GitHub's reason in the tab.
+
+**Chat**
+
+- **E06-REQ-08 — Live text:** WHILE Copilot writes an answer, AgentPier shall show the text as it arrives.
+- **E06-REQ-09 — Same choices:** AgentPier shall run each Copilot tab with the account, model, effort and folder shown in that tab.
+- **E06-REQ-10 — Stop:** WHEN Mansour presses Stop, AgentPier shall end the current Copilot turn.
+- **E06-REQ-11 — Ask first:** WHEN Copilot requests an approval, AgentPier shall show the approval card in its tab.
+- **E06-REQ-12 — Pass on the answer:** WHEN Mansour answers an approval, AgentPier shall send that answer to Copilot.
+- **E06-REQ-13 — Unknown request:** IF Copilot sends a request that AgentPier does not support, THEN AgentPier shall refuse it.
+- **E06-REQ-14 — Connection lost:** IF the Copilot process ends during a turn, THEN AgentPier shall show the reason in its tab.
+- **E06-REQ-15 — After a restart:** WHEN AgentPier opens again, AgentPier shall restore each Copilot tab with its conversation.
+- **E06-REQ-16 — Launcher:** The cmux toolbar and launcher shall leave out Copilot accounts.
+
+**Past conversations**
+
+- **E06-REQ-17 — History:** AgentPier shall list past Copilot conversations under their project.
+- **E06-REQ-18 — Reopen:** WHEN Mansour opens a past Copilot conversation, AgentPier shall open it as a tab.
+- **E06-REQ-19 — Search:** The search palette shall find Copilot conversations by title.
+
+## Story Coverage Matrix
+
+| Story | Chunky Vertical Slice | Requirements Covered | Binding Invariants | OKRs Moved |
+|---|---|---|---|---|
+| **S1** | Trial: can two Copilot accounts run side by side? | None; it settles E06-REQ-05 | INV-2 | None |
+| **S2** | Work with Copilot in a tab | E06-REQ-01 to E06-REQ-16 | INV-1 to INV-7 | None |
+| **S3** | Past Copilot conversations | E06-REQ-17 to E06-REQ-19 | INV-1, INV-2, INV-6, INV-7 | None |
+
 ## Done when
 
-- a Copilot tab runs beside a Claude tab in one project.
+- A Copilot tab runs beside a Claude tab in one project.
+- A command that Copilot wants to run waits for Mansour's answer.
+- A Copilot tab is back with its conversation after a restart.
+- The cmux launcher and installer still work, with and without a Copilot account (INV-5).
 
 ## Boundaries
 
-- Non-goal: work owned by the other epics of this initiative.
+- Non-goal: Copilot in the cmux toolbar and launcher.
+- Non-goal: suggested replies, pasted images and file mentions in Copilot tabs, until there is a concrete need.
+- Non-goal: passing a GitHub token to Copilot. The sign-in stays with its CLI (INV-2).
+- Non-goal: installing the Copilot CLI for Mansour.
 
 ## References
 
 - parent — _bmad-output/initiative-desktop-app/initiative-desktop-app.md, section Capabilities
 - prd — _bmad-output/initiative-desktop-app/prd-desktop-app/prd-desktop-app.md, section E06: Copilot accounts
+- design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=1-1478 (03 New Session: account menu)
+- design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=1-2605 (08 Accounts Settings)
+- design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=11-342 (Approval Card)
+- docs — https://docs.github.com/en/copilot/reference/copilot-cli-reference/acp-server
+- docs — https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli
+- docs — https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference
+- docs — https://github.com/github/copilot-cli/blob/main/changelog.md
 
 ## Notes
 
-- Parked: Settings are fixed when Copilot's server starts, so each tab may need its own process.
+- Decision: 2026-12-26 — Figma is the source of truth for all UI and UX. Stated by Mansour.
+- Decision: 2026-12-26 — Mansour has a personal and a work Copilot account and wants both. With one account, S1 shrinks to the check of the chat connection.
+- Decision: 2026-12-26 — The cmux toolbar and launcher leave out Copilot. Today they treat every account that is not Claude as Codex.
+- Decision: 2026-12-26 — The first version has no suggested replies, pasted images or file mentions.
+- Decision: 2026-12-26 — The trial comes first. S2 also waits for "Codex asks first" (2.2), and S3 for "Find anything with ⌘K" (3.2).
+- Open question: How does a Copilot account look? Figma draws only Claude and Codex accounts. Missing: icon, colour, labels, shortcut and the wording "Sign-in runs through Claude Code and Codex". Owner: Mansour, before S2 starts.
+- Open question: Can two Copilot accounts run side by side? S1 answers it. IF they cannot, THEN E06-REQ-05 is dropped and AgentPier offers one Copilot account.
+- Known from GitHub's documentation: the sign-in is saved in the Keychain under one name, and the CLI remembers the last used account. `COPILOT_HOME` moves settings and conversations; whether it separates sign-ins is not documented.
+- Known from GitHub's changelog: since 1.0.129 (2026-12-18), switching the account in one session leaves other sessions on theirs. How to choose the account at the start is open.
+- Known from the same sources, not tried: the Copilot connection (Agent Client Protocol) is in public preview. It has approvals, stop, model and effort choice, diffs and loading earlier conversations.
+- For the builder: tool filters are fixed when Copilot's server starts, so each tab may need its own process.
+- Checked: the Copilot CLI is not installed on this Mac. A `~/.copilot` folder exists.

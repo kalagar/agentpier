@@ -51,4 +51,4 @@ title = "Copilot accounts"
 description = "A Copilot account is chosen and used like any other account."
 covers = ["CAP-7"]
 okrs = []
-after = [{ epic = 2, needs = "Claude and Codex being equal" }]
+after = [{ epic = 2, needs = "Claude and Codex being equal" }, { epic = 3, needs = "the conversation list and search, for the last story only" }]
