@@ -1,0 +1,37 @@
+<!-- Verified 2026-12-26 against 6f7422e. -->
+
+# AgentPier
+
+macOS 15+ launcher and workspace for Claude Code and Codex. A Swift 6 package in
+`composer/` (SwiftUI, AppKit, SwiftTerm) plus zsh and jq installers for cmux.
+
+## Policy
+
+- Do not run `./install.sh`, `./uninstall.sh` or `composer/scripts/build.sh`
+  without flags unless asked: they replace the user's installed app and config.
+  Use the sandbox and `--no-install` forms below.
+- Never store prompt text in preferences.
+- The launcher must not write to agent settings. Only `install.sh` sets
+  `statusLine`.
+- Never touch logins, tokens, Keychain items or `.claude.json`.
+
+## Where things are
+
+- Entry point and mode selection: `composer/Sources/AgentPier/App/main.swift`,
+  `composer/Support/agentpier`.
+- Changing colours or other UI tokens: `composer/Sources/AgentPier/DesignSystem/Theme.swift`.
+- Changing account defaults: `config/presets.json`.
+- Changing the cmux toolbar or actions: `lib/generate-cmux-json.jq`,
+  `cmux/cmux.base.json`.
+
+## Running and verifying
+
+- Compile check: `cd composer && swift build`.
+- App bundle without installing: `./composer/scripts/build.sh --no-install`.
+- Installer check: `./install.sh --yes --home "$(mktemp -d)"`.
+- There is no test target or CI; say what you checked by hand.
+
+## Conventions that differ from defaults
+
+- The package uses Swift language mode v5, not v6.
+- In views, take colours from `Theme`; do not add raw hex values.

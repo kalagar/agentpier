@@ -2,6 +2,7 @@ import SwiftUI
 
 struct WorkspaceView: View {
     @Bindable var store: SessionStore
+    @Bindable var panel: SidePanel
     let onNew: () -> Void
 
     var body: some View {
@@ -49,6 +50,16 @@ struct WorkspaceView: View {
                     } actions: {
                         Button("New Session (⌘N)", action: onNew).buttonStyle(.borderedProminent)
                     }
+                }
+            }
+            .inspector(isPresented: $panel.shown) {
+                SidePanelView(panel: panel, project: store.selected?.project)
+                    .inspectorColumnWidth(min: 280, ideal: 420, max: 800)
+            }
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Terminal Panel", systemImage: "sidebar.right") { panel.shown.toggle() }
+                        .help("Show or hide the terminal panel (⌘J)")
                 }
             }
         }

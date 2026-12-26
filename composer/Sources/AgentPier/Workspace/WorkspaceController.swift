@@ -6,6 +6,7 @@ import SwiftUI
 @MainActor
 final class WorkspaceController: NSObject, NSWindowDelegate {
     private let store = SessionStore()
+    private let panel = SidePanel()
     private var window: NSWindow?
     private var settingsWindow: NSWindow?
 
@@ -17,7 +18,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate {
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
         window.title = "AgentPier"
-        window.contentView = NSHostingView(rootView: WorkspaceView(store: store) { [weak self] in self?.newSession() })
+        window.contentView = NSHostingView(rootView: WorkspaceView(store: store, panel: panel) { [weak self] in self?.newSession() })
         window.isReleasedWhenClosed = false
         window.setFrameAutosaveName("Workspace")
         window.center()
@@ -60,6 +61,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate {
         let message: String
         var errorDescription: String? { message }
     }
+
+    @objc func toggleSidePanel() { panel.shown.toggle() }
 
     @objc func showSettings() {
         if let settingsWindow { settingsWindow.makeKeyAndOrderFront(nil); return }
@@ -115,6 +118,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate {
         new.target = self
         let prefs = NSMenuItem(title: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
         prefs.target = self
+        let terminal = NSMenuItem(title: "Toggle Terminal Panel", action: #selector(toggleSidePanel), keyEquivalent: "j")
+        terminal.target = self
         add("AgentPier", [prefs, NSMenuItem(title: "Quit AgentPier", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")])
         add("Session", [new])
         add("Edit", [
@@ -122,6 +127,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate {
             NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v"),
             NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"),
         ])
+        add("View", [terminal])
         add("Window", [NSMenuItem(title: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")])
         return main
     }

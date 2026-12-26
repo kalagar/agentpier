@@ -1,0 +1,24 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:composer}",
+            "name": "Debug AgentPier",
+            "target": "AgentPier",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug AgentPier"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:composer}",
+            "name": "Release AgentPier",
+            "target": "AgentPier",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release AgentPier"
+        }
+    ]
+}
