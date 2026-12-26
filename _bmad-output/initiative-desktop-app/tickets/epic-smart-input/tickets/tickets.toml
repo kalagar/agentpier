@@ -1,0 +1,31 @@
+# Stories in build order. `id` is permanent.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Less typing in every chat"
+description = "Codex suggests a next message the way Claude does. In both agents' tabs, the up arrow brings back earlier messages of the conversation."
+verify = "In a Codex tab, take a suggestion with Tab and send it; then, in a Claude and a Codex tab, press the up arrow twice, edit the message and send it."
+covers = ["E04-REQ-01", "E04-REQ-02", "E04-REQ-03", "E04-REQ-04", "E04-REQ-05", "E04-REQ-06", "E04-REQ-07"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-5", "INV-7"]
+references = ["design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=1-1740"]
+after = ["1.4", "2.1"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Images and files in a message"
+description = "Mansour pastes, drops or attaches images and files, and finds project files with @. Both agents receive them, and unsent ones come back after a restart."
+verify = "Paste a screenshot and mention a file with @, force-quit, reopen, send, and see the agent describe both; do it for Claude and for Codex."
+covers = ["E04-REQ-08", "E04-REQ-09", "E04-REQ-10", "E04-REQ-11", "E04-REQ-12", "E04-REQ-13", "E04-REQ-14", "E04-REQ-15", "E04-REQ-16", "E04-REQ-17", "E04-REQ-18", "E04-REQ-19", "E04-REQ-20"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5", "INV-6", "INV-7"]
+references = ["design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=1-3664", "design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=1-3574"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true

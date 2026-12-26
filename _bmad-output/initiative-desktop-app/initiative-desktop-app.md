@@ -69,5 +69,5 @@ Mansour does all daily Claude and Codex work in AgentPier and loses nothing when
 - Decision: 2026-12-26 — Build order is E01 to E06, with Claude's suggested replies in E01.
 - Decision: 2026-12-26 — When the app closes, a running agent stops and its conversation can resume.
 - Open question: Does `claude -p` stay inside subscription limits? Owner: Mansour, before relying on the app daily.
-- Open question: How are Codex suggestions triggered? Settled in E04.
+- Open question: How are Codex suggestions triggered? Likely answer: the experimental request `thread/prediction/request`, sent after each turn. Not tried yet; the first story of E04 tests it.
 - Open question: Can personal and work Copilot sign-ins run side by side? Settled in E06.
