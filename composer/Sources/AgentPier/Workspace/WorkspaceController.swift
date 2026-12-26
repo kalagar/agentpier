@@ -5,15 +5,28 @@ import SwiftUI
 /// a row of session and terminal tabs per project.
 @MainActor
 final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidation {
-    private let store = SessionStore()
+    private let store: SessionStore
     private let panel = SidePanel()
     private var window: NSWindow?
     /// Closed by the user, not minimized or hidden with the app.
     private var windowClosed = false
     private var settingsWindow: NSWindow?
+    /// Tabs whose agent from the last run could not be ended.
+    private var blocked: Set<UUID>
+    /// Short, because the composer shows one line.
+    static let blockedText = "An agent from the last run still works here and could not be ended. "
+        + "Reopen AgentPier to try again."
     private var signIns: [AgentID: (window: NSWindow, terminal: TerminalProcess)] = [:]
 
+    /// The self-check passes its own values.
+    init(store: SessionStore? = nil, blocked: Set<UUID> = []) {
+        self.store = store ?? SessionStore()
+        self.blocked = blocked
+    }
+
     func start() {
+        // Before the window opens, so no message can be sent beside a leftover agent.
+        blocked = AgentRecords.endLeftovers()
         NSApp.setActivationPolicy(.regular)
         NSApp.mainMenu = makeMenu()
 
@@ -27,7 +40,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             onRemoveProject: { [weak self] in self?.remove($0) },
             onNewSession: { [weak self] in self?.newSession() },
             onNewTerminal: { [weak self] in self?.newTerminal() },
-            onClose: { [weak self] in self?.close($0) }))
+            onClose: { [weak self] in self?.close($0) },
+            onNewChat: { [weak self] in self?.newChat(from: $0) }))
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.setFrameAutosaveName("Workspace")
@@ -184,10 +198,13 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
 
     private func unstartedSession(id: UUID = UUID(), agent: AgentID? = nil, in project: Project) -> Session {
         let setup = ComposerModel(agent: agent, project: project)
-        let chat = DeferredChat(project: project) { [weak setup] prompt in
+        let isBlocked = blocked.contains(id)
+        if isBlocked { setup.errorMessage = Self.blockedText }
+        let chat = DeferredChat(project: project, unavailable: isBlocked ? Self.blockedText : nil) { [weak setup] prompt in
+            if isBlocked { throw SetupError(message: Self.blockedText) }
             guard let setup else { throw SetupError(message: "This tab was closed") }
             if let issue = setup.blockingIssue { throw SetupError(message: issue) }
-            return Self.startChat(setup.agent, project, LaunchPreference(model: setup.model, effort: setup.effort), prompt)
+            return Self.startChat(setup.agent, project, LaunchPreference(model: setup.model, effort: setup.effort), prompt, tab: id)
         }
         setup.onLaunch = { [weak chat] request in
             guard !request.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -203,17 +220,27 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         return session
     }
 
+    /// For a conversation that cannot continue: the same choices in a new tab,
+    /// which takes the unsent text. Nothing is sent.
+    func newChat(from old: Session) {
+        let choice = LaunchPreference(model: old.saved.model, effort: old.saved.effort)
+        let session = unstartedSession(agent: old.agent, in: old.project)
+        session.setup?.restore(choice, prompt: old.chatDraft)
+        old.chatDraft = ""
+        store.add(session)
+    }
+
     private static func startChat(_ agent: AgentID, _ project: Project, _ preference: LaunchPreference,
-                                  _ prompt: String, resuming id: String? = nil) -> any AgentChat {
+                                  _ prompt: String, tab: UUID, resuming id: String? = nil) -> any AgentChat {
         let arguments = Providers.provider(for: agent.provider)
             .launchArguments(model: preference.model, effort: preference.effort)
         return agent.provider == .claude
-            ? ClaudeChat(agent: agent, directory: project.path, arguments: arguments, prompt: prompt, resuming: id)
-            : CodexChat(agent: agent, directory: project.path, arguments: arguments, prompt: prompt, resuming: id)
+            ? ClaudeChat(agent: agent, directory: project.path, arguments: arguments, prompt: prompt, tab: tab, resuming: id)
+            : CodexChat(agent: agent, directory: project.path, arguments: arguments, prompt: prompt, tab: tab, resuming: id)
     }
 
     /// A saved or closed tab. No agent starts until the user sends a message.
-    private func session(for tab: SavedTab, in project: Project, text: String) -> Session {
+    func session(for tab: SavedTab, in project: Project, text: String) -> Session {
         guard let agent = tab.agent else { return Session(id: tab.id, terminalIn: project) }
         let preference = LaunchPreference(model: tab.model, effort: tab.effort)
         guard let conversation = tab.conversation else {
@@ -222,9 +249,10 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             return session
         }
         // A removed account must not fall back to another one.
-        let chat = DeferredChat(restoring: conversation, project: project,
-                                unavailable: agent.isConfigured ? nil : agent.missingText) { prompt in
-            Self.startChat(agent, project, preference, prompt, resuming: conversation)
+        let unavailable = blocked.contains(tab.id) ? Self.blockedText : agent.isConfigured ? nil : agent.missingText
+        let chat = DeferredChat(restoring: conversation, agent: agent, project: project,
+                                stopped: tab.stopped, unavailable: unavailable) { prompt in
+            Self.startChat(agent, project, preference, prompt, tab: tab.id, resuming: conversation)
         }
         let session = Session(id: tab.id, agent: agent, project: project, preference: preference, chat: chat)
         session.chatDraft = text

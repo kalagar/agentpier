@@ -44,9 +44,14 @@ enum SessionHistory {
             return parseCodex(thread)
         } catch {
             let text = error.localizedDescription
-            let missing = ["not loaded", "not found", "no rollout"].contains { text.contains($0) }
+            let missing = isMissing(text)
             return Loaded(missing: missing, unreadable: !missing)
         }
+    }
+
+    /// Codex's error says that the conversation is gone.
+    private static func isMissing(_ error: String) -> Bool {
+        ["not loaded", "not found", "no rollout", "missing source rollout"].contains { error.contains($0) }
     }
 
     static func parseCodex(_ thread: [String: Any]) -> Loaded {
@@ -150,7 +155,8 @@ enum SessionHistory {
     // MARK: Check
 
     /// `AgentPier --self-check`: both parsers against made-up conversations, then
-    /// tab states, project and tab selection, the saved state and the days log.
+    /// tab states, project and tab selection, the saved state, stopped chats, failed
+    /// resumes, leftover agents and the days log.
     static func selfCheck() {
         func describe(_ items: [ChatItem]) -> [String] {
             items.map { "\($0.kind) \($0.kind == .tool ? "\($0.toolName) \($0.output ?? "nil") \($0.failed)" : $0.text)" }
@@ -184,12 +190,18 @@ enum SessionHistory {
         precondition(describe(codex.items) == ["user Add tests", "tool Bash a true", "tool Edit add a.swift false",
                                                "tool Bash nil false", "assistant Added"])
         precondition(codex.name == "Add tests")
+        precondition(isMissing("invalid paginated history lineage for c1: missing source rollout") && !isMissing("Connection error."))
         checkTabs()
         checkDaysLog()
         MainActor.assumeIsolated {
+            // First: it runs the main queue, where a composer would look for real models.
+            checkAgentProcesses()
             checkStore()
             checkSavedState()
+            checkStopped()
+            checkWorkspace()
         }
+        checkLeftovers()
         print("Self-check passed.")
     }
 
@@ -262,7 +274,7 @@ enum SessionHistory {
         [b, a].forEach { store.open($0) }
         let agent = AgentID(rawValue: "removed-account")
         func chat(_ id: String) -> DeferredChat {
-            DeferredChat(restoring: id, project: a, unavailable: "no account") { _ in preconditionFailure("ran without its account") }
+            DeferredChat(restoring: id, agent: agent, project: a, unavailable: "no account") { _ in preconditionFailure("ran without its account") }
         }
         let started = Session(id: UUID(), agent: agent, project: a,
                               preference: LaunchPreference(model: "m", effort: "high"), chat: chat("c1"))
@@ -341,18 +353,287 @@ enum SessionHistory {
         checkFirstMessage(in: a)
     }
 
+    private final class Fake: AgentChat {
+        var items: [ChatItem] = [], approvals: [ApprovalRequest] = [], turn = TurnState()
+        var ended = false, sessionID: String?, answered = false
+        var onResumeFailed: ((ResumeFailure) -> Void)?
+        func send(_ text: String) -> Bool { true }
+        func interrupt() {}
+        func stop() {}
+        func allow(_ request: ApprovalRequest, always: Bool, answers: [String: String]?) {}
+        func deny(_ request: ApprovalRequest) {}
+    }
+
+    /// The mark of a chat that the app closed on, and a conversation that is gone.
+    @MainActor
+    private static func checkStopped() {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try! FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        DaysLog.fileURL = folder.appendingPathComponent("days.txt")
+        let project = Project(path: folder.path, lastOpened: nil, isFavorite: false)
+        let agent = AgentID(rawValue: "codex")
+        let past = Date(timeIntervalSince1970: 1_000_000)
+        let store = SessionStore(folder: folder)
+        store.open(project)
+        func tab(_ fake: Fake, stopped: Date?) -> Session {
+            let chat = DeferredChat(restoring: "c1", agent: agent, project: project, stopped: stopped) { _ in fake }
+            let session = Session(id: UUID(), agent: agent, project: project, preference: LaunchPreference(), chat: chat)
+            store.add(session)
+            return session
+        }
+        func savedStop(_ session: Session) -> Date? {
+            store.save()
+            return SessionStore(folder: folder).load().saved.tabs!.first { $0.id == session.id }!.stopped
+        }
+
+        // Kept over restarts, and cleared by the next message.
+        let fake = Fake()
+        let session = tab(fake, stopped: past), chat = session.chat!
+        chat.restored(Loaded(items: [ChatItem(kind: .user, text: "hi")]))
+        precondition(chat.items.map(\.kind) == [.user, .stopped, .info] && chat.items[1].text.contains("while Codex was working"))
+        precondition(store.state(of: session) == .stopped && store.urgentState(of: project) == .stopped && savedStop(session) == past)
+        precondition(!chat.send(" ") && chat.stopped == past)
+        precondition(chat.send("go") && chat.stopped == nil && savedStop(session) == nil && store.urgentState(of: project) == nil)
+        precondition(chat.items.map(\.kind) == [.user, .stopped])
+
+        // Now while it works; closing the tab is not a stop by the app.
+        fake.turn.busy = true
+        precondition(savedStop(session)! > past)
+        store.close(session)
+        precondition(store.takeLastClosed()!.tab.stopped == nil)
+
+        // The conversation is gone when a message is sent.
+        let failing = Fake()
+        let lost = tab(failing, stopped: past)
+        lost.chat!.restored(Loaded())
+        precondition(lost.chat!.send("first"))
+        lost.chatDraft = "newer"
+        failing.ended = true
+        failing.onResumeFailed!(ResumeFailure(reason: "gone", unsent: "first"))
+        precondition(lost.chatDraft == "first\n\nnewer" && lost.chat!.ended && savedStop(lost) == past)
+        precondition(lost.chat!.items.last!.kind == .gone && lost.chat!.items.last!.text == "gone")
+        precondition(!lost.chat!.items.contains { $0.kind == .info })
+
+        // Two messages before the failure keep the mark. Once the conversation
+        // took a message, a later failure does not bring it back.
+        for accepted in [false, true] {
+            let fake = Fake()
+            let chat = tab(fake, stopped: past).chat!
+            chat.restored(Loaded())
+            precondition(chat.send("one") && chat.send("two") && chat.stopped == nil)
+            fake.onResumeFailed!(ResumeFailure(reason: "gone", unsent: "", acceptedBefore: accepted))
+            precondition(chat.stopped == (accepted ? nil : past))
+        }
+
+        // The date shows only when it was not today.
+        for (date, shown) in [(past, true), (Date(), false)] {
+            let chat = tab(Fake(), stopped: date).chat!
+            chat.restored(Loaded())
+            let day = date.formatted(date: .abbreviated, time: .omitted)
+            precondition(chat.items.first { $0.kind == .stopped }!.text.contains(day) == shown)
+        }
+
+        // Gone at the start. A missing folder is named instead, without the offer.
+        let missing = tab(Fake(), stopped: nil).chat!
+        missing.restored(Loaded(missing: true))
+        precondition(missing.ended && missing.items.map(\.kind) == [.gone])
+        let nowhere = Project(path: "/nonexistent/a", lastOpened: nil, isFavorite: false)
+        let homeless = DeferredChat(restoring: "c2", agent: agent, project: nowhere, stopped: past) { _ in preconditionFailure("started in a missing folder") }
+        homeless.restored(Loaded(missing: true))
+        precondition(!homeless.ended && homeless.items.last!.text == nowhere.missingText
+                     && !homeless.items.contains { [.gone, .info].contains($0.kind) })
+
+        // An agent that could not be ended: no message, no offer, the text stays.
+        let blocked = DeferredChat(restoring: "c3", agent: agent, project: project, stopped: past, unavailable: "still runs") { _ in
+            preconditionFailure("ran beside a leftover agent")
+        }
+        blocked.restored(Loaded(missing: true))
+        precondition(!blocked.send("x") && blocked.items.last!.text == "still runs")
+        precondition(!blocked.items.contains { [.gone, .info].contains($0.kind) })
+
+        precondition(ResumeFailure.reason(in: "a warning\nError: thread/resume: thread/resume failed: no rollout\n")
+                     == "Error: thread/resume: thread/resume failed: no rollout")
+        precondition(ResumeFailure.reason(in: "No conversation found with session ID: x") != nil)
+        precondition(ResumeFailure.reason(in: "API Error: Connection error.") == nil)
+    }
+
+    /// Records and failed resumes with real processes, but stubs for the agents.
+    @MainActor
+    private static func checkAgentProcesses() {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try! FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let records = AgentRecords.folder, path = String(cString: getenv("PATH")), dotfiles = getenv("ZDOTDIR").map { String(cString: $0) }
+        AgentRecords.folder = folder.appendingPathComponent("agents")
+        setenv("PATH", "\(folder.path):\(path)", 1)
+        setenv("ZDOTDIR", folder.path, 1) // The login shell reads no profile of the user.
+        defer {
+            AgentRecords.folder = records
+            setenv("PATH", path, 1)
+            if let dotfiles { setenv("ZDOTDIR", dotfiles, 1) } else { unsetenv("ZDOTDIR") }
+            try? FileManager.default.removeItem(at: folder)
+        }
+        func wait(until done: () -> Bool) {
+            let end = Date().addingTimeInterval(10)
+            while !done() {
+                precondition(Date() < end, "timed out")
+                RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.02))
+            }
+        }
+        func recorded() -> [UUID] {
+            ((try? FileManager.default.contentsOfDirectory(atPath: AgentRecords.folder.path)) ?? []).map {
+                let record: AgentRecord? = try! StateFile($0, in: AgentRecords.folder).load()
+                return record!.tab
+            }
+        }
+        /// Never the real agent.
+        func stub(_ name: String, _ script: String) {
+            let file = folder.appendingPathComponent(name)
+            try! Data("#!/bin/sh\n\(script)\n".utf8).write(to: file)
+            try! FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+            precondition(ExecutableLocator.find(name) == file.path)
+        }
+
+        // A record from the start of the process to its end.
+        let process = Process(), tab = UUID()
+        process.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        process.arguments = ["0.3"]
+        try! AgentRecords.run(process, tab: tab)
+        precondition(recorded() == [tab])
+        wait { recorded().isEmpty }
+
+        /// Starts a chat on a stub, sends what it takes and waits for the end.
+        func run(_ name: String, _ script: String) -> (failure: ResumeFailure?, items: [ChatItem]) {
+            stub(name, script)
+            let chat: any AgentChat = name == "codex"
+                ? CodexChat(agent: AgentID(rawValue: "codex"), directory: folder.path, arguments: [], prompt: "first",
+                            tab: tab, resuming: "c1")
+                : ClaudeChat(agent: AgentID(rawValue: "claude-personal"), directory: folder.path, arguments: [], prompt: "first",
+                             tab: tab, resuming: "c1")
+            var failure: ResumeFailure?
+            chat.onResumeFailed = { failure = $0 }
+            _ = chat.send("second") // Codex takes one message at a time.
+            wait { !chat.busy && (name == "codex" || chat.ended) && recorded().isEmpty }
+            return (failure, chat.items)
+        }
+
+        // The answers of Claude 2.1.358 and codex-cli 0.180.0.
+        let claude = run("claude", #"echo '{"type":"result","is_error":true,"errors":["No conversation found with session ID: c1"]}'; exit 1"#)
+        precondition(claude.failure?.reason == "No conversation found with session ID: c1")
+        precondition(claude.failure?.unsent == "first\n\nsecond" && !claude.items.contains { $0.kind == .user })
+        let gone = "echo 'Error: thread/resume: thread/resume failed: no rollout found' >&2; exit 1"
+        let codex = run("codex", "exec 1>&-; sleep 0.3; echo 'an unrelated line' >&2; \(gone)")
+        precondition(codex.failure?.reason == "Error: thread/resume: thread/resume failed: no rollout found")
+        precondition(codex.failure?.unsent == "first" && codex.failure?.acceptedBefore == false && codex.items.isEmpty)
+
+        // The conversation still exists after a connection error.
+        let claudeOffline = run("claude", #"echo '{"type":"result","is_error":true,"result":"API Error: Connection error."}'; exit 1"#)
+        precondition(claudeOffline.failure == nil && claudeOffline.items.first?.text == "first")
+        let codexOffline = run("codex", "echo 'Error: stream disconnected: Connection error.' >&2; exit 1")
+        precondition(codexOffline.failure == nil && codexOffline.items.map(\.kind) == [.user, .notice])
+
+        // Codex starts a process per turn, so the second one can fail too.
+        stub("codex", #"echo '{"type":"turn.started"}'; echo '{"type":"turn.completed"}'"#)
+        let later = CodexChat(agent: AgentID(rawValue: "codex"), directory: folder.path, arguments: [], prompt: "one",
+                              tab: tab, resuming: "c1")
+        var failure: ResumeFailure?
+        later.onResumeFailed = { failure = $0 }
+        wait { !later.busy && recorded().isEmpty }
+        stub("codex", gone)
+        precondition(failure == nil && later.send("two"))
+        wait { !later.busy && recorded().isEmpty }
+        precondition(failure?.acceptedBefore == true && failure?.unsent == "two" && later.items.map(\.text) == ["one"])
+    }
+
+    /// Blocked tabs and the new chat, without a window. Nothing is sent.
+    @MainActor
+    private static func checkWorkspace() {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try! FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let project = Project(path: folder.path, lastOpened: nil, isFavorite: false)
+        let agent = AgentID.allCases.last!, reason = WorkspaceController.blockedText
+        let started = SavedTab(id: UUID(), project: project.path, agent: agent, model: "m", effort: "high", conversation: "c1")
+        let unstarted = SavedTab(id: UUID(), project: project.path, agent: agent)
+        let store = SessionStore(folder: folder)
+        store.open(project)
+        let free = WorkspaceController(store: store)
+        let blocked = WorkspaceController(store: store, blocked: [started.id, unstarted.id])
+
+        let chat = blocked.session(for: started, in: project, text: "keep")
+        chat.chat!.restored(Loaded())
+        precondition(!chat.chat!.send("x") && !chat.chat!.started && chat.chatDraft == "keep")
+        precondition(chat.chat!.items.last!.text == reason && !chat.usable)
+        let composer = blocked.session(for: unstarted, in: project, text: "keep")
+        precondition(composer.setup!.errorMessage == reason && !composer.usable)
+        do {
+            try composer.setup!.onLaunch!(LaunchRequest(agent: agent, project: project, model: nil, effort: nil, prompt: "x"))
+            preconditionFailure("ran beside a leftover agent")
+        } catch { precondition(error.localizedDescription == reason) }
+        precondition(!composer.chat!.started && composer.setup!.prompt == "keep")
+
+        let old = free.session(for: started, in: project, text: "unsent")
+        precondition(old.usable && free.session(for: unstarted, in: project, text: "").usable)
+        store.add(old)
+        free.newChat(from: old)
+        let new = store.selected!
+        precondition(new !== old && store.sessions.count == 2 && new.project == project && new.agent == agent)
+        precondition(new.saved.model == "m" && new.saved.effort == "high" && new.setup!.prompt == "unsent")
+        precondition(old.chatDraft.isEmpty && !new.chat!.started && !new.busy && !old.chat!.started)
+    }
+
+    /// With real processes, in a temporary folder.
+    private static func checkLeftovers() {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func files() -> [String] { (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.sorted() ?? [] }
+        /// A shell with a child in its own process group, as the agents run commands.
+        func start(tab: UUID) -> (process: Process, record: AgentRecord, child: AgentRecord) {
+            let process = Process(), output = Pipe()
+            process.executableURL = URL(fileURLWithPath: "/bin/bash")
+            process.arguments = ["-c", "set -m; sleep 60 >/dev/null & echo $!; wait"]
+            process.standardOutput = output
+            try! process.run()
+            let child = pid_t(String(decoding: output.fileHandleForReading.availableData, as: UTF8.self)
+                .trimmingCharacters(in: .whitespacesAndNewlines))!
+            return (process, AgentRecords.record(of: process.processIdentifier, tab: tab)!, AgentRecords.record(of: child, tab: tab)!)
+        }
+        func runs(_ record: AgentRecord) -> Bool { !AgentRecords.isGone(record.pid, record.started) }
+
+        precondition(AgentRecords.endLeftovers(in: folder).isEmpty)
+        let tab = UUID()
+        let agent = start(tab: tab)
+        precondition(getpgid(agent.child.pid) != getpgid(agent.record.pid))
+
+        // Its AgentPier, this process, still runs.
+        AgentRecords.save(agent.record, in: folder)
+        precondition(AgentRecords.endLeftovers(in: folder).isEmpty && runs(agent.record) && files().count == 1)
+
+        // Another process has the number now.
+        var orphan = agent.record
+        orphan.ownerStarted -= 1
+        var reused = orphan
+        reused.started -= 1
+        AgentRecords.save(reused, in: folder)
+        precondition(AgentRecords.endLeftovers(in: folder).isEmpty && runs(agent.record) && files().isEmpty)
+
+        // It does not end: the tab is reported and the records stay.
+        AgentRecords.save(orphan, in: folder)
+        var sent: [Int32] = []
+        let stuck = AgentRecords.endLeftovers(in: folder, grace: 0.1, force: 0.1) { sent.append($1) }
+        precondition(stuck == [tab] && sent == [SIGTERM, SIGTERM, SIGKILL, SIGKILL])
+        precondition(files() == [agent.record.pid, agent.child.pid].map { "\($0).json" }.sorted())
+
+        // It ends, with its child. The owner's number now belongs to another user.
+        orphan.owner = 1
+        AgentRecords.save(orphan, in: folder)
+        precondition(AgentRecords.endLeftovers(in: folder).isEmpty)
+        precondition(!runs(agent.record) && !runs(agent.child) && files().isEmpty)
+    }
+
     /// A first message is unsent text until the agent answers.
     @MainActor
     private static func checkFirstMessage(in project: Project) {
-        final class Fake: AgentChat {
-            var items: [ChatItem] = [], approvals: [ApprovalRequest] = [], turn = TurnState()
-            var ended = false, sessionID: String?, answered = false
-            func send(_ text: String) -> Bool { true }
-            func interrupt() {}
-            func stop() {}
-            func allow(_ request: ApprovalRequest, always: Bool, answers: [String: String]?) {}
-            func deny(_ request: ApprovalRequest) {}
-        }
         let fake = Fake()
         let chat = DeferredChat(project: project) { _ in fake }
         try! chat.start("first")

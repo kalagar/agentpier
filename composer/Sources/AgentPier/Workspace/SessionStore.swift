@@ -49,7 +49,7 @@ final class Session: Identifiable {
     }
     /// False when the tab came back but cannot continue as it was.
     var usable: Bool {
-        project.exists && (chat.map { !$0.ended && agent.isConfigured } ?? true)
+        project.exists && (chat.map { !$0.ended && $0.unavailable == nil && agent.isConfigured } ?? true)
     }
 
     func state(front: Bool) -> TabState {
@@ -62,7 +62,7 @@ final class Session: Identifiable {
         SavedTab(id: id, project: project.path, agent: isTerminal ? nil : agent,
                  model: setup?.model ?? fixedPreference?.model,
                  effort: setup?.effort ?? fixedPreference?.effort,
-                 conversation: chat?.resumableID)
+                 conversation: chat?.resumableID, stopped: chat?.savedStop)
     }
 
     /// A tab whose conversation exists already.
@@ -73,6 +73,7 @@ final class Session: Identifiable {
         fixedPreference = preference
         setup = nil
         self.chat = chat
+        returnTexts()
     }
 
     init(id: UUID, setup: ComposerModel, project: Project, chat: DeferredChat) {
@@ -82,6 +83,15 @@ final class Session: Identifiable {
         fixedPreference = nil
         self.setup = setup
         self.chat = chat
+        returnTexts()
+    }
+
+    /// Messages that a failed resume gives back go before what is typed.
+    private func returnTexts() {
+        chat?.onResumeFailed = { [weak self] failure in
+            guard let self else { return }
+            chatDraft = [failure.unsent, chatDraft].filter { !$0.isEmpty }.joined(separator: "\n\n")
+        }
     }
 
     init(id: UUID = UUID(), terminalIn project: Project) {
@@ -137,8 +147,9 @@ final class SessionStore {
 
     /// The most urgent state among the project's tabs, if any needs attention.
     func urgentState(of project: Project) -> TabState? {
-        let states = tabs(of: project).map(state)
-        return TabState.urgent.first(where: states.contains)
+        let tabs = tabs(of: project)
+        let states = tabs.map(state)
+        return TabState.urgent.first(where: states.contains) ?? (tabs.contains { $0.chat?.stopped != nil } ? .stopped : nil)
     }
 
     func isMissing(_ project: Project) -> Bool {
@@ -179,6 +190,14 @@ final class SessionStore {
     func keepSaved() {
         keepTabsSaved()
         keepDraftsSaved()
+        // After a crash, the chat shows the last saved time.
+        Task { [weak self] in
+            while true {
+                try? await Task.sleep(for: .seconds(60))
+                guard let self else { return }
+                if sessions.contains(where: \.busy) { sessionsFile.save(snapshot) }
+            }
+        }
     }
 
     private func keepTabsSaved() {
@@ -261,7 +280,10 @@ final class SessionStore {
         let path = session.project.path
         let tabs = tabs(of: session.project)
         guard let index = tabs.firstIndex(where: { $0.id == session.id }) else { return }
-        closed.append(SavedDraft(tab: session.saved, text: session.unsent))
+        var tab = session.saved
+        // The user ended this turn, not the app.
+        if session.busy { tab.stopped = nil }
+        closed.append(SavedDraft(tab: tab, text: session.unsent))
         session.stop()
         change {
             sessions.removeAll { $0.id == session.id }
@@ -308,31 +330,42 @@ final class DeferredChat: AgentChat {
     /// Restored sessions only: the agent's name for the conversation.
     private(set) var name: String?
     private let savedID: String?
-    /// Why this restored session must not run, if so.
-    private let unavailable: String?
+    /// Why this session must not run, if so.
+    let unavailable: String?
     /// Messages sent while the conversation could not be reopened yet.
     private var sent: [String] = []
     private var history: [ChatItem] = []
     private var loading = false
-    /// Set when a restored session cannot continue.
-    private var closed = false
+    /// Why the conversation cannot continue; offers a new chat.
+    private var gone: ChatItem?
+    /// When the app closed while the agent worked, until a message is accepted.
+    private(set) var stopped: Date?
+    /// The last `stopped`, in case the conversation does not take the message.
+    private var stoppedBefore: Date?
+    private static let readyNote = ChatItem(
+        kind: .info, text: "This conversation is ready to continue. Nothing runs until you send a message.")
+    private let agentName: String
+    @ObservationIgnored var onResumeFailed: ((ResumeFailure) -> Void)?
     private let project: Project
     @ObservationIgnored private let make: (String) throws -> any AgentChat
 
-    init(project: Project, make: @escaping (String) throws -> any AgentChat) {
+    init(project: Project, unavailable: String? = nil, make: @escaping (String) throws -> any AgentChat) {
         self.project = project
         self.make = make
         savedID = nil
-        unavailable = nil
+        self.unavailable = unavailable
+        agentName = ""
     }
 
     /// A session from before a restart. `make` must resume `id`.
-    init(restoring id: String, project: Project, unavailable: String? = nil,
+    init(restoring id: String, agent: AgentID, project: Project, stopped: Date? = nil, unavailable: String? = nil,
          make: @escaping (String) throws -> any AgentChat) {
         self.project = project
         self.make = make
         savedID = id
         self.unavailable = unavailable
+        self.stopped = stopped
+        agentName = agent.provider == .claude ? "Claude" : "Codex"
         name = "Loading…"
         loading = true
     }
@@ -341,6 +374,13 @@ final class DeferredChat: AgentChat {
         loading = false
         name = loaded.name ?? "Earlier session"
         history = loaded.items
+        defer {
+            if let stopped {
+                let today = Calendar.current.isDateInToday(stopped)
+                let time = stopped.formatted(date: today ? .omitted : .abbreviated, time: .shortened)
+                history.append(ChatItem(kind: .stopped, text: "AgentPier closed while \(agentName) was working, \(time)"))
+            }
+        }
         if let unavailable {
             // Without its account, the conversation may only seem to be gone.
             if loaded.missing || loaded.unreadable { note("Earlier messages can't be shown.") }
@@ -348,11 +388,12 @@ final class DeferredChat: AgentChat {
             return
         }
         if loaded.unreadable { note("Earlier messages can't be shown. You can still continue this conversation.") }
-        if loaded.missing {
-            closed = true
-            note("This conversation is no longer available. You can close this tab.")
-        } else if !project.exists {
+        if !project.exists {
+            // A new chat would fail too, so the folder comes first.
+            if loaded.missing { note("Earlier messages can't be shown.") }
             refuse(project.missingText)
+        } else if loaded.missing {
+            gone = ChatItem(kind: .gone, text: "This conversation is no longer available.")
         }
     }
 
@@ -366,14 +407,27 @@ final class DeferredChat: AgentChat {
     var unconfirmed: [String] { resumableID == nil ? sent : [] }
 
     var started: Bool { inner != nil }
-    var items: [ChatItem] { history + (inner?.items ?? []) + (refusal.map { [$0] } ?? []) }
+    var items: [ChatItem] {
+        let ready = stopped != nil && !loading && !ended && unavailable == nil && project.exists
+        return history + (inner?.items ?? []) + (ready ? [Self.readyNote] : []) + [gone, refusal].compactMap { $0 }
+    }
     var approvals: [ApprovalRequest] { inner?.approvals ?? [] }
-    var turn: TurnState { inner?.turn ?? TurnState() }
-    var ended: Bool { closed || inner?.ended ?? false }
+    var turn: TurnState {
+        if let inner { return inner.turn }
+        var turn = TurnState()
+        turn.stopped = stopped != nil
+        return turn
+    }
+    var ended: Bool { gone != nil || inner?.ended ?? false }
+    /// The time to show if the app closed now. A conversation that cannot be
+    /// reopened comes back as unsent text instead.
+    var savedStop: Date? { busy && resumableID != nil ? Date() : stopped }
 
     /// Starts the agent with the first message; throws if it cannot start.
     func start(_ text: String) throws {
-        inner = try make(text)
+        let chat = try make(text)
+        chat.onResumeFailed = { [weak self] in self?.resumeFailed($0) }
+        inner = chat
         firstMessage = text
         if resumableID == nil { sent.append(text) }
         DaysLog.record()
@@ -391,7 +445,16 @@ final class DeferredChat: AgentChat {
             do { try start(text) } catch { refuse(error.localizedDescription); return false }
         }
         refusal = nil
+        // A second message can come before the first one fails.
+        stoppedBefore = stopped ?? stoppedBefore
+        stopped = nil
         return true
+    }
+
+    private func resumeFailed(_ failure: ResumeFailure) {
+        if !failure.acceptedBefore { stopped = stoppedBefore }
+        gone = ChatItem(kind: .gone, text: failure.reason)
+        onResumeFailed?(failure)
     }
 
     func interrupt() { inner?.interrupt() }

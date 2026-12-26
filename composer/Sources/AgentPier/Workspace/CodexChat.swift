@@ -1,6 +1,24 @@
 import Foundation
 import Observation
 
+/// The conversation is gone, or the agent cannot resume it.
+struct ResumeFailure {
+    /// In the agent's words.
+    var reason: String
+    /// The messages that did not reach the conversation.
+    var unsent: String
+    /// The conversation took an earlier message from the same chat.
+    var acceptedBefore = false
+
+    /// The line that says so, if there is one. Other errors do not count,
+    /// because the conversation still exists after them.
+    static func reason(in text: String) -> String? {
+        text.split(whereSeparator: \.isNewline).map(String.init).first { line in
+            ["No conversation found with session ID", "thread/resume failed"].contains(where: line.contains)
+        }
+    }
+}
+
 /// What `ChatView` needs from a chat backend (Claude or Codex).
 @MainActor
 protocol AgentChat: AnyObject {
@@ -13,6 +31,8 @@ protocol AgentChat: AnyObject {
     /// The agent began to answer, so it has saved the message and the
     /// conversation can be reopened by its id.
     var answered: Bool { get }
+    /// Called once, after the chat has ended because of it.
+    var onResumeFailed: ((ResumeFailure) -> Void)? { get set }
     /// False when the message was not accepted, so the caller keeps the draft.
     func send(_ text: String) -> Bool
     func interrupt()
@@ -39,21 +59,30 @@ final class CodexChat: AgentChat {
     private(set) var turn = TurnState()
     private(set) var ended = false
     private(set) var answered = false
+    @ObservationIgnored var onResumeFailed: ((ResumeFailure) -> Void)?
 
     @ObservationIgnored private let agent: AgentID
     @ObservationIgnored private let directory: String
     @ObservationIgnored private let arguments: [String]
+    @ObservationIgnored private let tab: UUID
     private var threadID: String?
     var sessionID: String? { threadID }
     @ObservationIgnored private var process: Process?
     @ObservationIgnored private var buffer = Data()
     @ObservationIgnored private var errorTail = ""
+    /// This turn resumes a conversation, and Codex has not confirmed it yet.
+    @ObservationIgnored private var resuming = false
+    /// A turn has started, so the conversation took its message.
+    @ObservationIgnored private var accepted = false
+    /// Output and errors; the reason for an end is in the errors.
+    @ObservationIgnored private var openPipes = 0
 
-    init(agent: AgentID, directory: String, arguments: [String], prompt: String, resuming id: String? = nil) {
+    init(agent: AgentID, directory: String, arguments: [String], prompt: String, tab: UUID, resuming id: String? = nil) {
         threadID = id
         self.agent = agent
         self.directory = directory
         self.arguments = arguments
+        self.tab = tab
         send(prompt)
     }
 
@@ -100,6 +129,8 @@ final class CodexChat: AgentChat {
         process.standardError = errors
         buffer = Data()
         errorTail = ""
+        resuming = threadID != nil
+        openPipes = 2
 
         output.fileHandleForReading.readabilityHandler = { [weak self, weak process] handle in
             let data = handle.availableData
@@ -112,19 +143,20 @@ final class CodexChat: AgentChat {
                 }
             }
         }
-        errors.fileHandleForReading.readabilityHandler = { [weak self] handle in
+        errors.fileHandleForReading.readabilityHandler = { [weak self, weak process] handle in
             let data = handle.availableData
-            if data.isEmpty { handle.readabilityHandler = nil; return }
+            if data.isEmpty { handle.readabilityHandler = nil }
             let text = String(decoding: data, as: UTF8.self)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    guard let self else { return }
+                    guard let self, process === self.process else { return }
+                    if data.isEmpty { return self.pipeClosed() }
                     self.errorTail = String((self.errorTail + text).suffix(1500))
                 }
             }
         }
         self.process = process
-        do { try process.run() } catch {
+        do { try AgentRecords.run(process, tab: tab) } catch {
             turn.stopped = true
             turn.busy = false
             items.append(ChatItem(kind: .notice, text: "Could not start Codex: \(error.localizedDescription)"))
@@ -132,7 +164,15 @@ final class CodexChat: AgentChat {
     }
 
     private func receive(_ data: Data) {
-        if data.isEmpty { return turnEnded() }
+        if data.isEmpty {
+            pipeClosed()
+            // A child process can keep the errors open after the agent ended.
+            Task { [weak self, process] in
+                try? await Task.sleep(for: .seconds(2))
+                if let self, process === self.process { self.turnEnded() }
+            }
+            return
+        }
         buffer.append(data)
         while let newline = buffer.firstIndex(of: 0x0A) {
             let line = buffer[buffer.startIndex..<newline]
@@ -141,18 +181,31 @@ final class CodexChat: AgentChat {
         }
     }
 
-    /// The output closed. Still busy means that Codex never reported the end of the turn.
+    private func pipeClosed() {
+        openPipes -= 1
+        if openPipes == 0 { turnEnded() }
+    }
+
+    /// The process is done. Still busy means that Codex never reported the end of the turn.
     private func turnEnded() {
         guard busy else { return }
         let byUser = turn.stopped
         turn.stopped = true
         turn.busy = false
+        if resuming, let reason = ResumeFailure.reason(in: errorTail) {
+            ended = true
+            let unsent = items.lastIndex { $0.kind == .user }.map { items.remove(at: $0).text } ?? ""
+            onResumeFailed?(ResumeFailure(reason: reason, unsent: unsent, acceptedBefore: accepted))
+            return
+        }
         if byUser { return }
         let detail = errorTail.trimmingCharacters(in: .whitespacesAndNewlines)
         items.append(ChatItem(kind: .notice, text: detail.isEmpty ? "Codex stopped before finishing." : detail))
     }
 
     private func handle(_ event: [String: Any]) {
+        resuming = false
+        if (event["type"] as? String)?.hasPrefix("turn.") == true { accepted = true }
         switch event["type"] as? String {
         case "thread.started":
             threadID = event["thread_id"] as? String ?? threadID
