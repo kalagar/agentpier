@@ -3,7 +3,7 @@ title: 'Projects with tabs'
 type: feature
 ticket: '1'
 created: '2026-12-26'
-status: built
+status: done
 baseline_revision: '169be5123ea66535cbafd1b8665172b25794b645'
 route: full
 route_source: auto
