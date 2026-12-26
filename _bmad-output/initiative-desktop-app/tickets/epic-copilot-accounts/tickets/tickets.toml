@@ -26,7 +26,6 @@ references = ["design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?no
 after = [1, "2.2"]
 hitl = false
 risk = "high"
-unknown = "How does a Copilot account look in Figma: icon, colour, labels and shortcut?"
 refine = true
 
 [[entry]]

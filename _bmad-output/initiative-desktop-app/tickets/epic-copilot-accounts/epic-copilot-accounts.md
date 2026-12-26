@@ -103,10 +103,15 @@ A Copilot account is chosen and used like any other account. This epic moves no 
 - Decision: 2026-12-26 — The cmux toolbar and launcher leave out Copilot. Today they treat every account that is not Claude as Codex.
 - Decision: 2026-12-26 — The first version has no suggested replies, pasted images or file mentions.
 - Decision: 2026-12-26 — The trial comes first. S2 also waits for "Codex asks first" (2.2), and S3 for "Find anything with ⌘K" (3.2).
-- Open question: How does a Copilot account look? Figma draws only Claude and Codex accounts. Missing: icon, colour, labels, shortcut and the wording "Sign-in runs through Claude Code and Codex". Owner: Mansour, before S2 starts.
+- Decision: 2026-12-26 — The accounts are "Copilot" and "Copilot Work", both with the logo and purple of Figma's frame 03c, and shortcuts after the last Codex account. Confirmed by Mansour, like the next two.
+- Decision: 2026-12-26 — Stop also ends a running command, as in Codex tabs.
+- Decision: 2026-12-26 — S2 and S3 have test cases but stay drafts until S1 has its result.
 - Open question: Can two Copilot accounts run side by side? S1 answers it. IF they cannot, THEN E06-REQ-05 is dropped and AgentPier offers one Copilot account.
 - Known from GitHub's documentation: the sign-in is saved in the Keychain under one name, and the CLI remembers the last used account. `COPILOT_HOME` moves settings and conversations; whether it separates sign-ins is not documented.
 - Known from GitHub's changelog: since 1.0.129 (2026-12-18), switching the account in one session leaves other sessions on theirs. How to choose the account at the start is open.
 - Known from the same sources, not tried: the Copilot connection (Agent Client Protocol) is in public preview. It has approvals, stop, model and effort choice, diffs and loading earlier conversations.
-- For the builder: tool filters are fixed when Copilot's server starts, so each tab may need its own process.
+- Known from GitHub's documentation, read 2026-12-26, not tried: without a sign-in of its own, Copilot uses the variables `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN`, and in the end the account of the `gh` command. A tab could so run under the wrong account (INV-6). The variables even come before the saved sign-in.
+- Known, not tried: signing out (`/logout`) and asking who is signed in (`/user`) are documented only inside Copilot's own terminal window, not as commands for other programs. S1 looks for a way.
+- Known, not tried: Stop ends the turn, but commands in the background go on (since 1.0.107). A message can join a running turn (1.0.125). `copilot sessions list --json` lists conversations (1.0.125).
+- For the builder: tool filters and effort are fixed when Copilot's server starts, so each tab may need its own process.
 - Checked: the Copilot CLI is not installed on this Mac. A `~/.copilot` folder exists.
