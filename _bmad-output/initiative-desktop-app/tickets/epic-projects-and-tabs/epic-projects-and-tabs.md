@@ -110,3 +110,4 @@ Mansour works in several projects with several tabs each, and closing the app lo
 - Decision: 2026-12-26 — S2 and S3 cover only what `main` lacks at 169be51, because session restore landed there first.
 - Parked: E01-REQ-09, E01-REQ-11, E01-REQ-29 — already built on `main` at 169be51, so no story builds them. S3 checks that they still work.
 - Decision: 2026-12-26 — Earlier Codex messages come from `codex app-server` (`thread/read`). This answers E01-OQ-1.
+- Decision: 2026-12-26 — E01-REQ-10 has one exception: a first message that was never answered comes back as unsent text in an unstarted tab, without the stopped mark. Confirmed by Mansour in S3.

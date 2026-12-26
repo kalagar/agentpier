@@ -8,7 +8,7 @@ okrs: ["OKR-2"]
 invariants: ["INV-4", "INV-5", "INV-6", "INV-7"]
 context: ["_bmad-output/initiative-desktop-app/tickets/epic-projects-and-tabs/prd-epic-projects-and-tabs/prd-epic-projects-and-tabs.md"]
 after: [2]
-refined: false
+refined: true
 hitl: false
 risk: high
 ---
@@ -19,13 +19,13 @@ risk: high
 
 A restored chat already shows its earlier messages and carries on when Mansour sends a message. This story covers what happens after a crash, and when a conversation cannot go on.
 
-- **Stopped work:** if the app closed while the agent worked, by a crash or a confirmed quit, the tab says "Stopped" until the next message is sent. An agent waiting for an answer counts as working.
-- **Leftovers:** a normal quit already stops every agent. After a crash, an agent can keep running and changing files. AgentPier ends it when it opens again, before any message can be sent.
+- **Stopped work:** if the app closed while the agent worked, by a crash or a confirmed quit, the tab says "Stopped" until the next message is sent. An agent waiting for an answer counts as working. A first message that was never answered is the exception: it comes back as unsent text, without the mark.
+- **Leftovers:** a normal quit already stops every agent. After a crash, an agent can keep running and changing files. AgentPier ends it, and any command it was running, when it opens again, before any message can be sent.
 - **Only its own:** AgentPier ends a process only if it recorded starting it, the process is still that same one, and the AgentPier that started it is gone. In doubt, it leaves the process alone.
-- **When it cannot end one:** that conversation does not resume, and its tab says why.
-- **When a resume fails:** the tab shows the agent's reason and offers a new chat with the same project, account, model and effort. Today the message just sent leaves the input and is lost there; it must come back as unsent text.
+- **When it cannot end one:** that conversation does not resume, and its tab says why. It offers no new chat, because that would work in the same folder as the agent still running.
+- **When a resume fails:** if the conversation is gone or the agent says it cannot be resumed, the tab shows the agent's reason and offers a new chat with the same project, account, model and effort. Today the message just sent leaves the input and is lost there; it must come back as unsent text.
 - **New chat:** opens in a new tab with the unsent text in its input. Nothing is sent. The old tab stays readable.
-- **No new chat offered:** when the folder or account is missing, because a new chat would fail too. Those tabs keep today's message.
+- **No new chat offered:** when the folder or account is missing, because a new chat would fail too. The same goes for a network error, a usage limit or a sign-out, because the conversation still exists. Those tabs keep today's behaviour.
 
 ## Requirements
 
@@ -45,25 +45,30 @@ A restored chat already shows its earlier messages and carries on when Mansour s
 | Case / ID | Input / Condition | Expected Observable Output | Check Method |
 |---|---|---|---|
 | E01-REQ-10 | Force-quit while an agent works, then reopen; do it for Claude and for Codex | The tab is marked as stopped | By hand in the app |
+| E01-REQ-10 | Then send nothing, quit and reopen | The tab is still marked as stopped | By hand in the app |
+| E01-REQ-10 | Force-quit while Claude waits for an answer to a question, then reopen | The tab is marked as stopped | By hand in the app |
 | E01-REQ-10 | Quit normally while an agent works and confirm, then reopen | The tab is marked as stopped | By hand in the app |
 | E01-REQ-10 | Force-quit while one tab works and another is idle, then reopen | Only the first is marked as stopped | By hand in the app |
 | E01-REQ-10 | Send a message in the stopped tab and let it finish; quit and reopen | The mark is gone | By hand in the app |
-| E01-REQ-12 | Move the conversation file away, reopen, choose the new chat | The old tab shows the reason; the new tab has the same project, account, model and effort, with the unsent text, and nothing was sent | By hand in the app |
+| E01-REQ-12 | Type text without sending it, quit, move the conversation file away, reopen, choose the new chat | The old tab shows the reason; the new tab has the same project, account, model and effort, with the unsent text, and nothing was sent | By hand in the app |
 | E01-REQ-12 | Reopen, then move the conversation file away, then send a message; do it for Claude and for Codex | The tab shows the agent's reason and offers a new chat; the message is back as unsent text | By hand in the app |
 | E01-REQ-12 | Remove the account, or move the project folder, then reopen | The tab names what is missing and offers no new chat | By hand in the app |
-| E01-REQ-30 | Force-quit while an agent runs a long command, reopen, list processes before pressing Return; do it for Claude and for Codex | The old agent process is gone | By hand in the app |
-| E01-REQ-30 | Then press Return in its tab | Exactly one agent process works on the conversation | By hand in the app |
-| E01-REQ-30 | Force-quit after sending a first message but before the answer, then reopen | The old agent process is gone and the message is back as unsent text | By hand in the app |
+| E01-REQ-12, other error | Reopen, turn the network off, send a message | The tab shows the error and offers no new chat | By hand in the app |
+| E01-REQ-30 | Force-quit while an agent runs a long command, list processes, reopen, list them again before sending anything; do it for Claude and for Codex | The old agent process and its command are gone | By hand in the app |
+| E01-REQ-30 | Then send a message in its tab | Exactly one agent process works on the conversation | By hand in the app |
+| E01-REQ-30 | Force-quit after sending a first message but before the answer, list processes, then reopen | The old agent process is gone and the message is back as unsent text | By hand in the app |
 | E01-REQ-30, not ours | The same as the first case, with `claude` also running in a terminal outside AgentPier | The outside process keeps running | By hand in the app |
 | E01-REQ-30, reused number | Give the saved record the process number of an unrelated process with another start time, then open | The unrelated process keeps running | Self-check |
-| E01-REQ-30, second copy | Open a test build that shares the saved state while the installed app has a working agent | That agent keeps running | By hand in the app |
-| E01-REQ-30, cannot end | Simulate a leftover agent that does not end | The conversation does not resume, its tab says why, and the text stays | Self-check |
+| E01-REQ-30, second copy | Run two copies of the new build with different app IDs and the same test home folder; open the second while the first has a working agent | That agent keeps running | By hand in the app |
+| E01-REQ-30, cannot end | Simulate a leftover agent that does not end | The conversation does not resume, its tab says why and offers no new chat, and the text stays | Self-check |
 | Already built | Reopen a Claude tab, a Codex tab and one closed tab with ⇧⌘T; in each, ask for a word given before | Earlier messages show, and the agent answers with that word | By hand in the app |
 | Already built | Quit normally while an agent works, then list processes | The agent process is gone | By hand in the app |
 | INV-4 | Force-quit while an agent works, then reopen | The same tabs return | By hand |
 | INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit AgentPier, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/AgentPier.app/Contents/MacOS/AgentPier --agent claude` | The installer finishes and the launcher window of the new build opens | By hand |
 | INV-6 | Compare the account and folder in the tab with the running process | They match | By hand |
 | INV-7 | Look at the conversation before pressing Return | No message was sent and no turn started | By hand |
+
+The leftover cases count only if the old agent still runs after the force-quit and before reopening. If it ends by itself, that run proves nothing.
 
 Verify: Tell an agent a word, force-quit while it works, reopen, ask for the word, and get the right answer in the same tab, for both Claude and Codex.
 
@@ -82,4 +87,7 @@ Verify: Tell an agent a word, force-quit while it works, reopen, ask for the wor
 - Decision: 2026-12-26 — The new chat opens in a new tab, and the failed tab stays readable.
 - Decision: 2026-12-26 — A confirmed normal quit marks the tab as stopped too, as the PRD's rule for "Stopped" says.
 - Decision: 2026-12-26 — A first message that was never answered comes back as unsent text in an unstarted tab, without the stopped mark.
+- Decision: 2026-12-26 — Ending a leftover agent also ends the command it was running. Confirmed by Mansour, like the next two.
+- Decision: 2026-12-26 — A new chat is offered only when the conversation is gone or the agent says it cannot be resumed, not after other errors.
+- Decision: 2026-12-26 — A tab whose leftover agent cannot be ended offers no new chat.
 - Risk to check early: how `codex exec resume` reacts to a conversation that is gone. If it starts a new one without an error, AgentPier must notice this itself.
