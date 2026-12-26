@@ -131,6 +131,12 @@ final class ComposerModel {
         return nil
     }
 
+    /// Only the workspace runs Codex through `CodexChat`; the launcher starts
+    /// the normal CLI, which has its own approvals.
+    var permissionNote: String? {
+        onLaunch != nil && agent.provider == .codex ? CodexChat.permissionNote : nil
+    }
+
     var canStart: Bool { blockingIssue == nil && !isLaunching }
 
     // MARK: Projects

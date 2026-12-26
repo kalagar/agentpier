@@ -37,6 +37,13 @@ struct ChatView: View {
                 }
                 SuggestionMenu(text: $draft, agent: agent, directory: directory, focused: active && !chat.ended)
                 inputBar
+                if agent.provider == .codex && !chat.ended {
+                    Label(CodexChat.permissionNote, systemImage: "lock.open")
+                        .font(Theme.Typeface.secondary)
+                        .foregroundStyle(Palette.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, Theme.Space.xs)
+                }
             }
             .padding(Theme.Space.md)
             .frame(maxWidth: 820)

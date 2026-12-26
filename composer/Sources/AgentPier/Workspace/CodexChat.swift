@@ -22,6 +22,9 @@ protocol AgentChat: AnyObject {
 @MainActor
 @Observable
 final class CodexChat: AgentChat {
+    /// Shown by the message field. Keep in step with the flags in `run`.
+    static let permissionNote = "Codex edits files in this project and runs commands without asking."
+
     private(set) var items: [ChatItem] = []
     let approvals: [ApprovalRequest] = []
     private(set) var busy = false

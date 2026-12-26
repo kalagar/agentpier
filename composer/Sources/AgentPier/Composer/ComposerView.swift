@@ -356,13 +356,17 @@ private struct StatusLine: View {
             } else if let issue = model.blockingIssue, model.project != nil {
                 Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.Palette.warning)
                 Text(issue).foregroundStyle(Theme.Palette.textSecondary)
+            } else if let note = model.permissionNote {
+                Image(systemName: "lock.open")
+                Text(note)
             }
             Spacer()
         }
         .font(Theme.Typeface.secondary)
+        .foregroundStyle(Theme.Palette.textSecondary)
         .padding(.horizontal, 6)
         .padding(.top, 10)
-        .frame(height: model.errorMessage == nil && model.blockingIssue == nil ? 8 : 30)
+        .frame(height: model.errorMessage == nil && model.blockingIssue == nil && model.permissionNote == nil ? 8 : 30)
         .textSelection(.enabled)
         .accessibilityElement(children: .combine)
     }
