@@ -66,7 +66,8 @@ struct WorkspaceView: View {
                         NewSessionView(setup: setup)
                     } else if let chat = session.chat {
                         ChatView(chat: chat, agent: session.agent, directory: session.project.path,
-                                 draft: Bindable(session).chatDraft, onNewChat: { onNewChat(session) })
+                                 draft: Bindable(session).chatDraft, suggestion: Bindable(session).suggestion,
+                                 onNewChat: { onNewChat(session) })
                     }
                 }
                     .opacity(selected ? 1 : 0)

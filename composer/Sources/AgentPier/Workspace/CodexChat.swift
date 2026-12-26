@@ -36,6 +36,8 @@ protocol AgentChat: AnyObject {
     /// Called with messages that did not reach the conversation, which goes on.
     /// The flag is false when it took none of this chat's messages so far.
     var onReturned: ((_ texts: [String], _ accepted: Bool) -> Void)? { get set }
+    /// Called with a suggested next message, and with nil when it is outdated.
+    var onSuggestion: ((String?) -> Void)? { get set }
     /// Messages in `items` that the conversation does not have yet.
     var undelivered: [String] { get }
     /// False when the message was not accepted, so the caller keeps the draft.
@@ -51,6 +53,8 @@ extension AgentChat {
     // Claude takes every message, or ends.
     var onReturned: ((_ texts: [String], _ accepted: Bool) -> Void)? { get { nil } set {} }
     var undelivered: [String] { [] }
+    // Codex makes no suggestions.
+    var onSuggestion: ((String?) -> Void)? { get { nil } set {} }
 }
 
 /// Drives one `codex app-server` process, started by the first message. After

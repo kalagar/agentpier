@@ -7,6 +7,7 @@ struct ChatView: View {
     let agent: AgentID
     let directory: String
     @Binding var draft: String
+    @Binding var suggestion: String?
     /// Opens a new chat when this conversation cannot continue.
     let onNewChat: () -> Void
     @FocusState private var focused: Bool
@@ -115,14 +116,22 @@ struct ChatView: View {
 
     private var inputBar: some View {
         HStack(alignment: .bottom, spacing: Theme.Space.xs) {
-            TextField(chat.ended ? "Session ended" : "Message \(agent.label)", text: $draft, axis: .vertical)
+            TextField("Message \(agent.label)", text: $draft,
+                      prompt: Text(chat.ended ? "Session ended" : suggestion == nil ? "Message \(agent.label)" : ""),
+                      axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(Theme.Typeface.body)
                 .lineLimit(1...8)
                 .focused($focused)
                 // Return sends; Option-Return inserts a new line.
                 .onSubmit(send)
+                .onKeyPress(keys: [.tab], phases: .down, action: acceptSuggestion)
                 .disabled(chat.ended)
+                .overlay(alignment: .leading) {
+                    if let suggestion { SuggestionHint(text: suggestion) }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: NSText.didChangeNotification)) { _ in dropWhileComposing() }
+                .onChange(of: suggestion, dropWhileComposing)
             Button("Dictate", systemImage: "mic") {
                 NSApp.sendAction(Selector(("startDictation:")), to: nil, from: nil)
             }
@@ -144,9 +153,48 @@ struct ChatView: View {
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.composer).stroke(Palette.border))
     }
 
+    /// An accent or dictation in progress is not in `draft` yet.
+    private func dropWhileComposing() {
+        if focused, suggestion != nil, let editor = NSApp.keyWindow?.firstResponder as? NSTextView,
+           editor.isFieldEditor, editor.hasMarkedText() { suggestion = nil }
+    }
+
+    /// Types the suggestion, so the cursor is at its end and Undo works.
+    private func acceptSuggestion(_ key: KeyPress) -> KeyPress.Result {
+        guard key.modifiers.isDisjoint(with: [.command, .option, .control, .shift]), let suggestion,
+              let editor = NSApp.keyWindow?.firstResponder as? NSTextView, editor.isFieldEditor else { return .ignored }
+        editor.insertText(suggestion, replacementRange: editor.selectedRange())
+        return .handled
+    }
+
     private func send() {
         // Not taken while the chat loads or cannot run; keep the text for later.
         if chat.send(draft) { draft = "" } else if !draft.isEmpty { NSSound.beep() }
+    }
+}
+
+/// Figma's "Line" in the message box: a suggested message and how to take it.
+private struct SuggestionHint: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: Theme.Space.xs) {
+            Text(text).font(Theme.Typeface.body).truncationMode(.tail)
+            HStack(spacing: 6) {
+                Text("tab")
+                    .font(Theme.Typeface.key)
+                    .foregroundStyle(Palette.textSecondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1)
+                    .background(Palette.popoverBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.key))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.Radius.key).strokeBorder(Palette.border))
+                Text("to accept").font(Theme.Typeface.secondary)
+            }
+            .fixedSize()
+        }
+        .foregroundStyle(Palette.textPlaceholder)
+        .lineLimit(1)
+        .allowsHitTesting(false)
     }
 }
 

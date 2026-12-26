@@ -38,11 +38,14 @@ final class ClaudeChat: AgentChat {
     private(set) var sessionID: String?
     private(set) var answered = false
     @ObservationIgnored var onResumeFailed: ((ResumeFailure) -> Void)?
+    @ObservationIgnored var onSuggestion: ((String?) -> Void)?
 
     @ObservationIgnored private let process = Process()
     @ObservationIgnored private let input = Pipe()
     @ObservationIgnored private var buffer = Data()
     @ObservationIgnored private var errorTail = ""
+    /// A message was sent during the current turn, so another turn may follow.
+    @ObservationIgnored private var queued = false
     @ObservationIgnored private var streamedMessages = Set<String>()
     @ObservationIgnored private let resuming: Bool
     /// The agent's words when it could not resume the conversation.
@@ -57,7 +60,7 @@ final class ClaudeChat: AgentChat {
         let binary = ExecutableLocator.find("claude") ?? "claude"
         let command = agent.executablePrefix.dropLast() + [SessionLauncher.quote(binary)]
         let flags = ["-p", "--input-format", "stream-json", "--output-format", "stream-json",
-                     "--verbose", "--include-partial-messages",
+                     "--verbose", "--include-partial-messages", "--prompt-suggestions", "true",
                      "--permission-prompts", "host", "--permission-prompt-tool", "stdio"]
         let words = command + (flags + (id.map { ["--resume", $0] } ?? []) + arguments).map(SessionLauncher.quote)
 
@@ -108,6 +111,7 @@ final class ClaudeChat: AgentChat {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !ended, !outputClosed else { return false }
         items.append(ChatItem(kind: .user, text: text))
+        queued = turn.busy
         turn.busy = true
         write(["type": "user", "message": ["role": "user", "content": text]])
         return true
@@ -154,6 +158,7 @@ final class ClaudeChat: AgentChat {
     private func receive(_ data: Data) {
         if data.isEmpty {
             outputClosed = true
+            onSuggestion?(nil)
             pipeClosed()
             // A child process can keep the errors open after the agent ended.
             Task { [weak self] in
@@ -233,6 +238,8 @@ final class ClaudeChat: AgentChat {
         switch message["type"] as? String {
         case "system" where message["subtype"] as? String == "init":
             sessionID = message["session_id"] as? String ?? sessionID
+            if !turn.busy { queued = false }
+            onSuggestion?(nil)
             turn.busy = true // Opens every turn; a queued one follows a `result` at once.
 
         case "stream_event" where !nested:
@@ -283,6 +290,13 @@ final class ClaudeChat: AgentChat {
             if failed {
                 notice(message["result"] as? String ?? (errors.isEmpty ? "The turn stopped before finishing." : errors))
             }
+
+        case "prompt_suggestion":
+            // One that comes after the next message was sent is too late.
+            guard !turn.busy, !queued, !ended,
+                  let text = (message["suggestion"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !text.isEmpty else { return }
+            onSuggestion?(text)
 
         default:
             break
