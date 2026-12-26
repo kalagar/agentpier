@@ -232,11 +232,13 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
 
     private static func startChat(_ agent: AgentID, _ project: Project, _ preference: LaunchPreference,
                                   _ prompt: String, tab: UUID, resuming id: String? = nil) -> any AgentChat {
+        guard agent.provider == .claude else {
+            return CodexChat(agent: agent, directory: project.path, model: preference.model, effort: preference.effort,
+                             prompt: prompt, tab: tab, resuming: id)
+        }
         let arguments = Providers.provider(for: agent.provider)
             .launchArguments(model: preference.model, effort: preference.effort)
-        return agent.provider == .claude
-            ? ClaudeChat(agent: agent, directory: project.path, arguments: arguments, prompt: prompt, tab: tab, resuming: id)
-            : CodexChat(agent: agent, directory: project.path, arguments: arguments, prompt: prompt, tab: tab, resuming: id)
+        return ClaudeChat(agent: agent, directory: project.path, arguments: arguments, prompt: prompt, tab: tab, resuming: id)
     }
 
     /// A saved or closed tab. No agent starts until the user sends a message.

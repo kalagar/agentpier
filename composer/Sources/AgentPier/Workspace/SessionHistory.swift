@@ -12,6 +12,8 @@ enum SessionHistory {
     }
 
     private static let limit = 200
+    /// The output of a tool that ran when its turn ended.
+    static let unfinished = "Stopped before finishing."
 
     static func load(id: String, agent: AgentID) async -> Loaded {
         guard agent.isKnown else { return Loaded(unreadable: true) }
@@ -21,7 +23,7 @@ enum SessionHistory {
                 ? claude(id: id, home: agent.claudeConfigDirectory)
                 : self.codex(id: id, path: codex, environment: agent.processEnvironment)
             for index in loaded.items.indices where loaded.items[index].kind == .tool && loaded.items[index].output == nil {
-                loaded.items[index].output = "Stopped before finishing."
+                loaded.items[index].output = unfinished
                 loaded.items[index].failed = true
             }
             if loaded.items.count > limit {
@@ -49,52 +51,59 @@ enum SessionHistory {
         }
     }
 
-    /// Codex's error says that the conversation is gone.
+    /// Codex's error says that the conversation itself is gone.
+    static func isGone(_ error: String) -> Bool {
+        ["no rollout", "missing source rollout"].contains { error.contains($0) }
+    }
+
+    /// Wider, for `thread/read` only. When resuming, something else, such as a
+    /// model provider, may be what was not found.
     private static func isMissing(_ error: String) -> Bool {
-        ["not loaded", "not found", "no rollout", "missing source rollout"].contains { error.contains($0) }
+        isGone(error) || ["not loaded", "not found"].contains { error.contains($0) }
     }
 
     static func parseCodex(_ thread: [String: Any]) -> Loaded {
-        var items: [ChatItem] = []
-        func tool(_ name: String, _ input: [String: Any], output: String?, failed: Bool) {
-            items.append(ChatItem(kind: .tool, text: "", toolName: name, input: input, output: output, failed: failed))
-        }
-        for turn in thread["turns"] as? [[String: Any]] ?? [] {
-            for item in turn["items"] as? [[String: Any]] ?? [] {
-                let status = item["status"] as? String
-                let running = status == "inProgress"
-                switch item["type"] as? String {
-                case "userMessage":
-                    let parts = item["content"] as? [[String: Any]] ?? []
-                    let text = parts.compactMap { $0["text"] as? String }.joined(separator: "\n")
-                    if !text.isEmpty { items.append(ChatItem(kind: .user, text: text)) }
-                case "agentMessage":
-                    if let text = item["text"] as? String, !text.isEmpty { items.append(ChatItem(kind: .assistant, text: text)) }
-                case "commandExecution":
-                    tool("Bash", ["command": item["command"] as? String ?? ""],
-                         output: running ? nil : item["aggregatedOutput"] as? String ?? "",
-                         failed: (item["exitCode"] as? Int ?? 0) != 0)
-                case "fileChange":
-                    let changes = item["changes"] as? [[String: Any]] ?? []
-                    let paths = changes.compactMap { $0["path"] as? String }
-                    let lines = changes.map { change in
-                        "\((change["kind"] as? [String: Any])?["type"] as? String ?? "update") \(change["path"] as? String ?? "")"
-                    }
-                    tool("Edit", ["file_path": paths.joined(separator: ", ")],
-                         output: running ? nil : lines.joined(separator: "\n"),
-                         failed: status == "failed" || status == "declined")
-                case "mcpToolCall":
-                    tool("\(item["server"] as? String ?? "mcp"):\(item["tool"] as? String ?? "tool")",
-                         item["arguments"] as? [String: Any] ?? [:], output: running ? nil : "", failed: status == "failed")
-                case "webSearch":
-                    tool("Search", ["query": item["query"] as? String ?? ""], output: "", failed: false)
-                default:
-                    break  // The live chat hides the rest too.
-                }
-            }
-        }
+        let turns = thread["turns"] as? [[String: Any]] ?? []
+        let items = turns.flatMap { $0["items"] as? [[String: Any]] ?? [] }
+            .compactMap { codexItem($0, done: $0["status"] as? String != "inProgress") }
         let name = [thread["name"], thread["preview"]].compactMap { $0 as? String }.first { !$0.isEmpty }
         return Loaded(items: items, name: name)
+    }
+
+    /// Shared by the live chat and saved conversations. Nil for what stays hidden.
+    static func codexItem(_ item: [String: Any], done: Bool) -> ChatItem? {
+        let id = item["id"] as? String, status = item["status"] as? String
+        func text(_ kind: ChatItem.Kind, _ text: String?) -> ChatItem? {
+            text.flatMap { $0.isEmpty ? nil : ChatItem(kind: kind, text: $0, toolID: id) }
+        }
+        func tool(_ name: String, _ input: [String: Any], output: String = "") -> ChatItem {
+            let failed = status == "failed" || status == "declined" || (item["exitCode"] as? Int ?? 0) != 0
+            return ChatItem(kind: .tool, text: "", toolID: id, toolName: name, input: input,
+                            output: done ? output : nil, failed: done && failed)
+        }
+        switch item["type"] as? String {
+        case "userMessage":
+            let parts = item["content"] as? [[String: Any]] ?? []
+            return text(.user, parts.compactMap { $0["text"] as? String }.joined(separator: "\n"))
+        case "agentMessage":
+            return text(.assistant, item["text"] as? String)
+        case "commandExecution":
+            return tool("Bash", ["command": item["command"] as? String ?? ""], output: item["aggregatedOutput"] as? String ?? "")
+        case "fileChange":
+            let changes = item["changes"] as? [[String: Any]] ?? []
+            let paths = changes.compactMap { $0["path"] as? String }
+            let lines = changes.map { change in
+                "\((change["kind"] as? [String: Any])?["type"] as? String ?? "update") \(change["path"] as? String ?? "")"
+            }
+            return tool("Edit", ["file_path": paths.joined(separator: ", ")], output: lines.joined(separator: "\n"))
+        case "mcpToolCall":
+            return tool("\(item["server"] as? String ?? "mcp"):\(item["tool"] as? String ?? "tool")",
+                        item["arguments"] as? [String: Any] ?? [:])
+        case "webSearch":
+            return tool("Search", ["query": item["query"] as? String ?? ""])
+        default:
+            return nil // Reasoning, plans and the like.
+        }
     }
 
     // MARK: Claude
@@ -357,6 +366,8 @@ enum SessionHistory {
         var items: [ChatItem] = [], approvals: [ApprovalRequest] = [], turn = TurnState()
         var ended = false, sessionID: String?, answered = false
         var onResumeFailed: ((ResumeFailure) -> Void)?
+        var onReturned: ((_ texts: [String], _ accepted: Bool) -> Void)?
+        var undelivered: [String] = []
         func send(_ text: String) -> Bool { true }
         func interrupt() {}
         func stop() {}
@@ -452,9 +463,24 @@ enum SessionHistory {
         precondition(!blocked.send("x") && blocked.items.last!.text == "still runs")
         precondition(!blocked.items.contains { [.gone, .info].contains($0.kind) })
 
-        precondition(ResumeFailure.reason(in: "a warning\nError: thread/resume: thread/resume failed: no rollout\n")
-                     == "Error: thread/resume: thread/resume failed: no rollout")
-        precondition(ResumeFailure.reason(in: "No conversation found with session ID: x") != nil)
+        // Messages come back while the tab goes on. The mark stays until the
+        // conversation takes one.
+        for accepted in [false, true] {
+            let fake = Fake()
+            let session = tab(fake, stopped: past), chat = session.chat!
+            chat.restored(Loaded())
+            precondition(chat.send("one") && chat.stopped == nil)
+            session.chatDraft = "newer"
+            fake.undelivered = ["one"]
+            precondition(session.unsent == "one\n\nnewer") // What a crash would leave.
+            fake.undelivered = []
+            fake.onReturned!(["one"], accepted)
+            precondition(session.chatDraft == "one\n\nnewer" && session.unsent == session.chatDraft)
+            precondition(!chat.ended && chat.stopped == (accepted ? nil : past) && !chat.items.contains { $0.kind == .gone })
+        }
+
+        precondition(ResumeFailure.reason(in: "a warning\nNo conversation found with session ID: x\n")
+                     == "No conversation found with session ID: x")
         precondition(ResumeFailure.reason(in: "API Error: Connection error.") == nil)
     }
 
@@ -489,7 +515,8 @@ enum SessionHistory {
         /// Never the real agent.
         func stub(_ name: String, _ script: String) {
             let file = folder.appendingPathComponent(name)
-            try! Data("#!/bin/sh\n\(script)\n".utf8).write(to: file)
+            // Atomic, because a shell may still read the old one.
+            try! Data("#!/bin/sh\n\(script)\n".utf8).write(to: file, options: .atomic)
             try! FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
             precondition(ExecutableLocator.find(name) == file.path)
         }
@@ -502,47 +529,353 @@ enum SessionHistory {
         precondition(recorded() == [tab])
         wait { recorded().isEmpty }
 
-        /// Starts a chat on a stub, sends what it takes and waits for the end.
-        func run(_ name: String, _ script: String) -> (failure: ResumeFailure?, items: [ChatItem]) {
-            stub(name, script)
-            let chat: any AgentChat = name == "codex"
-                ? CodexChat(agent: AgentID(rawValue: "codex"), directory: folder.path, arguments: [], prompt: "first",
-                            tab: tab, resuming: "c1")
-                : ClaudeChat(agent: AgentID(rawValue: "claude-personal"), directory: folder.path, arguments: [], prompt: "first",
-                             tab: tab, resuming: "c1")
+        /// Starts a chat on a stub, sends two messages and waits for the end.
+        func claude(_ script: String) -> (failure: ResumeFailure?, items: [ChatItem]) {
+            stub("claude", script)
+            let chat = ClaudeChat(agent: AgentID(rawValue: "claude-personal"), directory: folder.path, arguments: [],
+                                  prompt: "first", tab: tab, resuming: "c1")
             var failure: ResumeFailure?
             chat.onResumeFailed = { failure = $0 }
-            _ = chat.send("second") // Codex takes one message at a time.
-            wait { !chat.busy && (name == "codex" || chat.ended) && recorded().isEmpty }
+            _ = chat.send("second")
+            wait { !chat.busy && chat.ended && recorded().isEmpty }
             return (failure, chat.items)
         }
 
-        // The answers of Claude 2.1.358 and codex-cli 0.180.0.
-        let claude = run("claude", #"echo '{"type":"result","is_error":true,"errors":["No conversation found with session ID: c1"]}'; exit 1"#)
-        precondition(claude.failure?.reason == "No conversation found with session ID: c1")
-        precondition(claude.failure?.unsent == "first\n\nsecond" && !claude.items.contains { $0.kind == .user })
-        let gone = "echo 'Error: thread/resume: thread/resume failed: no rollout found' >&2; exit 1"
-        let codex = run("codex", "exec 1>&-; sleep 0.3; echo 'an unrelated line' >&2; \(gone)")
-        precondition(codex.failure?.reason == "Error: thread/resume: thread/resume failed: no rollout found")
-        precondition(codex.failure?.unsent == "first" && codex.failure?.acceptedBefore == false && codex.items.isEmpty)
+        // The answer of Claude 2.1.358.
+        let gone = claude(#"echo '{"type":"result","is_error":true,"errors":["No conversation found with session ID: c1"]}'; exit 1"#)
+        precondition(gone.failure?.reason == "No conversation found with session ID: c1")
+        precondition(gone.failure?.unsent == "first\n\nsecond" && !gone.items.contains { $0.kind == .user })
 
         // The conversation still exists after a connection error.
-        let claudeOffline = run("claude", #"echo '{"type":"result","is_error":true,"result":"API Error: Connection error."}'; exit 1"#)
-        precondition(claudeOffline.failure == nil && claudeOffline.items.first?.text == "first")
-        let codexOffline = run("codex", "echo 'Error: stream disconnected: Connection error.' >&2; exit 1")
-        precondition(codexOffline.failure == nil && codexOffline.items.map(\.kind) == [.user, .notice])
+        let offline = claude(#"echo '{"type":"result","is_error":true,"result":"API Error: Connection error."}'; exit 1"#)
+        precondition(offline.failure == nil && offline.items.first?.text == "first")
 
-        // Codex starts a process per turn, so the second one can fail too.
-        stub("codex", #"echo '{"type":"turn.started"}'; echo '{"type":"turn.completed"}'"#)
-        let later = CodexChat(agent: AgentID(rawValue: "codex"), directory: folder.path, arguments: [], prompt: "one",
-                              tab: tab, resuming: "c1")
-        var failure: ResumeFailure?
-        later.onResumeFailed = { failure = $0 }
-        wait { !later.busy && recorded().isEmpty }
-        stub("codex", gone)
-        precondition(failure == nil && later.send("two"))
-        wait { !later.busy && recorded().isEmpty }
-        precondition(failure?.acceptedBefore == true && failure?.unsent == "two" && later.items.map(\.text) == ["one"])
+        checkCodex(in: folder, stub: { stub("codex", $0) }, wait: wait, running: { !recorded().isEmpty })
+    }
+
+    /// `CodexChat` with stubs that speak the interface of codex-cli 0.180.0.
+    @MainActor
+    private static func checkCodex(in folder: URL, stub: (String) -> Void, wait: (() -> Bool) -> Void, running: @escaping () -> Bool) {
+        let log = folder.appendingPathComponent("log")
+        /// What Codex received since the last stub.
+        func received() -> [[String: Any]] {
+            ((try? String(contentsOf: log, encoding: .utf8)) ?? "").split(separator: "\n")
+                .compactMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
+        }
+        func parameters(_ method: String) -> [[String: Any]] {
+            received().filter { $0["method"] as? String == method }.map { $0["params"] as! [String: Any] }
+        }
+        /// `ask` waits for a request, or ends with the input. `message` is the
+        /// client's id of the last message.
+        func codex(_ script: String) {
+            try? FileManager.default.removeItem(at: log)
+            stub(#"""
+            log='\#(log.path)'
+            ask() {
+              while IFS= read -r line; do
+                printf '%s\n' "$line" >> "$log"
+                case $line in *'"method":"'$1'"'*)
+                  id=$(printf '%s' "$line" | sed 's/.*"id":\([0-9]*\).*/\1/')
+                  case $line in *clientUserMessageId*) message=$(printf '%s' "$line" | sed 's/.*"clientUserMessageId":"\([^"]*\)".*/\1/');; esac
+                  return;;
+                esac
+              done
+              exit 0
+            }
+            reply() { printf '{"id":%s,"result":%s}\n' "$id" "$1"; }
+            refuse() { printf '{"id":%s,"error":{"code":-32600,"message":"%s"}}\n' "$id" "$1"; }
+            tell() { printf '{"method":"%s","params":{"threadId":"%s",%s}}\n' "$1" "${3:-c1}" "$2"; }
+            text() { tell item/agentMessage/delta "\"itemId\":\"$1\",\"delta\":\"$2\""; }
+            item() { tell "item/$1" "\"item\":$2"; }
+            took() { item completed "{\"type\":\"userMessage\",\"id\":\"u\",\"clientId\":\"$message\",\"content\":[]}"; }
+            begin() { tell turn/started "\"turn\":{\"id\":\"$1\",\"status\":\"inProgress\"}"; }
+            finish() { tell turn/completed "\"turn\":{\"id\":\"$1\",\"status\":\"${2:-completed}\",\"error\":${3:-null}}"; }
+            open() { ask initialize; reply '{}'; ask "thread??${1:-resume}"; reply '{"thread":{"id":"c1"}}'; }
+            turn() { ask 'turn??start'; reply "{\"turn\":{\"id\":\"$1\"}}"; begin "$1"; took; }
+            \#(script)
+            """#)
+        }
+        var returned: [String] = [], accepted: Bool?, failure: ResumeFailure?
+        func start(_ prompt: String = "one", resuming id: String? = "c1") -> CodexChat {
+            (returned, accepted, failure) = ([], nil, nil)
+            let chat = CodexChat(agent: AgentID(rawValue: "codex"), directory: folder.path, model: "m", effort: "high",
+                                 prompt: prompt, tab: UUID(), resuming: id)
+            chat.onReturned = { returned += $0; accepted = $1 }
+            chat.onResumeFailed = { failure = $0 }
+            return chat
+        }
+        func end(_ chat: CodexChat) {
+            chat.stop()
+            wait { !running() }
+        }
+        func texts(_ chat: CodexChat) -> [String] { chat.items.map(\.text) }
+
+        // A new conversation: every kind of item, in order, and nothing twice.
+        codex(#"""
+        open start; turn t1
+        tell warning '"message":"hidden"'; tell future/message '"x":1'; echo 'not json'
+        item started '{"type":"agentMessage","id":"a","text":""}'; text a Fir; text a 'st te'
+        tell item/agentMessage/delta '"itemId":"z","delta":"hidden"' c2
+        tell turn/completed '"turn":{"id":"s1","status":"completed"}' c2
+        item completed '{"type":"agentMessage","id":"a","text":"First text"}'
+        item started '{"type":"commandExecution","id":"b","command":"ls","status":"inProgress"}'
+        item completed '{"type":"commandExecution","id":"b","command":"ls","status":"failed","exitCode":1,"aggregatedOutput":"boom"}'
+        item started '{"type":"fileChange","id":"c","changes":[],"status":"inProgress"}'
+        item completed '{"type":"fileChange","id":"c","changes":[{"path":"a.swift","kind":{"type":"add"}}],"status":"completed"}'
+        item completed '{"type":"fileChange","id":"d","changes":[{"path":"b.swift","kind":{"type":"update"}}],"status":"declined"}'
+        item completed '{"type":"mcpToolCall","id":"e","server":"s","tool":"t","arguments":{},"status":"failed"}'
+        item started '{"type":"webSearch","id":"f","query":""}'; item completed '{"type":"webSearch","id":"f","query":"plum"}'
+        item completed '{"type":"futureItem","id":"g"}'; item completed '{"type":"reasoning","id":"h"}'
+        text i Sec; item completed '{"type":"agentMessage","id":"i","text":"Second text"}'
+        finish t1; ask never
+        """#)
+        var chat = start(resuming: nil)
+        wait { !chat.busy }
+        let shown = chat.items.map { $0.kind == .tool ? "\($0.toolName) \($0.output ?? "nil") \($0.failed)" : $0.text }
+        precondition(shown == ["one", "First text", "Bash boom true", "Edit add a.swift false", "Edit update b.swift true",
+                               "s:t  true", "Search  false", "Second text"])
+        precondition(chat.items[6].input["query"] as? String == "plum")
+        precondition(chat.answered && chat.sessionID == "c1" && chat.turn.finished == 1 && !chat.turn.stopped)
+        precondition(chat.undelivered.isEmpty && accepted == nil && running())
+        // The folder would change `config.toml`; see `startThread`.
+        let opened = parameters("thread/start")[0]
+        precondition(opened as? [String: String] == ["approvalPolicy": "never", "sandbox": "workspace-write"])
+        let sent = parameters("turn/start")[0]
+        precondition(sent["model"] as? String == "m" && sent["effort"] as? String == "high" && sent["threadId"] as? String == "c1")
+        end(chat)
+
+        // Messages from before the conversation is open wait, in order. The
+        // second joins the turn.
+        codex(#"""
+        open; turn t1; text a A; ask 'turn??start'; reply '{"turn":{"id":"t1"}}'; took; text b B
+        finish t1; ask never
+        """#)
+        chat = start()
+        precondition(chat.send("two") && texts(chat) == ["one", "two"] && chat.undelivered == ["one", "two"])
+        wait { !chat.busy }
+        precondition(texts(chat) == ["one", "two", "A", "B"] && chat.turn.finished == 1 && chat.undelivered.isEmpty)
+        let resumed = parameters("thread/resume")[0]
+        precondition(resumed["threadId"] as? String == "c1" && resumed["cwd"] as? String == folder.path
+                     && resumed["sandbox"] as? String == "workspace-write" && resumed["approvalPolicy"] as? String == "never")
+        end(chat)
+
+        // The turn ends just before the second message arrives. The third one's
+        // reply comes after its turn.
+        codex(#"""
+        open; turn t1; text a A; ask 'turn??start'; finish t1; reply '{"turn":{"id":"t2"}}'; begin t2; took; text b B; finish t2
+        ask 'turn??start'; begin t3; took; text c C; finish t3; reply '{"turn":{"id":"t3"}}'; ask never
+        """#)
+        chat = start()
+        wait { chat.items.count == 2 }
+        precondition(chat.busy && chat.send("two"))
+        wait { !chat.busy }
+        precondition(texts(chat) == ["one", "A", "two", "B"] && chat.turn.finished == 1 && accepted == nil)
+        precondition(chat.send("three"))
+        wait { !chat.busy }
+        precondition(texts(chat).suffix(2) == ["three", "C"] && chat.turn.finished == 2 && accepted == nil)
+        end(chat)
+
+        // Refused, while the turn goes on.
+        codex("open; turn t1; text a A; ask 'turn??start'; refuse 'too much'; text a B; ask 'turn??start'; took; reply '{\"turn\":{\"id\":\"t1\"}}'; finish t1; ask never")
+        chat = start()
+        wait { chat.items.count == 2 }
+        precondition(chat.send("two"))
+        wait { texts(chat) == ["one", "AB", "too much"] }
+        precondition(chat.busy && returned == ["two"] && accepted == true && chat.items[2].kind == .notice)
+        precondition(chat.send("three"))
+        wait { !chat.busy }
+        precondition(chat.turn.finished == 1 && returned == ["two"])
+        end(chat)
+
+        // Stop during a command. The old answer does not go on, and the next
+        // message, sent at once, continues the conversation in a new process.
+        codex(#"""
+        open; turn t1; text a A; item started '{"type":"commandExecution","id":"b","command":"sleep","status":"inProgress"}'
+        ask 'turn??interrupt'; reply '{}'; finish t1 interrupted; text a late; ask never
+        """#)
+        chat = start()
+        wait { chat.items.count == 3 }
+        chat.interrupt()
+        precondition(chat.busy)
+        wait { !chat.busy }
+        precondition(chat.turn.stopped && chat.turn.finished == 0 && texts(chat) == ["one", "A", ""])
+        precondition(chat.items[2].output == unfinished && chat.items[2].failed && accepted == nil && !chat.ended)
+        precondition(parameters("turn/interrupt")[0]["turnId"] as? String == "t1")
+        codex("open; turn t2; text c C; finish t2; ask never")
+        precondition(chat.send("two") && chat.busy && !chat.turn.stopped)
+        wait { !chat.busy }
+        precondition(texts(chat) == ["one", "A", "", "two", "C"] && chat.turn.finished == 1)
+        precondition(parameters("thread/resume")[0]["threadId"] as? String == "c1")
+        end(chat)
+
+        // Stop at the moment the answer ends, then a message.
+        codex("open; turn t1; text a A; ask 'turn??interrupt'; finish t1; refuse 'no active turn to interrupt'; ask never")
+        chat = start()
+        wait { chat.items.count == 2 }
+        chat.interrupt()
+        wait { !chat.busy }
+        precondition(texts(chat) == ["one", "A"] && chat.turn.stopped)
+        codex("open; turn t2; finish t2; ask never")
+        precondition(chat.send("two"))
+        wait { !chat.busy }
+        precondition(texts(chat) == ["one", "A", "two"] && accepted == nil)
+        end(chat)
+
+        // Codex does not react to Stop, and had not got to the second message.
+        // A third one, sent after Stop, goes to the next process.
+        codex("open; turn t1; text a A; ask 'turn??start'; reply '{\"turn\":{\"id\":\"t1\"}}'; ask never")
+        chat = start()
+        wait { chat.items.count == 2 }
+        precondition(chat.send("two"))
+        wait { parameters("turn/start").count == 2 }
+        let pressed = Date()
+        chat.interrupt()
+        precondition(chat.send("three") && chat.busy)
+        codex("open; turn t2; text c C; finish t2; ask never")
+        wait { returned == ["two"] }
+        precondition(Date().timeIntervalSince(pressed) < 2 && accepted == true)
+        wait { !chat.busy }
+        precondition(texts(chat) == ["one", "A", "three", "C"] && returned == ["two"])
+        end(chat)
+
+        // Stop before Codex took the message: it comes back. The conversation
+        // was never saved, so the next message starts a new one.
+        codex("open start; ask 'turn??start'; reply '{\"turn\":{\"id\":\"t1\"}}'; ask never")
+        chat = start(resuming: nil)
+        wait { !parameters("turn/start").isEmpty }
+        chat.interrupt()
+        wait { !chat.busy }
+        precondition(returned == ["one"] && chat.items.isEmpty && chat.turn.stopped)
+        codex(#"""
+        ask initialize; reply '{}'; ask 'thread??resume'; refuse 'no rollout found for thread id c1'
+        ask 'thread??start'; reply '{"thread":{"id":"c1"}}'; turn t2; text a A; finish t2; ask never
+        """#)
+        precondition(chat.send("two"))
+        wait { !chat.busy }
+        precondition(texts(chat) == ["two", "A"] && failure == nil && !chat.ended)
+        end(chat)
+
+        // The same from a conversation that was saved: it is gone.
+        codex("ask initialize; reply '{}'; ask 'thread??resume'; refuse 'no rollout found for thread id c1'; ask never")
+        chat = start()
+        precondition(chat.send("two"))
+        wait { !chat.busy && !running() }
+        precondition(failure?.reason == "no rollout found for thread id c1" && failure?.unsent == "one\n\ntwo")
+        precondition(failure?.acceptedBefore == false && chat.ended && chat.items.isEmpty && accepted == nil)
+
+        // Other errors do not end the tab, also when something else is missing.
+        let other = "Model provider `x` not found"
+        let refusing = "ask initialize; reply '{}'; ask 'thread??resume'; refuse '\(other)'; ask never"
+        codex(refusing)
+        chat = start()
+        wait { !chat.busy && !running() }
+        precondition(failure == nil && !chat.ended && returned == ["one"] && accepted == false && texts(chat) == [other])
+
+        // Nor do they start a new conversation in place of one that was not saved yet.
+        codex("open start; turn t1; ask 'turn??interrupt'; reply '{}'; finish t1 interrupted; ask never")
+        chat = start(resuming: nil)
+        wait { chat.undelivered.isEmpty }
+        chat.interrupt()
+        wait { !chat.busy && !running() }
+        codex(refusing)
+        precondition(chat.send("two"))
+        wait { !chat.busy && !running() }
+        precondition(parameters("thread/start").isEmpty && failure == nil && !chat.ended)
+        precondition(returned == ["two"] && texts(chat) == ["one", other])
+
+        // The turn ends early, and only then comes the reply that the second
+        // message had joined it.
+        for stop in [false, true] {
+            codex("""
+            open; turn t1; text a A; ask 'turn??start'; second=$id; \(stop ? "ask 'turn??interrupt'; finish t1 interrupted" : "finish t1 failed '{\"message\":\"offline\"}'")
+            id=$second; reply '{"turn":{"id":"t1"}}'; ask never
+            """)
+            chat = start()
+            wait { chat.items.count == 2 }
+            precondition(chat.send("two"))
+            if stop {
+                wait { parameters("turn/start").count == 2 }
+                chat.interrupt()
+            }
+            wait { !chat.busy }
+            precondition(returned == ["two"] && chat.undelivered.isEmpty && !chat.ended)
+            precondition(texts(chat) == (stop ? ["one", "A"] : ["one", "A", "offline"]))
+            end(chat)
+        }
+
+        // Codex ends during a turn, with a reason and without. It starts again
+        // for the next message.
+        for reason in ["", "made-up reason"] {
+            codex("echo 'old noise' >&2; open; turn t1; sleep 0.1; text a A; ask 'turn??start'; printf '\\033[2m2026-01-02T03:04:05Z\\033[0m ERROR a log line\\n' >&2; \(reason.isEmpty ? "" : "echo '\(reason)' >&2;") exit 1")
+            chat = start()
+            wait { chat.items.count == 2 }
+            precondition(chat.send("two"))
+            wait { !chat.busy && !running() }
+            precondition(texts(chat) == ["one", "A", reason.isEmpty ? "Codex stopped before finishing." : reason])
+            precondition(chat.turn.stopped && !chat.ended && returned == ["two"] && accepted == true)
+            codex("open; turn t2; text c C; finish t2; ask never")
+            precondition(chat.send("three"))
+            wait { !chat.busy }
+            precondition(texts(chat).suffix(2) == ["three", "C"])
+            end(chat)
+        }
+
+        // It cannot start, or does not answer.
+        codex("exec 1>&-; sleep 0.2; echo 'command not found: codex' >&2; exit 127")
+        chat = start()
+        wait { !chat.busy && !running() }
+        precondition(texts(chat) == ["command not found: codex"] && returned == ["one"] && accepted == false && !chat.ended)
+        let timeout = CodexChat.replyTimeout
+        CodexChat.replyTimeout = .milliseconds(300)
+        codex("ask never")
+        chat = start()
+        wait { !chat.busy && !running() }
+        CodexChat.replyTimeout = timeout
+        precondition(texts(chat) == ["Codex did not answer."] && returned == ["one"] && !chat.ended && failure == nil)
+
+        // No answer to a second message: the running turn goes on past the
+        // limit, and the message comes back after it.
+        codex("open; turn t1; text a A; ask 'turn??start'; sleep 1; text a B; finish t1; ask never")
+        chat = start()
+        wait { chat.items.count == 2 }
+        CodexChat.replyTimeout = .milliseconds(300)
+        precondition(chat.send("two"))
+        wait { !chat.busy && !running() }
+        CodexChat.replyTimeout = timeout
+        precondition(texts(chat) == ["one", "AB", "Codex did not answer."] && returned == ["two"] && !chat.ended)
+        let nowhere = CodexChat(agent: AgentID(rawValue: "codex"), directory: "/nonexistent/a", model: nil, effort: nil,
+                                prompt: "one", tab: UUID())
+        nowhere.onReturned = { returned = $0; accepted = $1 }
+        returned = []
+        wait { !nowhere.busy }
+        precondition(returned == ["one"] && nowhere.items.count == 1 && nowhere.items[0].text.hasPrefix("Could not start Codex"))
+
+        // One notice for all retries of a turn; the next turn works.
+        codex(#"""
+        open; turn t1; for n in 1 2 3; do tell error "\"turnId\":\"t1\",\"willRetry\":true,\"error\":{\"message\":\"Reconnecting... $n/3\"}"; done
+        tell error '"turnId":"t1","willRetry":false,"error":{"message":"offline"}'; finish t1 failed '{"message":"offline"}'
+        turn t2; finish t2 failed '{"message":"signed out"}'; turn t3; finish t3; ask never
+        """#)
+        chat = start()
+        for message in ["two", "three"] {
+            wait { !chat.busy }
+            precondition(chat.send(message))
+        }
+        wait { !chat.busy }
+        precondition(texts(chat) == ["one", "offline", "two", "signed out", "three"] && accepted == nil)
+        end(chat)
+
+        // A question for AgentPier is refused, and the turn goes on.
+        codex(#"""
+        open; turn t1; printf '{"id":"q7","method":"item/tool/requestUserInput","params":{"threadId":"c1"}}\n'
+        while IFS= read -r line; do case $line in *q7*) printf '%s\n' "$line" >> "$log"; break;; esac; done
+        text a A; finish t1; ask never
+        """#)
+        chat = start()
+        wait { !chat.busy }
+        precondition(texts(chat) == ["one", "A"] && chat.approvals.isEmpty)
+        precondition(received().contains { $0["id"] as? String == "q7" && $0["error"] != nil && $0["result"] == nil })
+        end(chat)
     }
 
     /// Blocked tabs and the new chat, without a window. Nothing is sent.

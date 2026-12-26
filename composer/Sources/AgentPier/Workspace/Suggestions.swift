@@ -68,7 +68,7 @@ enum SuggestionCatalog {
         return []
     }
 
-    /// `codex exec` runs no slash commands; skills are mentioned as `$name`.
+    /// `codex app-server` runs no slash commands; skills are mentioned as `$name`.
     private nonisolated static func codex(home: URL, directory: String) -> [Suggestion] {
         let files = FileManager.default
         let roots = [URL(fileURLWithPath: directory).appendingPathComponent(".agents/skills"),
