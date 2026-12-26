@@ -3,7 +3,7 @@ title: 'Codex asks first'
 type: feature
 ticket: '2'
 created: '2026-12-26'
-status: built
+status: done
 baseline_revision: 'def56e51ed8f5a6df0e74fb8c8da4c9cc5ed3ab4'
 route: 'full'
 route_source: 'auto'
