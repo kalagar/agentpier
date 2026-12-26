@@ -57,6 +57,7 @@ enum Theme {
         static let control: CGFloat = 8
         static let row: CGFloat = 8
         static let send: CGFloat = 10
+        static let key: CGFloat = 4
     }
 
     enum Typeface {
@@ -71,6 +72,7 @@ enum Theme {
         static let secondary = Font.system(size: 12, weight: .regular)
         static let caption = Font.system(size: 11, weight: .regular)
         static let sectionLabel = Font.system(size: 11, weight: .medium)
+        static let key = Font.system(size: 11, weight: .regular, design: .monospaced)
         static let path = Font.system(size: 12, weight: .regular, design: .monospaced)
     }
 

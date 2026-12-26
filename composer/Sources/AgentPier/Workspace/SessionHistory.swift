@@ -550,7 +550,82 @@ enum SessionHistory {
         let offline = claude(#"echo '{"type":"result","is_error":true,"result":"API Error: Connection error."}'; exit 1"#)
         precondition(offline.failure == nil && offline.items.first?.text == "first")
 
+        checkSuggestions(in: folder, stub: { stub("claude", $0) }, wait: wait)
         checkCodex(in: folder, stub: { stub("codex", $0) }, wait: wait, running: { !recorded().isEmpty })
+    }
+
+    /// Claude's suggested next message, from the process to the chat field.
+    @MainActor
+    private static func checkSuggestions(in folder: URL, stub: (String) -> Void, wait: (() -> Bool) -> Void) {
+        let project = Project(path: folder.path, lastOpened: nil, isFavorite: false)
+        let agent = AgentID(rawValue: "claude-personal"), days = DaysLog.fileURL
+        DaysLog.fileURL = folder.appendingPathComponent("days.txt")
+        defer { DaysLog.fileURL = days }
+        /// Each `step` waits for the test to go on, then prints the messages.
+        func start(_ steps: [[String]], last: String = "") -> (session: Session, go: () -> Void) {
+            let gate = folder.appendingPathComponent(UUID().uuidString).path
+            stub(#"case "$*" in *"--prompt-suggestions true"*) ;; *) exit 1;; esac"# + "\n"
+                 + steps.enumerated().map { index, lines in
+                     "while [ ! -e '\(gate).\(index)' ]; do sleep 0.02; done\n" + lines.map { "echo '\($0)'" }.joined(separator: "\n")
+                 }.joined(separator: "\n") + "\n" + last)
+            let chat = DeferredChat(project: project) {
+                ClaudeChat(agent: agent, directory: folder.path, arguments: [], prompt: $0, tab: UUID())
+            }
+            let session = Session(id: UUID(), agent: agent, project: project, preference: LaunchPreference(), chat: chat)
+            precondition(chat.send("one"))
+            var step = 0
+            return (session, { FileManager.default.createFile(atPath: "\(gate).\(step)", contents: nil); step += 1 })
+        }
+        let begin = #"{"type":"system","subtype":"init","session_id":"s"}"#, end = #"{"type":"result"}"#
+        func idea(_ text: String) -> String { #"{"type":"prompt_suggestion","suggestion":"\#(text)"}"# }
+        /// Shows that the messages before it were handled.
+        func mark(_ text: String) -> String { #"{"type":"assistant","message":{"content":[{"type":"text","text":"\#(text)"}]}}"# }
+        func waitFor(_ text: String, in session: Session) { wait { session.chat!.items.contains { $0.text == text } } }
+
+        // Shown, then gone for good when text is entered. Gone at the end.
+        var (tab, go) = start([[begin, end, idea("a")], [idea("b")], []])
+        go(); wait { tab.suggestion == "a" }
+        precondition(tab.chatDraft.isEmpty && !tab.hasDraft && tab.unsent == "one")
+        precondition(!tab.chat!.send(tab.chatDraft) && tab.suggestion == "a")
+        tab.chatDraft = "x"
+        tab.chatDraft = ""
+        precondition(tab.suggestion == nil)
+        go(); wait { tab.suggestion == "b" }
+        go(); wait { tab.chat!.ended }
+        precondition(tab.suggestion == nil && tab.chatDraft.isEmpty)
+
+        // Gone with the output, although a child process keeps the errors open.
+        (tab, go) = start([[begin, end, idea("a")], []], last: "sleep 1 >/dev/null &")
+        go(); wait { tab.suggestion == "a" }
+        go(); wait { tab.suggestion == nil }
+        precondition(!tab.chat!.ended)
+        wait { tab.chat!.ended }
+
+        // Dropped while the field holds text.
+        (tab, go) = start([[begin, end], [idea("a"), mark("seen")]])
+        go(); wait { !tab.busy }
+        tab.chatDraft = "x"
+        go(); waitFor("seen", in: tab)
+        precondition(tab.chatDraft == "x" && tab.suggestion == nil)
+        tab.chatDraft = ""
+        precondition(tab.suggestion == nil)
+        wait { tab.chat!.ended }
+
+        // Dropped after the next message was sent, also when that turn ends.
+        (tab, go) = start([[begin, end], [idea("late"), begin, mark("seen"), end, mark("done")], []])
+        go(); wait { !tab.busy }
+        precondition(tab.chat!.send("two"))
+        go(); waitFor("done", in: tab)
+        precondition(!tab.busy && tab.suggestion == nil)
+        go(); wait { tab.chat!.ended }
+
+        // Two turns in a row: only the last one's suggestion shows.
+        (tab, go) = start([[begin, end, idea("first"), mark("between")], [begin, end, idea("second")], []])
+        precondition(tab.chat!.send("two"))
+        go(); waitFor("between", in: tab)
+        precondition(!tab.busy && tab.suggestion == nil)
+        go(); wait { tab.suggestion == "second" }
+        go(); wait { tab.chat!.ended }
     }
 
     /// `CodexChat` with stubs that speak the interface of codex-cli 0.180.0.

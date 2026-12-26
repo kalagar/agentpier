@@ -16,7 +16,12 @@ final class Session: Identifiable {
     /// Terminal tabs only; nil while the project folder is missing.
     private(set) var shell: TerminalProcess?
     /// Text in the chat field.
-    var chatDraft = ""
+    var chatDraft = "" {
+        didSet { if !chatDraft.isEmpty { suggestion = nil } }
+    }
+    /// The agent's idea for the next message, while the chat field is empty.
+    /// Never saved.
+    var suggestion: String?
     /// Turns that had finished when the user last left this tab.
     var seen = 0
 
@@ -92,6 +97,10 @@ final class Session: Identifiable {
             self?.putBack([failure.unsent])
         }
         chat?.onReturned = { [weak self] texts, _ in self?.putBack(texts) }
+        chat?.onSuggestion = { [weak self] text in
+            guard let self else { return }
+            suggestion = chatDraft.isEmpty ? text : nil
+        }
     }
 
     private func putBack(_ texts: [String]) {
@@ -351,6 +360,7 @@ final class DeferredChat: AgentChat {
     private let agentName: String
     @ObservationIgnored var onResumeFailed: ((ResumeFailure) -> Void)?
     @ObservationIgnored var onReturned: ((_ texts: [String], _ accepted: Bool) -> Void)?
+    @ObservationIgnored var onSuggestion: ((String?) -> Void)?
     private let project: Project
     @ObservationIgnored private let make: (String) throws -> any AgentChat
 
@@ -434,6 +444,7 @@ final class DeferredChat: AgentChat {
         let chat = try make(text)
         chat.onResumeFailed = { [weak self] in self?.resumeFailed($0) }
         chat.onReturned = { [weak self] in self?.returned($0, accepted: $1) }
+        chat.onSuggestion = { [weak self] in self?.onSuggestion?($0) }
         inner = chat
         firstMessage = text
         if resumableID == nil { sent.append(text) }
