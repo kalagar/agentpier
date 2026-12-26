@@ -1,95 +1,141 @@
 import Foundation
 import Observation
 
+/// One tab: an agent session, or a terminal when `chat` is nil. It runs only in
+/// the project that owns it.
 @MainActor
 @Observable
 final class Session: Identifiable {
     let id = UUID()
+    let project: Project
     private let fixedAgent: AgentID?
-    private let fixedProject: Project?
     private let fixedPreference: LaunchPreference?
-    /// Agent/model/effort/project choices of a session that has not started yet.
+    /// Agent/model/effort choices of a session that has not started yet.
     let setup: ComposerModel?
-    /// Set for terminal sessions; nil when `chat` drives a native view.
-    let scriptPath: String?
-    let chat: (any AgentChat)?
-    var terminalEnded = false
+    let chat: DeferredChat?
+    /// Terminal tabs only; nil while the project folder is missing.
+    private(set) var shell: TerminalProcess?
     /// Text in the chat field. In memory only; never saved.
     var chatDraft = ""
-    var ended: Bool { chat?.ended ?? terminalEnded }
+    /// Turns that had finished when the user last left this tab.
+    var seen = 0
 
+    var isTerminal: Bool { chat == nil }
     var agent: AgentID { setup?.agent ?? fixedAgent ?? .fallback }
-    var project: Project? { setup?.project ?? fixedProject }
     /// The first line of the first message, so sessions in one project differ.
     var title: String {
-        if scriptPath != nil { return "Sign in" }
-        let chat = chat as? DeferredChat
-        let line = (chat?.name ?? chat?.firstMessage)?
+        guard let chat else { return "Terminal" }
+        let line = (chat.name ?? chat.firstMessage)?
             .split(whereSeparator: \.isNewline).first { !$0.allSatisfy(\.isWhitespace) }
         return line.map { $0.trimmingCharacters(in: .whitespaces) } ?? "New session"
     }
+    /// Model and effort, as the composer names them.
+    var choices: String {
+        let model = setup?.modelChipLabel ?? fixedPreference?.model ?? "Default model"
+        let effort = setup?.effortChipLabel ?? fixedPreference?.effort.map { EffortCopy.option($0).label } ?? "Default effort"
+        return "\(model) · \(effort)"
+    }
     /// Options can only change until the first message starts the agent.
-    var locked: Bool { (chat as? DeferredChat)?.started ?? true }
+    var locked: Bool { chat?.started ?? true }
 
     var busy: Bool { chat?.busy ?? false }
-    /// Stopped until the user approves a tool or answers a question.
-    var needsYou: Bool { !(chat?.approvals.isEmpty ?? true) }
     /// Text typed in the composer or the chat field but not sent yet.
     var hasDraft: Bool {
         !(locked || setup == nil ? chatDraft : setup?.prompt ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
     /// Worth keeping the app running for: started and not ended, or a draft.
-    var hasWork: Bool { !ended && (locked || hasDraft) }
+    var hasWork: Bool {
+        guard let chat else { return !(shell?.ended ?? true) }
+        return !chat.ended && (locked || hasDraft)
+    }
+
+    func state(front: Bool) -> TabState {
+        TabState(turn: chat?.turn ?? TurnState(), asking: !(chat?.approvals.isEmpty ?? true),
+                 ended: chat?.ended ?? false, front: front, seen: seen)
+    }
 
     /// What is needed to reopen this session after a restart; nil until the
     /// agent has given the conversation an id.
     var saved: SavedSessions.Entry? {
-        guard let id = chat?.sessionID, let project else { return nil }
+        guard let id = chat?.sessionID else { return nil }
         return SavedSessions.Entry(id: id, agent: agent, project: project.path,
                                    model: setup?.model ?? fixedPreference?.model,
                                    effort: setup?.effort ?? fixedPreference?.effort)
     }
 
-    init(agent: AgentID, project: Project, preference: LaunchPreference? = nil,
-         scriptPath: String? = nil, chat: (any AgentChat)? = nil) {
+    /// A session from before a restart.
+    init(agent: AgentID, project: Project, preference: LaunchPreference, chat: DeferredChat) {
         fixedAgent = agent
-        fixedProject = project
+        self.project = project
         fixedPreference = preference
         setup = nil
-        self.scriptPath = scriptPath
         self.chat = chat
     }
 
-    init(setup: ComposerModel, chat: DeferredChat) {
+    init(setup: ComposerModel, project: Project, chat: DeferredChat) {
         fixedAgent = nil
-        fixedProject = nil
+        self.project = project
         fixedPreference = nil
         self.setup = setup
-        scriptPath = nil
         self.chat = chat
+    }
+
+    init(terminalIn project: Project) {
+        fixedAgent = nil
+        self.project = project
+        fixedPreference = nil
+        setup = nil
+        chat = nil
+        openShell()
+    }
+
+    func openShell() { if shell == nil { shell = TerminalProcess.shell(in: project) } }
+
+    func stop() {
+        chat?.stop()
+        shell?.stop()
     }
 }
 
 @MainActor
 @Observable
 final class SessionStore {
-    var sessions: [Session] = []
-    var selection: UUID?
+    private(set) var projects: [Project] = []
+    /// The tabs of all projects.
+    private(set) var sessions: [Session] = []
+    private(set) var selectedPath: String?
+    /// The tab in front in each project, by project path.
+    private var selectedTabs: [String: UUID] = [:]
+    /// Folder checks read the disk, which nothing observes; bump to check again.
+    var folderChecks = 0
+    /// Takes keyboard focus from the tab being left, whose view stays alive.
+    @ObservationIgnored var onLeave: (() -> Void)?
 
-    var selected: Session? { sessions.first { $0.id == selection } }
+    var selectedProject: Project? { projects.first { $0.path == selectedPath } }
+    var selected: Session? {
+        guard let selectedPath else { return nil }
+        return sessions.first { $0.id == selectedTabs[selectedPath] }
+    }
 
-    /// Sessions by project folder, in the order each project was first opened.
-    var groups: [(project: Project?, sessions: [Session])] {
-        var order: [String?] = []
-        let byPath = Dictionary(grouping: sessions) { $0.project?.path }
-        for session in sessions where !order.contains(session.project?.path) { order.append(session.project?.path) }
-        return order.map { path in (byPath[path]?.first?.project, byPath[path] ?? []) }
+    func tabs(of project: Project) -> [Session] { sessions.filter { $0.project.path == project.path } }
+
+    func state(of session: Session) -> TabState { session.state(front: session.id == selected?.id) }
+
+    /// The most urgent state among the project's tabs, if any needs attention.
+    func urgentState(of project: Project) -> TabState? {
+        let states = tabs(of: project).map(state)
+        return TabState.urgent.first(where: states.contains)
+    }
+
+    func isMissing(_ project: Project) -> Bool {
+        _ = folderChecks
+        return !project.exists
     }
 
     // MARK: Restoring
 
     private var snapshot: SavedSessions {
-        SavedSessions(selected: selected?.saved?.id, sessions: sessions.compactMap(\.saved))
+        SavedSessions(selected: selected?.saved?.id, sessions: projects.flatMap(tabs).compactMap(\.saved))
     }
 
     func save() { snapshot.save() }
@@ -101,16 +147,72 @@ final class SessionStore {
         }
     }
 
+    // MARK: Changes
+
+    /// Every change of the tab in front goes through here.
+    private func change(_ body: () -> Void) {
+        let old = selected
+        old?.seen = old?.chat?.turn.finished ?? 0
+        body()
+        guard let new = selected else { onLeave?(); return }
+        guard new.id != old?.id else { return }
+        onLeave?()
+        new.setup?.promptFocusToken += 1
+    }
+
+    /// Selects the project, adding it first if its folder is not listed.
+    /// Returns the listed one: a restored path may contain a symbolic link.
+    @discardableResult
+    func open(_ project: Project) -> Project {
+        let folder = Project.normalizedPath(project.url)
+        let listed = projects.first { $0.path == project.path || Project.normalizedPath($0.url) == folder }
+        change {
+            if listed == nil { projects.append(project) }
+            selectedPath = (listed ?? project).path
+        }
+        return listed ?? project
+    }
+
+    func select(path: String) { change { selectedPath = path } }
+
+    func select(_ session: Session) {
+        change {
+            selectedPath = session.project.path
+            selectedTabs[session.project.path] = session.id
+        }
+    }
+
+    /// Adds a tab to its project, which must be listed, and selects it.
     func add(_ session: Session) {
         sessions.append(session)
-        selection = session.id
+        select(session)
     }
 
     func close(_ session: Session) {
-        guard let index = sessions.firstIndex(where: { $0.id == session.id }) else { return }
-        session.chat?.stop()
-        sessions.remove(at: index)
-        if selection == session.id { selection = sessions.last?.id }
+        let path = session.project.path
+        let tabs = tabs(of: session.project)
+        guard let index = tabs.firstIndex(where: { $0.id == session.id }) else { return }
+        session.stop()
+        change {
+            sessions.removeAll { $0.id == session.id }
+            if selectedTabs[path] == session.id {
+                selectedTabs[path] = (tabs.dropFirst(index + 1).first ?? tabs.prefix(index).last)?.id
+            }
+        }
+    }
+
+    /// Ends the project's tabs. Nothing on disk is touched.
+    func remove(_ project: Project) {
+        guard let index = projects.firstIndex(where: { $0.path == project.path }) else { return }
+        tabs(of: project).forEach { $0.stop() }
+        change {
+            sessions.removeAll { $0.project.path == project.path }
+            selectedTabs[project.path] = nil
+            projects.remove(at: index)
+            if selectedPath == project.path {
+                selectedPath = projects.isEmpty ? nil : projects[min(index, projects.count - 1)].path
+            }
+        }
     }
 }
 
@@ -120,7 +222,8 @@ final class SessionStore {
 @Observable
 final class DeferredChat: AgentChat {
     private var inner: (any AgentChat)?
-    private var failures: [ChatItem] = []
+    /// Why the last message was not sent. Shown last, until one is accepted.
+    private var refusal: ChatItem?
     private(set) var firstMessage: String?
     /// Restored sessions only: the agent's name for the conversation.
     private(set) var name: String?
@@ -129,58 +232,65 @@ final class DeferredChat: AgentChat {
     private var loading = false
     /// Set when a restored session cannot continue.
     private var closed = false
+    private let project: Project
     @ObservationIgnored private let make: (String) throws -> any AgentChat
 
-    init(make: @escaping (String) throws -> any AgentChat) {
+    init(project: Project, make: @escaping (String) throws -> any AgentChat) {
+        self.project = project
         self.make = make
         savedID = nil
     }
 
     /// A session from before a restart. `make` must resume `id`.
-    init(restoring id: String, make: @escaping (String) throws -> any AgentChat) {
+    init(restoring id: String, project: Project, make: @escaping (String) throws -> any AgentChat) {
+        self.project = project
         self.make = make
         savedID = id
         name = "Loading…"
         loading = true
     }
 
-    func restored(_ loaded: SessionHistory.Loaded, project: Project) {
+    func restored(_ loaded: SessionHistory.Loaded) {
         loading = false
         name = loaded.name ?? "Earlier session"
         history = loaded.items
         if loaded.unreadable { note("Earlier messages can't be shown. You can still continue this conversation.") }
         if loaded.missing {
             closed = true
-            note("This conversation is no longer available. Right-click it in the sidebar to close it.")
+            note("This conversation is no longer available. You can close this tab.")
         } else if !project.exists {
-            closed = true
-            note("The project folder no longer exists, so this conversation can't continue: \(project.abbreviatedPath)")
+            refuse(project.missingText)
         }
     }
 
     private func note(_ text: String) { history.append(ChatItem(kind: .notice, text: text)) }
+    private func refuse(_ text: String) { refusal = ChatItem(kind: .notice, text: text) }
 
     var sessionID: String? { inner?.sessionID ?? savedID }
 
     var started: Bool { inner != nil }
-    var items: [ChatItem] { history + failures + (inner?.items ?? []) }
+    var items: [ChatItem] { history + (inner?.items ?? []) + (refusal.map { [$0] } ?? []) }
     var approvals: [ApprovalRequest] { inner?.approvals ?? [] }
-    var busy: Bool { inner?.busy ?? false }
+    var turn: TurnState { inner?.turn ?? TurnState() }
     var ended: Bool { closed || inner?.ended ?? false }
 
     /// Starts the agent with the first message; throws if it cannot start.
     func start(_ text: String) throws {
         inner = try make(text)
         firstMessage = text
+        DaysLog.record()
     }
 
     func send(_ text: String) -> Bool {
-        if let inner { return inner.send(text) }
-        guard !loading, !closed, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
-        do { try start(text) } catch {
-            failures = [ChatItem(kind: .notice, text: error.localizedDescription)]
-            return false
+        guard !loading, !ended, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        guard project.exists else { refuse(project.missingText); return false }
+        if let inner {
+            guard inner.send(text) else { return false }
+            DaysLog.record()
+        } else {
+            do { try start(text) } catch { refuse(error.localizedDescription); return false }
         }
+        refusal = nil
         return true
     }
 

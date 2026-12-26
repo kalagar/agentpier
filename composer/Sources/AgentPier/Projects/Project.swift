@@ -20,6 +20,8 @@ struct Project: Identifiable, Hashable, Sendable {
         return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
     }
 
+    var missingText: String { "Folder not found: \(abbreviatedPath)" }
+
     /// Git detection: only looks for a `.git` entry in the folder itself.
     var isGitRepository: Bool {
         FileManager.default.fileExists(atPath: url.appendingPathComponent(".git").path)

@@ -2,7 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @State private var auth = AuthModel()
-    /// Starts a terminal session that runs the account's login command.
+    /// Opens a window that runs the account's login command.
     let onSignIn: (AgentID) -> Void
     @State private var confirmSignOut: AgentID?
 

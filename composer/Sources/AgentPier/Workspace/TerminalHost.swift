@@ -1,36 +1,86 @@
+import AppKit
+import Observation
 import SwiftTerm
 import SwiftUI
 
-/// One embedded PTY running a staged launch script (`zsh -l <script>`).
-/// `-l` loads the login profile so Homebrew/npm paths are found when the app
-/// was started from Finder.
-struct TerminalHost: NSViewRepresentable {
-    let session: Session
+/// One embedded PTY: a side panel shell, a terminal tab or a sign-in. It lives
+/// outside the SwiftUI views, so it keeps running while it is not shown.
+@MainActor
+@Observable
+final class TerminalProcess: NSObject, LocalProcessTerminalViewDelegate {
+    @ObservationIgnored let view = LocalProcessTerminalView(frame: .zero)
+    private(set) var ended = false
+    @ObservationIgnored var onExit: ((Int32?) -> Void)?
 
-    func makeCoordinator() -> Coordinator { Coordinator(session: session) }
-
-    func makeNSView(context: Context) -> LocalProcessTerminalView {
-        let view = LocalProcessTerminalView(frame: .zero)
-        view.processDelegate = context.coordinator
-        view.font = NSFont(name: "JetBrainsMono-Regular", size: 13)
-            ?? .monospacedSystemFont(ofSize: 13, weight: .regular)
-        view.startProcess(executable: "/bin/zsh", args: ["-l", session.scriptPath ?? ""],
-                          currentDirectory: session.project?.path ?? NSHomeDirectory())
-        return view
+    init(executable: String, args: [String], directory: String, fontSize: CGFloat = 13) {
+        super.init()
+        view.processDelegate = self
+        view.font = NSFont(name: "JetBrainsMono-Regular", size: fontSize)
+            ?? .monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        view.startProcess(executable: executable, args: args, currentDirectory: directory)
     }
 
-    func updateNSView(_ view: LocalProcessTerminalView, context: Context) {}
+    /// The user's login shell in the project folder; nil when the folder is missing.
+    static func shell(in project: Project, fontSize: CGFloat = 13) -> TerminalProcess? {
+        guard project.exists else { return nil }
+        return TerminalProcess(executable: ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh",
+                               args: ["-l"], directory: project.path, fontSize: fontSize)
+    }
 
-    @MainActor
-    final class Coordinator: NSObject, LocalProcessTerminalViewDelegate {
-        let session: Session
-        init(session: Session) { self.session = session }
+    /// Hangs up, like closing a terminal window: interactive zsh ignores SIGTERM.
+    func stop() {
+        let pid = view.process.shellPid
+        if pid > 0 { kill(pid, SIGHUP) } // 0 would signal AgentPier itself.
+    }
 
-        func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) {}
-        func setTerminalTitle(source: LocalProcessTerminalView, title: String) {}
-        func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
-        func processTerminated(source: TerminalView, exitCode: Int32?) {
-            Task { @MainActor in self.session.terminalEnded = true }
+    func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) {}
+    func setTerminalTitle(source: LocalProcessTerminalView, title: String) {}
+    func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
+    func processTerminated(source: TerminalView, exitCode: Int32?) {
+        ended = true
+        onExit?(exitCode)
+    }
+}
+
+/// Places an existing terminal view and gives it keyboard focus if wanted.
+struct ShellHost: NSViewRepresentable {
+    let shell: TerminalProcess
+    var wantsFocus: () -> Bool = { true }
+
+    /// Skips the empty size a new view starts with, which would reflow the
+    /// terminal's text to a few columns on every tab switch.
+    private final class Container: NSView {
+        override func setFrameSize(_ size: NSSize) {
+            super.setFrameSize(size)
+            if size.width > 0, size.height > 0 { subviews.first?.frame = bounds }
         }
+    }
+
+    func makeNSView(context: Context) -> NSView {
+        let container = Container()
+        let view = shell.view
+        container.addSubview(view)
+        DispatchQueue.main.async { if wantsFocus() { view.window?.makeFirstResponder(view) } }
+        return container
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {}
+}
+
+/// Shown where no shell runs: opens one, or says that the folder is missing.
+struct ShellPlaceholder: View {
+    let project: Project
+    let missing: Bool
+    let onOpen: () -> Void
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("Terminal", systemImage: "terminal")
+        } description: {
+            Text(missing ? project.missingText : project.abbreviatedPath)
+        } actions: {
+            Button("Open Terminal", action: onOpen).buttonStyle(.borderedProminent)
+        }
+        .frame(maxHeight: .infinity) // keeps what is above it at the top
     }
 }

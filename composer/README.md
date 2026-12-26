@@ -24,6 +24,29 @@ The summary screen shows the current choice. Keys: `a` account · `p` project ·
 folder. `--tab` always opens a new tab/workspace, `--yes` skips the screen when
 account and project are known.
 
+## Desktop app
+
+The sidebar lists projects; each has its own row of tabs. A tab is an agent
+session or a login shell, and always runs in the folder of its project. Agents
+and shells keep running while another tab or project is in front.
+
+| Keys | Action |
+| --- | --- |
+| ⌘O | Add a project |
+| ⌘N / ⌘T | New session tab / new terminal tab |
+| ⌘W | Close the tab (in other windows: close the window) |
+| ⇧⌘W | Close the window |
+| ⌘J | Terminal panel, one shell per project |
+
+A session tab shows Working, Needs you, Finished (until you open it), Idle or
+Stopped. A new one starts with the account, model and effort last used in the
+project. Removing a project closes its tabs; the folder and conversations stay.
+After a restart, tabs with a conversation come back with their projects.
+Terminal tabs, empty tabs and projects without a conversation do not yet.
+
+`~/.config/session-composer/days.txt` holds the days on which you sent a
+message, one `yyyy-MM-dd` per line.
+
 ## How the window composer fits together
 
 ```
@@ -68,7 +91,7 @@ own configuration applies. The launcher never writes to agent settings.
 `~/.config/session-composer/preferences.json` holds:
 - recent projects (up to 10)
 - favorites
-- last agent
+- last agent, overall and per project
 - the last model and effort per agent, and per project+agent
 
 Prompt text is never stored.

@@ -6,7 +6,7 @@ import Observation
 protocol AgentChat: AnyObject {
     var items: [ChatItem] { get }
     var approvals: [ApprovalRequest] { get }
-    var busy: Bool { get }
+    var turn: TurnState { get }
     var ended: Bool { get }
     /// The agent's own id for this conversation, once it has one.
     var sessionID: String? { get }
@@ -16,6 +16,10 @@ protocol AgentChat: AnyObject {
     func stop()
     func allow(_ request: ApprovalRequest, always: Bool, answers: [String: String]?)
     func deny(_ request: ApprovalRequest)
+}
+
+extension AgentChat {
+    var busy: Bool { turn.busy }
 }
 
 /// Drives Codex through `codex exec --json`, one process per turn; follow-up
@@ -29,7 +33,7 @@ final class CodexChat: AgentChat {
 
     private(set) var items: [ChatItem] = []
     let approvals: [ApprovalRequest] = []
-    private(set) var busy = false
+    private(set) var turn = TurnState()
     private(set) var ended = false
 
     @ObservationIgnored private let agent: AgentID
@@ -54,12 +58,15 @@ final class CodexChat: AgentChat {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !ended, !busy else { return false }
         items.append(ChatItem(kind: .user, text: text))
-        busy = true
+        turn.busy = true
         run(text)
         return true
     }
 
-    func interrupt() { process?.terminate() }
+    func interrupt() {
+        if busy { turn.stopped = true }
+        process?.terminate()
+    }
 
     func stop() {
         ended = true
@@ -90,10 +97,16 @@ final class CodexChat: AgentChat {
         buffer = Data()
         errorTail = ""
 
-        output.fileHandleForReading.readabilityHandler = { [weak self] handle in
+        output.fileHandleForReading.readabilityHandler = { [weak self, weak process] handle in
             let data = handle.availableData
             if data.isEmpty { handle.readabilityHandler = nil }
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.receive(data) } }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    // A finished turn's process may close its output after the next turn began.
+                    guard let self, process === self.process else { return }
+                    self.receive(data)
+                }
+            }
         }
         errors.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
@@ -108,7 +121,8 @@ final class CodexChat: AgentChat {
         }
         self.process = process
         do { try process.run() } catch {
-            busy = false
+            turn.stopped = true
+            turn.busy = false
             items.append(ChatItem(kind: .notice, text: "Could not start Codex: \(error.localizedDescription)"))
         }
     }
@@ -123,12 +137,15 @@ final class CodexChat: AgentChat {
         }
     }
 
+    /// The output closed. Still busy means that Codex never reported the end of the turn.
     private func turnEnded() {
         guard busy else { return }
-        busy = false
+        let byUser = turn.stopped
+        turn.stopped = true
+        turn.busy = false
+        if byUser { return }
         let detail = errorTail.trimmingCharacters(in: .whitespacesAndNewlines)
-        if process?.terminationReason == .uncaughtSignal { return }  // Stopped by the user.
-        if !detail.isEmpty, items.last?.kind != .assistant { items.append(ChatItem(kind: .notice, text: detail)) }
+        items.append(ChatItem(kind: .notice, text: detail.isEmpty ? "Codex stopped before finishing." : detail))
     }
 
     private func handle(_ event: [String: Any]) {
@@ -139,9 +156,9 @@ final class CodexChat: AgentChat {
             guard let item = event["item"] as? [String: Any], let id = item["id"] as? String else { return }
             apply(item, id: id, done: event["type"] as? String == "item.completed")
         case "turn.completed":
-            busy = false
+            turn.busy = false
         case "turn.failed":
-            busy = false
+            turn.busy = false
             let message = (event["error"] as? [String: Any])?["message"] as? String
             items.append(ChatItem(kind: .notice, text: message ?? "The turn failed."))
         case "error":

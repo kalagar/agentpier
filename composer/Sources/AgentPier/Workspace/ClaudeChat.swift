@@ -27,7 +27,7 @@ struct ApprovalRequest: Identifiable {
 final class ClaudeChat: AgentChat {
     private(set) var items: [ChatItem] = []
     private(set) var approvals: [ApprovalRequest] = []
-    private(set) var busy = false
+    private(set) var turn = TurnState()
     private(set) var ended = false
     private(set) var sessionID: String?
 
@@ -92,12 +92,13 @@ final class ClaudeChat: AgentChat {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !ended else { return false }
         items.append(ChatItem(kind: .user, text: text))
-        busy = true
+        turn.busy = true
         write(["type": "user", "message": ["role": "user", "content": text]])
         return true
     }
 
     func interrupt() {
+        if busy { turn.stopped = true }
         write(["type": "control_request", "request_id": UUID().uuidString,
                "request": ["subtype": "interrupt"]])
     }
@@ -149,7 +150,7 @@ final class ClaudeChat: AgentChat {
     private func finish() {
         guard !ended else { return }
         ended = true
-        busy = false
+        turn.busy = false
         approvals = []
         let detail = errorTail.trimmingCharacters(in: .whitespacesAndNewlines)
         notice(detail.isEmpty ? "Session ended." : "Session ended.\n\(detail)")
@@ -199,6 +200,7 @@ final class ClaudeChat: AgentChat {
             if event["type"] as? String == "message_start",
                let id = (event["message"] as? [String: Any])?["id"] as? String {
                 streamedMessages.insert(id)
+                turn.busy = true // A queued message starts its turn without a new `send`.
             } else if event["type"] as? String == "content_block_start",
                       (event["content_block"] as? [String: Any])?["type"] as? String == "text" {
                 items.append(ChatItem(kind: .assistant, text: ""))
@@ -228,7 +230,7 @@ final class ClaudeChat: AgentChat {
             approvals.removeAll { $0.id == message["request_id"] as? String }
 
         case "result":
-            busy = false
+            turn.busy = false
             approvals = []
             if message["is_error"] as? Bool == true {
                 notice(message["result"] as? String ?? "The turn stopped before finishing.")

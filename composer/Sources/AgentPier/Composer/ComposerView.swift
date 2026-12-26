@@ -15,9 +15,9 @@ struct ComposerView: View {
                     ComposerCard(model: model, dropTargeted: dropTargeted)
                     StatusLine(model: model)
                     Spacer().frame(height: Theme.Space.xl)
-                    RecentProjectsView(model: model)
+                    if !model.hasFixedProject { RecentProjectsView(model: model) }
                     Spacer(minLength: Theme.Space.lg)
-                    KeyboardHints()
+                    KeyboardHints(showsProjects: !model.hasFixedProject)
                         .padding(.bottom, Theme.Space.md)
                 }
                 .frame(maxWidth: Theme.contentWidth)
@@ -30,7 +30,7 @@ struct ComposerView: View {
         .overlayPreferenceValue(PopoverAnchorKey.self) { anchors in
             DropdownHost(model: model, anchors: anchors)
         }
-        .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
+        .onDrop(of: model.hasFixedProject ? [] : [.fileURL], isTargeted: $dropTargeted) { providers in
             guard let provider = providers.first else { return false }
             _ = provider.loadObject(ofClass: URL.self) { url, _ in
                 guard let url else { return }
@@ -203,7 +203,7 @@ private struct ComposerToolbar: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            projectChip
+            if !model.hasFixedProject { projectChip }
             Spacer(minLength: Theme.Space.xs)
             ViewThatFits(in: .horizontal) {
                 trailingControls(compact: false)
@@ -435,11 +435,15 @@ private struct RecentProjectsView: View {
 }
 
 private struct KeyboardHints: View {
+    let showsProjects: Bool
+
     var body: some View {
         HStack(spacing: Theme.Space.md) {
             KeyHint(keys: "⌘↩", label: "Start")
-            KeyHint(keys: "⌘O", label: "Browse")
-            KeyHint(keys: "⌘F", label: "Projects")
+            if showsProjects {
+                KeyHint(keys: "⌘O", label: "Browse")
+                KeyHint(keys: "⌘F", label: "Projects")
+            }
             KeyHint(keys: AgentID.shortcutRange, label: "Agent")
             KeyHint(keys: "esc", label: "Close")
         }

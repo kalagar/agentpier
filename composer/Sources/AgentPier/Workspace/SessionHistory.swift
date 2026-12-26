@@ -183,7 +183,8 @@ enum SessionHistory {
 
     // MARK: Check
 
-    /// `AgentPier --self-check`: both parsers against made-up conversations.
+    /// `AgentPier --self-check`: both parsers against made-up conversations, then
+    /// tab states, project and tab selection, and the days log.
     static func selfCheck() {
         func describe(_ items: [ChatItem]) -> [String] {
             items.map { "\($0.kind) \($0.kind == .tool ? "\($0.toolName) \($0.output ?? "nil") \($0.failed)" : $0.text)" }
@@ -217,6 +218,72 @@ enum SessionHistory {
         precondition(describe(codex.items) == ["user Add tests", "tool Bash a true", "tool Edit add a.swift false",
                                                "tool Bash nil false", "assistant Added"])
         precondition(codex.name == "Add tests")
-        print("Session history check passed.")
+        checkTabs()
+        checkDaysLog()
+        MainActor.assumeIsolated { checkStore() }
+        print("Self-check passed.")
+    }
+
+    private static func checkTabs() {
+        var turn = TurnState()
+        func state(asking: Bool = false, ended: Bool = false, front: Bool = false, seen: Int = 0) -> TabState {
+            TabState(turn: turn, asking: asking, ended: ended, front: front, seen: seen)
+        }
+        precondition(state() == .idle)
+        turn.busy = true
+        precondition(state() == .working && state(asking: true) == .needsYou && state(asking: true, ended: true) == .stopped)
+        turn.busy = true // A second message during the turn does not end it.
+        precondition(turn.finished == 0)
+        turn.busy = false
+        precondition(state() == .finished && state(front: true) == .idle && state(seen: 1) == .idle)
+        turn.busy = true
+        turn.stopped = true
+        precondition(state() == .working)
+        turn.busy = false
+        precondition(turn.finished == 1 && state(front: true) == .stopped && state() == .stopped)
+        turn.busy = true
+        turn.busy = false
+        precondition(turn.finished == 2 && state(seen: 1) == .finished)
+    }
+
+    /// The folders do not exist, so no shell or agent starts.
+    @MainActor
+    private static func checkStore() {
+        let store = SessionStore()
+        let a = Project(path: "/nonexistent/a", lastOpened: nil, isFavorite: false)
+        let b = Project(path: "/nonexistent/b", lastOpened: nil, isFavorite: false)
+        [a, b, a].forEach { store.open($0) }
+        precondition(store.projects == [a, b] && store.selectedProject == a && store.isMissing(a))
+
+        let tabs = (0..<3).map { _ in Session(terminalIn: a) }
+        tabs.forEach(store.add)
+        precondition(tabs[0].shell == nil && store.selected === tabs[2])
+        store.select(tabs[1])
+        store.select(path: b.path)
+        precondition(store.selected == nil && store.tabs(of: b).isEmpty)
+        store.select(path: a.path)
+        precondition(store.selected === tabs[1])
+        store.close(tabs[1])
+        precondition(store.selected === tabs[2])
+        store.close(tabs[2])
+        precondition(store.selected === tabs[0])
+        store.remove(a)
+        precondition(store.projects == [b] && store.sessions.isEmpty && store.selectedProject == b)
+
+        let chat = DeferredChat(project: a) { _ in preconditionFailure("started in a missing folder") }
+        precondition(!chat.send("one") && !chat.send("two") && !chat.started)
+        precondition(chat.items.map(\.text) == [a.missingText])
+    }
+
+    private static func checkDaysLog() {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("new/days.txt")
+        func day(_ day: Int, hour: Int) -> Date {
+            Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 1, day: day, hour: hour))!
+        }
+        for date in [day(2, hour: 0), day(2, hour: 23), day(3, hour: 0)] { DaysLog.record(date, in: file) }
+        precondition((try? String(contentsOf: file, encoding: .utf8)) == "2026-01-02\n2026-01-03\n")
+        DaysLog.record(in: folder) // A folder cannot be written as a file; must not crash.
     }
 }
