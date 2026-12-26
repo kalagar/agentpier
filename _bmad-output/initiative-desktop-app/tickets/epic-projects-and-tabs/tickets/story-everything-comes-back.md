@@ -17,14 +17,15 @@ risk: medium
 
 ## Description
 
-Closing the app, on purpose or not, no longer loses the workspace.
+Started chats already come back after a restart. This story brings back the rest, so closing the app, on purpose or not, loses nothing.
 
-- **What returns:** projects, tabs, their order, the selected tab, and unsent text.
+- **Still lost today:** tabs whose agent never started, terminal tabs, projects without a started chat, and all unsent text.
 - **When it is saved:** as things change, not at quit, so a crash loses nothing older than a second.
 - **Terminal tabs:** a fresh shell opens in the same folder. Old output and running commands are gone.
 - **Unsent text:** kept in a local file of its own, never in preferences. The draft warnings on quit and on closing a tab go away, and the README line that says prompts are "never stored" changes.
-- **For the next story:** each session tab also saves its conversation ID. Until that story ships, a restored or reopened chat tab with a conversation cannot send, and its saved ID is never replaced.
-- **Missing account:** a restored tab never falls back to another account.
+- **Damaged state:** today a file that cannot be read counts as empty and is then overwritten. It must be set aside first.
+- **Missing account:** today the chat is skipped, and the next save removes it for good. The tab must stay, show its earlier messages if they can still be read, and name the missing account.
+- **New:** ⇧⌘T reopens the last closed tab, and a log counts the restored and failed tabs.
 
 ## Requirements
 
@@ -40,15 +41,16 @@ Closing the app, on purpose or not, no longer loses the workspace.
 
 - Binding invariants: `INV-1` (No stored prompts), `INV-4` (Close is safe), `INV-5` (Launcher keeps working), `INV-6` (Right account, right folder)
 - Must not change: The preferences file holds no prompt text; the warning when an agent is still working.
+- Must not change: Started chats come back with their conversation, account, model and effort, including those saved by the version before this story.
 
 ## Verification
 
 | Case / ID | Input / Condition | Expected Observable Output | Check Method |
 |---|---|---|---|
-| E01-REQ-07 | Force-quit with two projects and five tabs, then reopen | Same projects, tabs, order and selection | By hand in the app |
+| E01-REQ-07 | Force-quit with a started chat, a tab whose agent never started, a terminal tab and a project without tabs, then reopen | Same projects, tabs, order and selection; the terminal tab has a fresh shell | By hand in the app |
 | E01-REQ-08 | Force-quit with unsent text in two tabs, then reopen | Both texts are back in their own tabs | By hand in the app |
 | E01-REQ-13 | Replace the saved state with invalid text, then open | The app opens empty and the damaged file exists under another name | By hand in the app |
-| E01-REQ-18 | Quit, back up `~/.config/cmux-kit/accounts.json`, remove one account from it, reopen | Its tab names the missing account and does not run under another | By hand in the app |
+| E01-REQ-18 | Quit, back up `~/.config/cmux-kit/accounts.json`, remove one account from it, reopen | Its tab names the missing account and does not run under another. With the account back in the file, the tab works after the next reopen | By hand in the app |
 | E01-REQ-19 | Close a tab holding unsent text, then press ⇧⌘T | The tab returns with its text | By hand in the app |
 | E01-REQ-20 | Reopen after a force-quit | The log shows how many tabs were restored and how many failed | By hand in the app |
 | E01-REQ-22 | Type, wait one second, force-quit, reopen | The text is back | By hand in the app |
@@ -67,4 +69,6 @@ Verify: With two projects, several tabs and a half-written message open, force-q
 ## Notes
 
 - Decision: 2026-12-26 — Saved state, unsent text and the restore log sit in `~/.config/session-composer/`, apart from `preferences.json`; the builder records the file names here.
+- Decision: 2026-12-26 — Cut down to what `main` lacks at 169be51. Reference: `composer/Sources/AgentPier/Workspace/SessionHistory.swift` (`SavedSessions`), `SessionStore.swift` (`keepSaved`) and `WorkspaceController.swift` (`restore`). Found by reading the code, not by running it.
+- Decision: 2026-12-26 — Unsent text is saved. This replaces the rule in `_bmad-output/plan-session-restore.md` that drafts are not saved.
 - Assumption: Closing the window quits the app unless an agent is working, so idle tabs never block the cmux launcher.

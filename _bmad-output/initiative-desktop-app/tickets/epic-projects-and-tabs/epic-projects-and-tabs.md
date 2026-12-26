@@ -78,7 +78,7 @@ Mansour works in several projects with several tabs each, and closing the app lo
 |---|---|---|---|---|
 | **S1** | Projects with tabs | E01-REQ-01, E01-REQ-02, E01-REQ-03, E01-REQ-04, E01-REQ-05, E01-REQ-06, E01-REQ-17, E01-REQ-21, E01-REQ-23, E01-REQ-24, E01-REQ-25, E01-REQ-26, E01-REQ-27, E01-REQ-28, E01-REQ-31, E01-REQ-32 | INV-5, INV-6 | OKR-1 |
 | **S2** | Everything comes back | E01-REQ-07, E01-REQ-08, E01-REQ-13, E01-REQ-18, E01-REQ-19, E01-REQ-20, E01-REQ-22 | INV-1, INV-4, INV-5, INV-6 | OKR-2 |
-| **S3** | Conversations continue | E01-REQ-09, E01-REQ-10, E01-REQ-11, E01-REQ-12, E01-REQ-29, E01-REQ-30 | INV-4, INV-5, INV-6, INV-7 | OKR-2 |
+| **S3** | Conversations continue | E01-REQ-10, E01-REQ-12, E01-REQ-30 | INV-4, INV-5, INV-6, INV-7 | OKR-2 |
 | **S4** | Suggested replies | E01-REQ-14, E01-REQ-15, E01-REQ-16 | INV-5, INV-7 | OKR-1 |
 
 ## Done when
@@ -107,4 +107,6 @@ Mansour works in several projects with several tabs each, and closing the app lo
 - Decision: 2026-12-26 — Unsent text is saved in a local file, not in preferences.
 - Decision: 2026-12-26 — Account sign-in opens in its own window, because the flat session list goes away.
 - Decision: 2026-12-26 — Stories run one after another, because all four change the same chat and tab code.
-- Open question: Where are the earlier messages of a Codex tab read from? Owner: technical design, before S3.
+- Decision: 2026-12-26 — S2 and S3 cover only what `main` lacks at 169be51, because session restore landed there first.
+- Parked: E01-REQ-09, E01-REQ-11, E01-REQ-29 — already built on `main` at 169be51, so no story builds them. S3 checks that they still work.
+- Decision: 2026-12-26 — Earlier Codex messages come from `codex app-server` (`thread/read`). This answers E01-OQ-1.
