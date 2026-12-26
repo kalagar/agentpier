@@ -3,7 +3,7 @@ title: 'Conversations continue'
 type: feature
 ticket: '3'
 created: '2026-12-26'
-status: built
+status: done
 baseline_revision: '7bc215307207eb9ebc5b4719c329e194f7717346'
 route: 'full'
 route_source: 'pinned'
