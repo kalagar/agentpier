@@ -21,7 +21,8 @@ struct ChatView: View {
                     ForEach(chat.items) { item in
                         row(item)
                     }
-                    if chat.busy && chat.approvals.isEmpty {
+                    // A question does not stop Codex; every card stops Claude.
+                    if chat.busy && chat.approvals.allSatisfy({ agent.provider == .codex && $0.isQuestion }) {
                         HStack(spacing: Theme.Space.xs) {
                             ProgressView().controlSize(.small)
                             Text("Working…").font(Theme.Typeface.secondary).foregroundStyle(Palette.textSecondary)
@@ -36,16 +37,23 @@ struct ChatView: View {
 
             VStack(spacing: Theme.Space.xs) {
                 if let request = chat.approvals.first {
-                    ApprovalCard(chat: chat, request: request, accent: agent.accent).id(request.id)
+                    Group {
+                        if request.isQuestion {
+                            QuestionCard(chat: chat, request: request, agent: agent)
+                        } else {
+                            ApprovalCard(chat: chat, request: request, agent: agent)
+                        }
+                    }
+                    .id(request.id)
                 }
                 SuggestionMenu(text: $draft, agent: agent, directory: directory, focused: active && !chat.ended)
                 inputBar
                 if agent.provider == .codex && !chat.ended {
-                    Label(CodexChat.permissionNote, systemImage: "lock.open")
-                        .font(Theme.Typeface.secondary)
-                        .foregroundStyle(Palette.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, Theme.Space.xs)
+                    HStack(spacing: 6) {
+                        Image(systemName: "lock.open").font(.system(size: 11)).frame(width: 13, height: 13)
+                        Text(CodexChat.permissionNote).font(Theme.Typeface.caption)
+                    }
+                    .foregroundStyle(Palette.textMuted)
                 }
             }
             .padding(Theme.Space.md)
@@ -55,6 +63,7 @@ struct ChatView: View {
         .background(Palette.windowBackground)
         .onAppear(perform: takeFocus)
         .onChange(of: active, takeFocus)
+        .onChange(of: chat.approvals.first?.id, focusAfterCard)
     }
 
     /// Focusing a field selects its text, and the next key would replace an
@@ -73,6 +82,15 @@ struct ChatView: View {
                     return
                 }
             }
+        }
+    }
+
+    /// The answer field may have had the cursor and is gone now. Only then, so
+    /// the terminal keeps it.
+    private func focusAfterCard() {
+        Task {
+            try? await Task.sleep(for: .milliseconds(50))
+            if active, let window = NSApp.keyWindow, window.firstResponder === window { takeFocus() }
         }
     }
 
@@ -126,6 +144,8 @@ struct ChatView: View {
                 // Return sends; Option-Return inserts a new line.
                 .onSubmit(send)
                 .onKeyPress(keys: [.tab], phases: .down, action: acceptSuggestion)
+                // Before `onSubmit`. A held key repeats, which does not count.
+                .onKeyPress(keys: [.return, .escape], phases: .down, action: answerCard)
                 .disabled(chat.ended)
                 .overlay(alignment: .leading) {
                     if let suggestion { SuggestionHint(text: suggestion) }
@@ -164,6 +184,16 @@ struct ChatView: View {
         guard key.modifiers.isDisjoint(with: [.command, .option, .control, .shift]), let suggestion,
               let editor = NSApp.keyWindow?.firstResponder as? NSTextView, editor.isFieldEditor else { return .ignored }
         editor.insertText(suggestion, replacementRange: editor.selectedRange())
+        return .handled
+    }
+
+    /// Return allows and Esc denies, but only from the empty message box.
+    private func answerCard(_ key: KeyPress) -> KeyPress.Result {
+        guard active, draft.isEmpty, key.modifiers.isDisjoint(with: [.command, .option, .control, .shift]),
+              let request = chat.approvals.first, !request.isQuestion,
+              let editor = NSApp.keyWindow?.firstResponder as? NSTextView, editor.isFieldEditor,
+              editor.string.isEmpty, !editor.hasMarkedText() else { return .ignored }
+        if key.key == .return { chat.allow(request, always: false, answers: nil) } else { chat.deny(request) }
         return .handled
     }
 
@@ -220,18 +250,29 @@ private struct NoticeBox<Action: View>: View {
     }
 }
 
-/// Figma's small "Account" button: the main action in a session.
+/// Figma's "Account" button, the main action in a session, and its "Secondary".
 private struct AccountButtonStyle: ButtonStyle {
     let agent: AgentID
+    var secondary = false
+    /// The key that does the same.
+    var shortcut: String?
+    var height: CGFloat = 28
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(Theme.Typeface.secondary.weight(.medium))
-            .foregroundStyle(agent.onAccent)
-            .padding(.horizontal, Theme.Space.sm)
-            .frame(height: 28)
-            .background(agent.accent, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
-            .opacity(configuration.isPressed ? 0.7 : 1)
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.control)
+        HStack(spacing: 6) {
+            configuration.label.font(Theme.Typeface.secondary.weight(.medium))
+            if let shortcut {
+                Text(shortcut).font(Theme.Typeface.caption).opacity(0.75).accessibilityHidden(true)
+            }
+        }
+        .foregroundStyle(secondary ? Palette.textPrimary : agent.onAccent)
+        .padding(.horizontal, Theme.Space.sm)
+        .frame(height: height)
+        .background(secondary ? .clear : agent.accent, in: shape)
+        .overlay { if secondary { shape.strokeBorder(Palette.borderStrong) } }
+        .contentShape(shape)
+        .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 
@@ -280,31 +321,23 @@ private struct CodeBox: View {
     }
 }
 
-/// What a tool is about to do, or did: command, file, or diff.
+private extension ApprovalRequest.Block {
+    var color: Color {
+        switch kind {
+        case .plain, .markdown: Palette.textPrimary
+        case .added: Palette.success
+        case .removed: Palette.error
+        }
+    }
+}
+
 private struct ToolDetail: View {
     let input: [String: Any]
 
     var body: some View {
-        if let command = input["command"] as? String {
-            CodeBox(text: command)
-        } else if let old = input["old_string"] as? String, let new = input["new_string"] as? String {
-            CodeBox(text: old, color: Palette.error)
-            CodeBox(text: new, color: Palette.success)
-        } else if let content = input["content"] as? String {
-            CodeBox(text: content, color: Palette.success)
-        } else if let plan = input["plan"] as? String {
-            MarkdownText(text: plan)
-        } else if !input.isEmpty,
-                  let data = try? JSONSerialization.data(withJSONObject: input, options: [.prettyPrinted, .sortedKeys]) {
-            CodeBox(text: String(decoding: data, as: UTF8.self))
+        ForEach(Array(ApprovalRequest.blocks(input).enumerated()), id: \.offset) { _, block in
+            if block.kind == .markdown { MarkdownText(text: block.text) } else { CodeBox(text: block.text, color: block.color) }
         }
-    }
-
-    static func summary(_ input: [String: Any]) -> String {
-        for key in ["file_path", "description", "command", "pattern", "url", "query", "skill"] {
-            if let value = input[key] as? String { return value }
-        }
-        return ""
     }
 }
 
@@ -326,7 +359,7 @@ private struct ToolCard: View {
                 Image(systemName: item.output == nil ? "circle.dotted" : item.failed ? "xmark.circle" : "checkmark.circle")
                     .foregroundStyle(item.failed ? Palette.error : item.output == nil ? Palette.textSecondary : Palette.success)
                 Text(item.toolName).font(Theme.Typeface.controlMedium)
-                Text(ToolDetail.summary(item.input))
+                Text(ApprovalRequest.summary(item.input))
                     .font(Theme.Typeface.path)
                     .foregroundStyle(Palette.textSecondary)
                     .lineLimit(1)
@@ -338,71 +371,239 @@ private struct ToolCard: View {
     }
 }
 
+/// Figma's "Approval Card". Everything that Allow permits can be read on it.
 private struct ApprovalCard: View {
     let chat: any AgentChat
     let request: ApprovalRequest
-    let accent: Color
-    @State private var answers: [String: String] = [:]
+    let agent: AgentID
 
-    private var questions: [[String: Any]] {
-        request.toolName == "AskUserQuestion" ? request.input["questions"] as? [[String: Any]] ?? [] : []
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.sm) {
+            HStack(spacing: Theme.Space.xs) {
+                Image(systemName: "exclamationmark.circle.fill")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Palette.warning)
+                    .frame(width: 16, height: 16)
+                Text(request.title.showingHidden).font(Theme.Typeface.controlMedium).foregroundStyle(Palette.textPrimary)
+            }
+            if !request.reason.isEmpty || !request.blocks.isEmpty {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Theme.Space.sm) {
+                        if !request.reason.isEmpty { quiet(request.reason, font: Theme.Typeface.secondary) }
+                        ForEach(Array(request.blocks.enumerated()), id: \.offset) { _, block in box(block) }
+                    }
+                }
+                .scrollIndicatorsFlash(onAppear: true)
+                .frame(maxHeight: 220)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            if !request.folder.isEmpty { quiet(request.folder, font: Theme.Typeface.path) }
+            HStack(spacing: Theme.Space.xs) {
+                Spacer()
+                Button("Deny") { chat.deny(request) }
+                    .buttonStyle(AccountButtonStyle(agent: agent, secondary: true, shortcut: "esc"))
+                if !request.suggestions.isEmpty {
+                    Button("Always Allow") { chat.allow(request, always: true, answers: nil) }
+                        .buttonStyle(AccountButtonStyle(agent: agent, secondary: true))
+                }
+                Button("Allow") { chat.allow(request, always: false, answers: nil) }
+                    .buttonStyle(AccountButtonStyle(agent: agent, shortcut: "⏎"))
+            }
+        }
+        .padding(14)
+        .background(Palette.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.send))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.send).strokeBorder(agent.accent))
+    }
+
+    private func quiet(_ text: String, font: Font) -> some View {
+        Text(text.showingHidden)
+            .font(font)
+            .foregroundStyle(Palette.textSecondary)
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func box(_ block: ApprovalRequest.Block) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+            if !block.label.isEmpty { quiet(block.label, font: Theme.Typeface.secondary) }
+            VStack(alignment: .leading, spacing: 0) {
+                if block.kind == .markdown {
+                    MarkdownText(text: block.text)
+                } else {
+                    ForEach(Array(block.text.showingHidden.inParts.enumerated()), id: \.offset) { _, part in
+                        Text(part)
+                            .font(Theme.Typeface.path)
+                            .foregroundStyle(block.color)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Theme.Space.sm)
+            .padding(.vertical, Theme.Space.xs)
+            .background(Palette.windowBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Palette.border))
+        }
+    }
+}
+
+extension String {
+    /// Characters that could hide or reorder a part of a command, as their codes.
+    var showingHidden: String {
+        var shown = String.UnicodeScalarView()
+        for scalar in replacingOccurrences(of: "\r\n", with: "\n").unicodeScalars {
+            let category = scalar.properties.generalCategory
+            // Joiners belong to emoji and to some scripts.
+            let harmless = ["\n", "\t", "\u{200C}", "\u{200D}"].contains(scalar)
+            if !harmless, [.control, .format, .lineSeparator, .paragraphSeparator].contains(category) {
+                shown.append(contentsOf: "\\u{\(String(scalar.value, radix: 16))}".unicodeScalars)
+            } else {
+                shown.append(scalar)
+            }
+        }
+        return String(shown)
+    }
+
+    /// Pieces of at most 100 lines and 8,000 characters: one very high text is not drawn.
+    var inParts: [String] {
+        var parts: [String] = [], part = "", lines = 0, count = 0
+        for character in self {
+            if character == "\n" { lines += 1 }
+            if lines == 100 || count == 8000 {
+                parts.append(part)
+                (part, lines, count) = ("", 0, 0)
+                if character == "\n" { continue } // The next piece starts on its own line.
+            }
+            part.append(character)
+            count += 1
+        }
+        return parts + (part.isEmpty && !parts.isEmpty ? [] : [part])
+    }
+}
+
+/// Figma's "Question Card".
+private struct QuestionCard: View {
+    let chat: any AgentChat
+    let request: ApprovalRequest
+    let agent: AgentID
+    @State private var answers: [String: String] = [:]
+    /// The answer field with the cursor, by the key of its question.
+    @FocusState private var typing: String?
+
+    private var questions: [[String: Any]] { request.input["questions"] as? [[String: Any]] ?? [] }
+    private var complete: Bool {
+        answers.values.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.count >= questions.count
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            if questions.isEmpty {
-                Text("Allow \(request.toolName)?").font(Theme.Typeface.controlMedium)
-                Text(ToolDetail.summary(request.input))
-                    .font(Theme.Typeface.path)
-                    .foregroundStyle(Palette.textSecondary)
-                ScrollView { VStack(alignment: .leading) { ToolDetail(input: request.input) } }
-                    .frame(maxHeight: 220)
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack {
-                    Spacer()
-                    Button("Deny") { chat.deny(request) }
-                    if !request.suggestions.isEmpty {
-                        Button("Always Allow") { chat.allow(request, always: true, answers: nil) }
+        VStack(alignment: .leading, spacing: Theme.Space.md) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Space.md) {
+                    ForEach(Array(questions.enumerated()), id: \.offset) { _, question in
+                        questionView(question)
                     }
-                    Button("Allow") { chat.allow(request, always: false, answers: nil) }.buttonStyle(.borderedProminent)
-                }
-            } else {
-                ForEach(Array(questions.enumerated()), id: \.offset) { _, question in
-                    questionView(question)
-                }
-                HStack {
-                    Spacer()
-                    Button("Skip") { chat.deny(request) }
-                    Button("Answer") { chat.allow(request, always: false, answers: answers) }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(answers.values.filter { !$0.isEmpty }.count < questions.count)
                 }
             }
+            .scrollIndicatorsFlash(onAppear: true)
+            .frame(maxHeight: 420)
+            .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: Theme.Space.xs) {
+                Spacer()
+                Button("Skip") { chat.deny(request) }
+                    .buttonStyle(AccountButtonStyle(agent: agent, secondary: true, height: 32))
+                Button("Answer") { chat.allow(request, always: false, answers: answers) }
+                    .buttonStyle(AccountButtonStyle(agent: agent, height: 32))
+                    .disabled(!complete)
+                    .opacity(complete ? 1 : 0.5)
+            }
         }
-        .tint(accent)
-        .padding(Theme.Space.sm)
+        .padding(20)
         .background(Palette.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.popover))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.popover).stroke(accent))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.popover).strokeBorder(agent.accent))
     }
 
     @ViewBuilder
     private func questionView(_ question: [String: Any]) -> some View {
         let title = question["question"] as? String ?? ""
+        let key = question["key"] as? String ?? title
         let multiple = question["multiSelect"] as? Bool ?? false
-        let labels = (question["options"] as? [[String: Any]] ?? []).compactMap { $0["label"] as? String }
-        let chosen = (answers[title] ?? "").components(separatedBy: ", ").filter { !$0.isEmpty }
+        let options = question["options"] as? [[String: Any]] ?? []
+        let labels = options.compactMap { $0["label"] as? String }
+        let answer = answers[key] ?? ""
+        let chosen = multiple ? answer.components(separatedBy: ", ").filter { !$0.isEmpty } : [answer]
 
-        Text(title).font(Theme.Typeface.heading)
-        ForEach(labels, id: \.self) { label in
-            Button(label, systemImage: chosen.contains(label) ? "checkmark.circle.fill" : "circle") {
-                if !multiple { answers[title] = label; return }
-                let next = chosen.contains(label) ? chosen.filter { $0 != label } : chosen + [label]
-                answers[title] = next.joined(separator: ", ")
+        Text(title)
+            .font(Theme.Typeface.heading)
+            .foregroundStyle(Palette.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+        if !labels.isEmpty {
+            VStack(spacing: Theme.Space.xs) {
+                ForEach(Array(options.enumerated()), id: \.offset) { _, option in
+                    if let label = option["label"] as? String {
+                        OptionRow(title: label, description: option["description"] as? String ?? "",
+                                  selected: chosen.contains(label), multiple: multiple, accent: agent.accent) {
+                            if !multiple { answers[key] = label; return }
+                            let next = chosen.contains(label) ? chosen.filter { $0 != label } : chosen + [label]
+                            answers[key] = next.joined(separator: ", ")
+                        }
+                    }
+                }
             }
-            .buttonStyle(.borderless)
         }
-        TextField("Or type your own answer", text: Binding(
-            get: { labels.contains(where: chosen.contains) ? "" : answers[title] ?? "" },
-            set: { answers[title] = $0 }))
+        let field = Binding(get: { labels.contains(where: chosen.contains) ? "" : answers[key] ?? "" }, set: { answers[key] = $0 })
+        TextField("Your own answer", text: field,
+                  prompt: Text("Or type your own answer").foregroundStyle(Palette.textPlaceholder))
+            .textFieldStyle(.plain)
+            .font(Theme.Typeface.control)
+            .foregroundStyle(Palette.textPrimary)
+            .focused($typing, equals: key)
+            .padding(.horizontal, Theme.Space.sm)
+            .padding(.vertical, Theme.Space.xs)
+            .background(Palette.sidebarBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Palette.border))
+            // The field itself is only as high as its text.
+            .contentShape(Rectangle())
+            .onTapGesture { typing = key }
+    }
+}
+
+/// Figma's "Option Row": one answer in a question card.
+private struct OptionRow: View {
+    let title: String
+    let description: String
+    let selected: Bool
+    let multiple: Bool
+    let accent: Color
+    let action: () -> Void
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.control)
+        Button(action: action) {
+            HStack(alignment: .top, spacing: Theme.Space.sm) {
+                Image(systemName: !selected ? "circle" : multiple ? "checkmark.circle.fill" : "largecircle.fill.circle")
+                    .font(.system(size: 14))
+                    .foregroundStyle(selected ? accent : Palette.borderStrong)
+                    .frame(width: 16, height: 16)
+                    .padding(.vertical, 2)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title).font(Theme.Typeface.controlMedium).foregroundStyle(Palette.textPrimary)
+                    if !description.isEmpty {
+                        Text(description).font(Theme.Typeface.secondary).foregroundStyle(Palette.textMuted)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, Theme.Space.sm)
+            .padding(.vertical, 10)
+            .background(selected ? Palette.selection : .clear, in: shape)
+            .overlay(shape.strokeBorder(selected ? Palette.borderStrong : Palette.border))
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

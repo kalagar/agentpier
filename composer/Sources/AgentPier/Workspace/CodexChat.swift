@@ -59,18 +59,20 @@ extension AgentChat {
 
 /// Drives one `codex app-server` process, started by the first message. After
 /// Stop or a crash, the next message starts another one, which resumes the
-/// conversation. Commands run in the workspace-write sandbox (project folder only).
+/// conversation. Commands run in the workspace-write sandbox (project folder and
+/// temporary folders); Codex asks here before it goes beyond that.
 @MainActor
 @Observable
 final class CodexChat: AgentChat {
     /// Shown by the message field. Keep in step with `permissions`.
-    static let permissionNote = "Codex edits files in this project and runs commands without asking."
-    private static let permissions: [String: Any] = ["approvalPolicy": "never", "sandbox": "workspace-write"]
+    static let permissionNote = "Codex can edit files in this project without asking"
+    /// The reviewer is named, because Codex may otherwise approve its own requests.
+    private static let permissions: [String: Any] = ["approvalPolicy": "on-request", "approvalsReviewer": "user", "sandbox": "workspace-write"]
     /// Changed only by the self-check.
     static var replyTimeout: Duration = .seconds(20)
 
     private(set) var items: [ChatItem] = []
-    let approvals: [ApprovalRequest] = []
+    var approvals: [ApprovalRequest] { asks.map(\.card) }
     private(set) var turn = TurnState()
     private(set) var ended = false
     private(set) var answered = false
@@ -91,10 +93,25 @@ final class CodexChat: AgentChat {
         /// Of its `ChatItem`; Codex repeats it when it saves the message.
         let id: UUID
         let text: String
+        /// Skip's "No answer": not typed, so it never returns to the message box.
+        var skip = false
         var state = State.waiting
     }
     private var outbox: [Message] = []
-    var undelivered: [String] { outbox.map(\.text) }
+    var undelivered: [String] { outbox.filter { !$0.skip }.map(\.text) }
+
+    /// An open card.
+    private struct Ask {
+        /// Codex's own number (or text) for its request. Nil for a question
+        /// inside an answer, which takes a message as its reply.
+        let number: Any?
+        var request: CodexRequest
+        var card: ApprovalRequest
+    }
+    /// The oldest one shows.
+    private var asks: [Ask] = []
+    /// Answers whose question already had a card. Codex sends them twice.
+    @ObservationIgnored private var askedItems = Set<String>()
 
     @ObservationIgnored private var connection: Connection?
     /// The running turn, and the last one that ended.
@@ -123,9 +140,17 @@ final class CodexChat: AgentChat {
     func send(_ text: String) -> Bool {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !ended else { return false }
+        for ask in asks where ask.card.isQuestion {
+            close { $0.card.id == ask.card.id }
+            if let number = ask.number { respond(number, ask.request.deny) }
+        }
+        return deliver(text)
+    }
+
+    private func deliver(_ text: String, skip: Bool = false) -> Bool {
         let item = ChatItem(kind: .user, text: text)
         items.append(item)
-        outbox.append(Message(id: item.id, text: text))
+        outbox.append(Message(id: item.id, text: text, skip: skip))
         updateBusy()
         if connection == nil { connect() } else { sendNext() }
         return true
@@ -136,6 +161,7 @@ final class CodexChat: AgentChat {
     func interrupt() {
         guard busy else { return }
         turn.stopped = true
+        close()
         giveBack { $0.state == .waiting }
         guard let connection, !connection.closing else { return updateBusy() }
         guard !connection.stopping else { return }
@@ -149,14 +175,64 @@ final class CodexChat: AgentChat {
 
     func stop() {
         ended = true
+        asks = []
         guard let connection else { return }
         connection.close()
         // Now, because the app may be about to quit. This ends commands too.
         if connection.process.isRunning { connection.process.terminate() }
     }
 
-    func allow(_ request: ApprovalRequest, always: Bool, answers: [String: String]?) {}
-    func deny(_ request: ApprovalRequest) {}
+    func allow(_ request: ApprovalRequest, always: Bool, answers: [String: String]?) {
+        guard let ask = asks.first(where: { $0.card.id == request.id }) else { return }
+        guard ask.card.isQuestion else {
+            close { $0.card.id == request.id }
+            if let number = ask.number {
+                respond(number, always && !ask.card.suggestions.isEmpty ? ["decision": "acceptForSession"] : ask.request.allow)
+            }
+            return
+        }
+        let given = ask.request.questions.compactMap { question in answers?[question.key].map { (question, $0) } }
+        reply(to: ask, given.count == 1 ? given[0].1 : given.map { "\($0.0.title): \($0.1)" }.joined(separator: "\n"),
+              result: ["answers": Dictionary(uniqueKeysWithValues: given.map { ($0.0.key, ["answers": [$0.1]]) })])
+    }
+
+    func deny(_ request: ApprovalRequest) {
+        guard let ask = asks.first(where: { $0.card.id == request.id }) else { return }
+        if ask.card.isQuestion { return reply(to: ask, "No answer", skip: true, result: ask.request.deny) }
+        close { $0.card.id == request.id }
+        if let number = ask.number { respond(number, ask.request.deny) }
+    }
+
+    /// The answer shows as a message, and is one if the question was inside an answer.
+    private func reply(to ask: Ask, _ text: String, skip: Bool = false, result: [String: Any]?) {
+        close { $0.card.id == ask.card.id }
+        if let number = ask.number {
+            items.append(ChatItem(kind: .user, text: text))
+            respond(number, result)
+        } else {
+            _ = deliver(text, skip: skip)
+        }
+    }
+
+    /// Without a result, the request is refused as unsupported.
+    private func respond(_ number: Any, _ result: [String: Any]?) {
+        guard let connection, !connection.closing else { return }
+        if let result {
+            connection.write(["id": number, "result": result])
+        } else {
+            connection.write(["id": number, "error": ["code": -32601, "message": "AgentPier does not support this request."]])
+        }
+    }
+
+    /// Takes cards away. A question stays in the chat as text.
+    private func close(_ which: (Ask) -> Bool = { _ in true }) {
+        let closed = asks.filter(which)
+        guard !closed.isEmpty else { return }
+        asks.removeAll(where: which)
+        for ask in closed where ask.card.isQuestion {
+            items.append(ChatItem(kind: .assistant, text: ask.request.questionText))
+        }
+    }
 
     // MARK: State
 
@@ -174,10 +250,11 @@ final class CodexChat: AgentChat {
         }
     }
 
+    /// A skipped question's "No answer" stays in the chat instead.
     private func take(_ which: (Message) -> Bool) -> [String] {
-        let taken = outbox.filter(which)
-        guard !taken.isEmpty else { return [] }
+        let taken = outbox.filter { which($0) && !$0.skip }
         outbox.removeAll(where: which)
+        guard !taken.isEmpty else { return [] }
         items.removeAll { item in taken.contains { $0.id == item.id } }
         return taken.map(\.text)
     }
@@ -200,6 +277,7 @@ final class CodexChat: AgentChat {
 
     private func finishStop(_ connection: Connection) {
         connection.close()
+        close()
         endTurn()
         // Messages sent after Stop wait for the next process.
         giveBack { $0.state != .waiting }
@@ -210,6 +288,7 @@ final class CodexChat: AgentChat {
     /// Ends the connection, but not the tab.
     private func fail(_ reason: String) {
         connection?.close()
+        close()
         endTurn()
         giveBack()
         notice(reason)
@@ -233,6 +312,8 @@ final class CodexChat: AgentChat {
         var lastRequest = 0
         /// The conversation is open and takes messages.
         var ready = false
+        /// The latest version of each file change that has not ended.
+        var fileChanges: [String: [[String: Any]]] = [:]
         /// Codex has announced the current turn; before that it cannot be interrupted.
         var turnStarted = false
         var stopping = false
@@ -349,6 +430,7 @@ final class CodexChat: AgentChat {
         connection.close()
         self.connection = nil
         if ended { return }
+        close()
         if connection.stopping, !expected {
             finishStop(connection)
         } else if !expected, busy {
@@ -412,16 +494,78 @@ final class CodexChat: AgentChat {
 
     private func handle(_ message: [String: Any], from connection: Connection) {
         if let method = message["method"] as? String {
-            if let id = message["id"] {
-                connection.write(["id": id, "error": ["code": -32601, "message": "AgentPier does not support this request."]])
-            } else if let params = message["params"] as? [String: Any], let threadID, params["threadId"] as? String == threadID {
+            let params = message["params"] as? [String: Any] ?? [:]
+            if let number = message["id"] {
+                asked(method, number, params, connection)
+            } else {
+                followRequests(method, params, connection)
                 // Subagents have their own threads, which stay hidden.
-                notified(method, params, connection)
+                if let threadID, params["threadId"] as? String == threadID { notified(method, params, connection) }
             }
         } else if let id = message["id"] as? Int, let request = connection.requests.removeValue(forKey: id) {
             let error = (message["error"] as? [String: Any]).map { $0["message"] as? String ?? "Codex refused the request." }
             replied(to: request, message["result"] as? [String: Any] ?? [:], error: error, connection)
         }
+    }
+
+    private func asked(_ method: String, _ number: Any, _ params: [String: Any], _ connection: Connection) {
+        let request = CodexRequest(method, params, changes: connection.fileChanges[CodexRequest.itemKey(params)])
+        // After Stop, nothing more may run.
+        if connection.stopping { return respond(number, request.deny) }
+        if let card = request.card {
+            asks.append(Ask(number: number, request: request, card: card))
+        } else {
+            respond(number, request.deny)
+            notice(request.refusal)
+        }
+    }
+
+    /// Changes and ends of open requests, also of those from subagents.
+    private func followRequests(_ method: String, _ params: [String: Any], _ connection: Connection) {
+        let item = params["item"] as? [String: Any]
+        switch method {
+        case "serverRequest/resolved":
+            guard let number = params["requestId"] as? NSObject else { return }
+            close { ($0.number as? NSObject) == number }
+
+        case "turn/completed":
+            guard let thread = params["threadId"] as? String, let turn = (params["turn"] as? [String: Any])?["id"] as? String else { return }
+            close { ask in
+                let its = ask.request.params["turnId"] as? String
+                return ask.number != nil && ask.request.params["threadId"] as? String == thread && (its == nil || its == turn)
+            }
+
+        case "item/started" where item?["type"] as? String == "fileChange", "item/fileChange/patchUpdated":
+            let key = CodexRequest.itemKey(params)
+            let changes = (item ?? params)["changes"] as? [[String: Any]]
+            connection.fileChanges[key] = changes
+            for ask in asks where ask.request.isFileChange && CodexRequest.itemKey(ask.request.params) == key {
+                let request = CodexRequest(ask.request.method, ask.request.params, changes: changes, card: ask.card.id)
+                if let card = request.card, let index = asks.firstIndex(where: { $0.card.id == card.id }) {
+                    asks[index].request = request
+                    asks[index].card = card
+                } else {
+                    close { $0.card.id == ask.card.id }
+                    if let number = ask.number { respond(number, request.deny) }
+                    notice(request.refusal)
+                }
+            }
+
+        case "item/completed" where item?["type"] as? String == "fileChange":
+            connection.fileChanges[CodexRequest.itemKey(params)] = nil
+
+        default:
+            break
+        }
+    }
+
+    /// Codex may have been set up to decide for itself, or never to ask.
+    private static func refusesToAsk(_ result: [String: Any]) -> String? {
+        let policy = result["approvalPolicy"] as? String, reviewer = result["approvalsReviewer"] as? String
+        let sandbox = (result["sandbox"] as? [String: Any])?["type"] as? String
+        if policy == "on-request", reviewer == "user", sandbox == "workspaceWrite" { return nil }
+        return "Nothing was sent, because Codex did not confirm that it asks you first. "
+            + "It reports approval \"\(policy ?? "unknown")\", reviewer \"\(reviewer ?? "unknown")\" and sandbox \"\(sandbox ?? "unknown")\"."
     }
 
     private func replied(to request: Request, _ result: [String: Any], error: String?, _ connection: Connection) {
@@ -446,6 +590,7 @@ final class CodexChat: AgentChat {
             guard let id = (result["thread"] as? [String: Any])?["id"] as? String else {
                 return fail("Codex did not open the conversation.")
             }
+            if let reason = Self.refusesToAsk(result) { return fail(reason) }
             if threadID != id { threadID = id }
             connection.ready = true
             sendNext()
@@ -508,6 +653,15 @@ final class CodexChat: AgentChat {
             // Codex has saved the message before it begins to answer.
             saved = true
             if !answered { answered = true }
+            // Its card shows the question; the text follows when the card closes.
+            if let id = item["id"] as? String, askedItems.contains(id) { return }
+            if let id = item["id"] as? String, !connection.stopping,
+               let request = CodexRequest(questionIn: item), let card = request.card {
+                askedItems.insert(id)
+                items.removeAll { $0.toolID == id }
+                asks.append(Ask(number: nil, request: request, card: card))
+                return
+            }
             guard let new = SessionHistory.codexItem(item, done: method == "item/completed") else { return }
             if let id = new.toolID, let index = items.lastIndex(where: { $0.toolID == id }) {
                 items[index].text = new.text
@@ -553,5 +707,271 @@ final class CodexChat: AgentChat {
         guard id == nil || explainedTurn != id else { return }
         explainedTurn = id
         notice((error as? [String: Any])?["message"] as? String ?? "The turn failed.")
+    }
+}
+
+/// Something Codex asks for: its card, and the replies for the card's buttons.
+/// What cannot be shown completely has no card and must be refused.
+private struct CodexRequest {
+    typealias Block = ApprovalRequest.Block
+
+    let method: String
+    let params: [String: Any]
+    private(set) var card: ApprovalRequest?
+    /// Why there is no card.
+    private(set) var refusal = ""
+    private(set) var allow: [String: Any] = [:]
+    /// Also the reply to a refused request. Nil stands for an error.
+    private(set) var deny: [String: Any]?
+    private(set) var questions: [(key: String, title: String, options: [[String: String]])] = []
+    /// The questions with their choices.
+    private(set) var questionText = ""
+
+    var isFileChange: Bool { method == "item/fileChange/requestApproval" }
+
+    /// An item is only unique together with its thread.
+    static func itemKey(_ params: [String: Any]) -> String {
+        let id = params["itemId"] ?? (params["item"] as? [String: Any])?["id"]
+        return "\(params["threadId"] as? String ?? "")/\(id as? String ?? "")"
+    }
+
+    /// `changes` belong to the request's item. `card` is the id of the card that this replaces.
+    init(_ method: String, _ params: [String: Any], changes: [[String: Any]]?, card id: String = UUID().uuidString) {
+        self.method = method
+        self.params = params
+        func text(_ key: String) -> String? { (params[key] as? String).flatMap { $0.isEmpty ? nil : $0 } }
+        func makeCard(_ title: String, _ blocks: [Block], reason: String? = nil, folder: String = "", always: Bool = false) -> ApprovalRequest {
+            ApprovalRequest(id: id, toolName: method, input: [:], suggestions: always ? ["acceptForSession"] : [],
+                            title: "Allow Codex to \(title)?", reason: reason ?? text("reason") ?? "", folder: folder, blocks: blocks)
+        }
+
+        switch method {
+        case "item/commandExecution/requestApproval":
+            allow = ["decision": "accept"]
+            deny = ["decision": "decline"]
+            let kind = params["kind"] as? String ?? "command"
+            guard let command = text("command"), let folder = text("cwd"), ["command", "writeStdin"].contains(kind) else {
+                refusal = "Refused a command from Codex, because Codex did not say what would run and where."
+                return
+            }
+            var blocks = [Block(text: command)]
+            let network = Self.value(params["networkApprovalContext"])
+            if let network {
+                guard let network = network as? [String: Any], let host = network["host"] as? String, !host.isEmpty else {
+                    refusal = "Refused a command from Codex, because AgentPier cannot show the network access it needs."
+                    return
+                }
+                let scheme = network["protocol"] as? String
+                blocks.append(Block(label: "Network", text: scheme.map { "\(host) (\($0))" } ?? host))
+            }
+            if let extra = Self.value(params["additionalPermissions"]) {
+                guard let access = Self.access(extra) else {
+                    refusal = "Refused a command from Codex, because AgentPier cannot show all the access it needs."
+                    return
+                }
+                blocks += access
+            }
+            // For a host, "for this session" would cover other commands too.
+            let more = (params["availableDecisions"] as? [Any] ?? []).contains { !["accept", "decline", "cancel"].contains($0 as? String) }
+            card = kind == "command"
+                ? makeCard("run this command", blocks, folder: folder, always: more && network == nil)
+                : makeCard("type this into a running command", blocks, folder: folder)
+
+        case "item/fileChange/requestApproval":
+            allow = ["decision": "accept"]
+            deny = ["decision": "decline"]
+            guard var blocks = Self.files(changes) else {
+                refusal = "Refused a file change from Codex, because AgentPier did not receive the whole change."
+                return
+            }
+            if let root = Self.value(params["grantRoot"]) {
+                guard let root = root as? String, !root.isEmpty else {
+                    refusal = "Refused a file change from Codex, because AgentPier cannot show the folder it needs."
+                    return
+                }
+                blocks.append(Block(label: "Write to this whole folder, possibly until this Codex session ends", text: root))
+            }
+            card = makeCard("change these files", blocks)
+
+        case "item/permissions/requestApproval":
+            deny = ["permissions": [String: Any](), "scope": "turn"]
+            guard let wanted = params["permissions"] as? [String: Any], let blocks = Self.access(wanted), !blocks.isEmpty else {
+                refusal = "Refused more access for Codex, because AgentPier cannot show all of it."
+                return
+            }
+            allow = ["permissions": wanted.filter { Self.value($0.value) != nil }, "scope": "turn"]
+            card = makeCard("have more access for this turn", blocks, folder: text("cwd") ?? "")
+
+        case "mcpServer/elicitation/request":
+            allow = ["action": "accept", "content": [String: Any](), "_meta": NSNull()]
+            deny = ["action": "decline", "content": NSNull(), "_meta": NSNull()]
+            let server = text("serverName") ?? "a connected tool"
+            if params["mode"] as? String == "url" {
+                refusal = "Refused to open a website for \(server): \(text("url") ?? "unknown address")"
+                return
+            }
+            let schema = params["requestedSchema"] as? [String: Any]
+            guard params["mode"] as? String == "form", let fields = schema?["properties"] as? [String: Any], fields.isEmpty else {
+                refusal = "Refused a form from \(server), because AgentPier cannot fill in forms."
+                return
+            }
+            let meta = params["_meta"] as? [String: Any] ?? [:], kind = Self.value(meta["codex_approval_kind"])
+            guard let message = text("message"), text("serverName") != nil else {
+                refusal = "Refused a request from \(server), because it does not say what it is for."
+                return
+            }
+            // The tool asks by itself, while it runs.
+            guard let kind else {
+                card = makeCard("use \(server)", [], reason: message)
+                return
+            }
+            let inputs = Self.value(meta["tool_params"]) ?? [String: Any]()
+            guard kind as? String == "mcp_tool_call", let tool = meta["tool_name"] as? String, !tool.isEmpty,
+                  let shown = ApprovalRequest.json(inputs) else {
+                refusal = "Refused a request from \(server), because AgentPier cannot show all of it."
+                return
+            }
+            let none = (inputs as? [String: Any])?.isEmpty == true
+            card = makeCard("use \(server): \(tool)", [Block(label: "Inputs", text: none ? "None" : shown)], reason: message)
+
+        case "item/tool/requestUserInput":
+            let asked = params["questions"] as? [[String: Any]] ?? []
+            if asked.contains(where: { $0["isSecret"] as? Bool == true }) {
+                refusal = "Refused a question from Codex, because it asks for a secret."
+                return
+            }
+            let read = asked.compactMap { question -> (key: String, title: String, options: [[String: String]])? in
+                guard let key = question["id"] as? String, let title = question["question"] as? String, !title.isEmpty else { return nil }
+                let options = question["options"] as? [[String: Any]] ?? []
+                return (key, title, options.compactMap { option in
+                    (option["label"] as? String).map { ["label": $0, "description": option["description"] as? String ?? ""] }
+                })
+            }
+            guard !read.isEmpty, read.count == asked.count, Set(read.map(\.key)).count == read.count else {
+                refusal = "Refused a question from Codex that AgentPier cannot show."
+                return
+            }
+            deny = ["answers": [String: Any]()]
+            ask(read, id: id)
+
+        case "account/chatgptAuthTokens/refresh":
+            refusal = "Refused to renew the sign-in for Codex. Sign in with the Codex CLI."
+
+        default:
+            refusal = "Refused a request from Codex that AgentPier does not support: \(method)"
+        }
+    }
+
+    /// A question inside an answer. Nil if the answer has none that can be shown.
+    init?(questionIn item: [String: Any]) {
+        guard item["type"] as? String == "agentMessage", let asked = item["questions"] as? [[String: Any]], !asked.isEmpty else { return nil }
+        let titles = asked.compactMap { $0["title"] as? String }.filter { !$0.isEmpty }
+        guard titles.count == asked.count else { return nil }
+        method = ""
+        params = [:]
+        ask(asked.indices.map { index in
+            ("\(index)", titles[index], (asked[index]["options"] as? [String] ?? []).map { ["label": $0] })
+        }, id: UUID().uuidString)
+        if let text = item["text"] as? String, !text.isEmpty { questionText = text }
+    }
+
+    /// The shape that Claude's questions have, so that both use one card.
+    private mutating func ask(_ questions: [(key: String, title: String, options: [[String: String]])], id: String) {
+        self.questions = questions
+        questionText = questions.map { question in
+            ([question.title] + question.options.map { "- \($0["label"] ?? "")" }).joined(separator: "\n")
+        }.joined(separator: "\n\n")
+        let input = questions.map { ["key": $0.key, "question": $0.title, "options": $0.options] as [String: Any] }
+        card = ApprovalRequest(id: id, toolName: ApprovalRequest.question, input: ["questions": input], suggestions: [], title: "")
+    }
+
+    /// Nil for JSON's null as well.
+    private static func value(_ any: Any?) -> Any? { any is NSNull ? nil : any }
+
+    /// Every file and what happens to it. Nil if that is not clear.
+    private static func files(_ changes: [[String: Any]]?) -> [Block]? {
+        guard let changes, !changes.isEmpty else { return nil }
+        var blocks: [Block] = []
+        for change in changes {
+            guard let path = change["path"] as? String, !path.isEmpty, var diff = change["diff"] as? String,
+                  let kind = change["kind"] as? [String: Any] else { return nil }
+            if diff.last == "\n" { diff.removeLast() } // Not an empty line.
+            switch kind["type"] as? String {
+            case "add": blocks.append(Block(label: "Add \(path)", text: diff, kind: .added))
+            case "delete": blocks.append(Block(label: "Delete \(path)", text: diff, kind: .removed))
+            case "update":
+                guard let target = value(kind["move_path"]) else {
+                    blocks.append(Block(label: "Change \(path)", text: diff))
+                    continue
+                }
+                guard let target = target as? String, !target.isEmpty else { return nil }
+                blocks.append(Block(label: "Move \(path) to \(target)", text: diff))
+            default: return nil
+            }
+        }
+        return blocks
+    }
+
+    /// Everything that a permission profile opens. Nil if a part of it is unknown.
+    private static func access(_ profile: Any) -> [Block]? {
+        /// The parts that are set, if all of them are known.
+        func parts(_ any: Any?, _ known: Set<String>) -> [String: Any]? {
+            guard let any = value(any) else { return [:] }
+            guard let set = (any as? [String: Any])?.filter({ value($0.value) != nil }) else { return nil }
+            return known.isSuperset(of: set.keys) ? set : nil
+        }
+        guard let profile = parts(profile, ["network", "fileSystem"]),
+              let network = parts(profile["network"], ["enabled"]),
+              let files = parts(profile["fileSystem"], ["read", "write", "entries", "globScanMaxDepth"]) else { return nil }
+        var blocks: [Block] = []
+        if let enabled = network["enabled"] {
+            guard let enabled = enabled as? Bool else { return nil }
+            if enabled { blocks.append(Block(label: "Network", text: "Any address")) }
+        }
+        var paths: [String: [String]] = [:]
+        func add(_ path: String, _ access: String) {
+            if paths[access]?.contains(path) != true { paths[access, default: []].append(path) }
+        }
+        for access in ["read", "write"] {
+            guard let list = files[access] else { continue }
+            guard let list = list as? [String] else { return nil }
+            list.forEach { add($0, access) }
+        }
+        if let entries = files["entries"] {
+            guard let entries = entries as? [[String: Any]] else { return nil }
+            for entry in entries {
+                guard let path = (entry["path"] as? [String: Any]).flatMap(place), let access = entry["access"] as? String,
+                      ["read", "write", "deny"].contains(access) else { return nil }
+                add(path, access)
+            }
+        }
+        for (access, label) in [("read", "Read"), ("write", "Read and write"), ("deny", "No access")] {
+            if let list = paths[access], !list.isEmpty { blocks.append(Block(label: label, text: list.joined(separator: "\n"))) }
+        }
+        if let depth = files["globScanMaxDepth"] {
+            guard let depth = depth as? Int else { return nil }
+            blocks.append(Block(label: "Patterns", text: "Up to \(depth) folders deep"))
+        }
+        return blocks
+    }
+
+    private static func place(_ path: [String: Any]) -> String? {
+        switch path["type"] as? String {
+        case "path": return path["path"] as? String
+        case "glob_pattern": return (path["pattern"] as? String).map { "\($0) (pattern)" }
+        case "special":
+            guard let special = path["value"] as? [String: Any] else { return nil }
+            switch special["kind"] as? String {
+            case "root": return "/ (the whole Mac)"
+            case "minimal": return "System files that commands need"
+            case "project_roots":
+                guard let sub = value(special["subpath"]) else { return "The project folder" }
+                return (sub as? String).map { "\($0) in the project folder" }
+            case "tmpdir": return "The temporary folder ($TMPDIR)"
+            case "slash_tmp": return "/tmp"
+            default: return nil
+            }
+        default: return nil
+        }
     }
 }

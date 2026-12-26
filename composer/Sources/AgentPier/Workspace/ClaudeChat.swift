@@ -21,10 +21,62 @@ struct ChatItem: Identifiable {
 
 /// A tool call (or a question) waiting for the user's answer.
 struct ApprovalRequest: Identifiable {
+    /// A box on the card: a command, a file, or some access.
+    struct Block {
+        enum Kind { case plain, added, removed, markdown }
+        var label = ""
+        var text: String
+        var kind = Kind.plain
+    }
     let id: String
     let toolName: String
     let input: [String: Any]
+    /// Not empty when Always Allow is offered.
     let suggestions: [Any]
+    var title: String
+    var reason = ""
+    var folder = ""
+    var blocks: [Block] = []
+
+    /// A question has `questions` in its input instead of blocks. Each has a
+    /// `question`, `options`, and for Codex a `key` for its answer.
+    static let question = "AskUserQuestion"
+    var isQuestion: Bool { toolName == Self.question }
+
+    /// What a tool is about to do, or did: command, file, or diff.
+    static func blocks(_ input: [String: Any]) -> [Block] {
+        if let command = input["command"] as? String { return [Block(text: command)] }
+        if let old = input["old_string"] as? String, let new = input["new_string"] as? String {
+            return [Block(text: old, kind: .removed), Block(text: new, kind: .added)]
+        }
+        if let content = input["content"] as? String { return [Block(text: content, kind: .added)] }
+        if let plan = input["plan"] as? String { return [Block(text: plan, kind: .markdown)] }
+        return input.isEmpty ? [] : json(input).map { [Block(text: $0)] } ?? []
+    }
+
+    static func json(_ value: Any) -> String? {
+        guard JSONSerialization.isValidJSONObject(value),
+              let data = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        else { return nil }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    static func summary(_ input: [String: Any]) -> String {
+        for key in ["file_path", "description", "command", "pattern", "url", "query", "skill"] {
+            if let value = input[key] as? String { return value }
+        }
+        return ""
+    }
+}
+
+extension ApprovalRequest {
+    /// From Claude.
+    init(id: String, toolName: String, input: [String: Any], suggestions: [Any]) {
+        let blocks = Self.blocks(input), summary = Self.summary(input)
+        self.init(id: id, toolName: toolName, input: input, suggestions: suggestions,
+                  title: toolName == "Bash" ? "Allow Claude to run this command?" : "Allow Claude to use \(toolName)?",
+                  reason: blocks.contains { $0.text == summary } ? "" : summary, blocks: blocks)
+    }
 }
 
 /// Drives one `claude -p` process over stream-json, replacing the terminal UI.
