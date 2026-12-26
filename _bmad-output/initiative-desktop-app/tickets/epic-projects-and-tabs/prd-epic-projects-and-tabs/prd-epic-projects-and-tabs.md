@@ -40,6 +40,10 @@ loses nothing.
 **Already in the app:** account, model, effort and project pickers; Claude and Codex chat; one
 terminal per project in the side panel; a warning before quitting while an agent works.
 
+**Built on `main` since this PRD was written (169be51):** started chats come back after a restart,
+show their earlier messages (E01-REQ-09) and continue the same conversation (E01-REQ-11), and
+quitting stops every agent (E01-REQ-29). Found by reading the code, not by running it.
+
 ## Journeys and flows
 ### E01-UJ-1: Two lines of work in one project
 1. Mansour adds `agentpier` to the sidebar and opens it (E01-REQ-01).
@@ -158,8 +162,8 @@ Build in this order.
 | Story | Outcome | Journeys |
 |---|---|---|
 | S1 Projects with tabs | Several projects, each with session and terminal tabs | E01-UJ-1, E01-UJ-2, E01-UJ-4 |
-| S2 Everything comes back | Projects, tabs and unsent text survive any close | E01-UJ-3 |
-| S3 Conversations continue | A restored chat shows its messages and carries on | E01-UJ-3 |
+| S2 Everything comes back | Unstarted tabs, terminal tabs, projects and unsent text also survive any close | E01-UJ-3 |
+| S3 Conversations continue | After a crash, stopped work is marked and leftover agents end; a failed resume offers a new chat | E01-UJ-3 |
 | S4 Suggested replies | Claude's suggestion appears; Tab takes it | E01-UJ-5 |
 
 **Coverage**
@@ -174,9 +178,9 @@ Build in this order.
 | Terminal tab, E01-REQ-06 | S1 |
 | Restore, E01-REQ-07 | S2 |
 | Unsent text, E01-REQ-08 | S2 |
-| Conversation back, E01-REQ-09 | S3 |
+| Conversation back, E01-REQ-09 | Already built; S3 checks it |
 | Stopped notice, E01-REQ-10 | S3 |
-| Continue, E01-REQ-11 | S3 |
+| Continue, E01-REQ-11 | Already built; S3 checks it |
 | Resume fails, E01-REQ-12 | S3 |
 | Damaged state, E01-REQ-13 | S2 |
 | Show, E01-REQ-14 | S4 |
@@ -194,7 +198,7 @@ Build in this order.
 | Close shortcut, E01-REQ-26 | S1 |
 | Side panel terminal, E01-REQ-27 | S1 |
 | Warn while working, E01-REQ-28 | S1 |
-| Stop on quit, E01-REQ-29 | S3 |
+| Stop on quit, E01-REQ-29 | Already built; S3 checks it |
 | Leftover agent, E01-REQ-30 | S3 |
 | Sign-in window, E01-REQ-31 | S1 |
 | Fixed project, E01-REQ-32 | S1 |
@@ -205,6 +209,8 @@ Build in this order.
 | Resume waits for you, INV-7 | S3 |
 
 ## Open questions
-| ID | Question | Owner | Needed | Blocks |
-|---|---|---|---|---|
-| E01-OQ-1 | **Codex messages:** what is the best source for a restored Codex tab, `codex app-server` or its session files? | Technical design | Before S3 | E01-REQ-09 |
+None open.
+
+| ID | Question | Answer |
+|---|---|---|
+| E01-OQ-1 | **Codex messages:** what is the best source for a restored Codex tab, `codex app-server` or its session files? | `codex app-server` (`thread/read`), as `main` already does. Settled 2026-12-26. |
