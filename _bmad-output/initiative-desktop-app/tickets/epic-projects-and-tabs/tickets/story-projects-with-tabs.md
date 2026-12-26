@@ -82,5 +82,5 @@ Verify: Open two projects with a Claude tab, a Codex tab and a terminal tab betw
 
 ## Notes
 
-- Decision: 2026-12-26 — The days log sits in `~/.config/session-composer/`; the builder records its file name here.
+- Decision: 2026-12-26 — The days log sits in `~/.config/session-composer/days.txt`.
 - Open question: Should the cmux launcher open while the desktop app is running? Today it only brings the app to the front, and this story keeps that. Owner: Mansour.

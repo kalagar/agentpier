@@ -42,14 +42,20 @@ final class ComposerModel {
     private(set) var projectsVersion = 0
 
     @ObservationIgnored let store = PreferencesStore()
+    /// Desktop tabs run in the project that owns them, so it cannot be changed.
+    let hasFixedProject: Bool
     @ObservationIgnored var onFinished: ((_ launched: Bool) -> Void)?
     /// Standalone app: start the session in-process instead of via a terminal.
     @ObservationIgnored var onLaunch: ((LaunchRequest) throws -> Void)?
     @ObservationIgnored var onBrowse: (() -> Void)?
 
-    init(agent: AgentID?) {
-        self.agent = agent ?? AgentID.configured(store.data.lastAgent) ?? .fallback
-        if let last = store.data.lastProjectPath {
+    init(agent: AgentID?, project fixed: Project? = nil) {
+        hasFixedProject = fixed != nil
+        let lastHere = fixed.flatMap { [store] in store.data.projectAgents?[$0.path] }
+        self.agent = agent ?? AgentID.configured(lastHere) ?? AgentID.configured(store.data.lastAgent) ?? .fallback
+        if let fixed {
+            project = fixed
+        } else if let last = store.data.lastProjectPath {
             let candidate = Project(path: last, lastOpened: nil, isFavorite: store.isFavorite(last))
             if candidate.exists { project = candidate }
         }
@@ -121,7 +127,8 @@ final class ComposerModel {
     /// Non-nil when the current combination cannot be launched.
     var blockingIssue: String? {
         guard let project else { return "Select a project folder" }
-        if !project.exists { return "\(project.abbreviatedPath) no longer exists" }
+        // A fixed project is checked in `start()`: nothing re-renders this when the folder comes back.
+        if !hasFixedProject, !project.exists { return "\(project.abbreviatedPath) no longer exists" }
         if let model, let catalog, catalog.source != .documented, catalog.model(model) == nil {
             return "\(model) is not in the current \(agent.provider == .codex ? "Codex" : "Claude") model list"
         }
@@ -253,6 +260,10 @@ final class ComposerModel {
     // MARK: Actions
 
     func start() {
+        if hasFixedProject, let project, !project.exists {
+            errorMessage = project.missingText
+            return
+        }
         guard canStart, let project else { return }
         isLaunching = true
         errorMessage = nil

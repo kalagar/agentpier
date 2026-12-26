@@ -1,44 +1,40 @@
 import AppKit
 import Observation
-import SwiftTerm
 import SwiftUI
 
 /// State of the right side panel. Shells live here rather than in the views, so
-/// they keep running while the panel is closed or another session is selected.
+/// they keep running while the panel is closed or another project is selected.
 @MainActor
 @Observable
-final class SidePanel: NSObject, LocalProcessTerminalViewDelegate {
-    var shown = false
+final class SidePanel {
+    var shown = false { didSet { takesFocus = shown } }
+    /// Set by showing the panel or opening a shell, used once. Switching project
+    /// must not move typing from the tab into a shell.
+    @ObservationIgnored var takesFocus = false
     /// One login shell per project folder.
-    private var shells: [String: LocalProcessTerminalView] = [:]
+    private var shells: [String: TerminalProcess] = [:]
 
-    func shell(for directory: String) -> LocalProcessTerminalView? { shells[directory] }
-
-    func openShell(in directory: String) {
-        guard shells[directory] == nil else { return }
-        let view = LocalProcessTerminalView(frame: .zero)
-        view.processDelegate = self
-        view.font = NSFont(name: "JetBrainsMono-Regular", size: 12)
-            ?? .monospacedSystemFont(ofSize: 12, weight: .regular)
-        view.startProcess(executable: ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh",
-                          args: ["-l"], currentDirectory: directory)
-        shells[directory] = view
+    func shell(for project: Project) -> TerminalProcess? {
+        shells[project.path].flatMap { $0.ended ? nil : $0 }
     }
 
-    func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) {}
-    func setTerminalTitle(source: LocalProcessTerminalView, title: String) {}
-    func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
-    func processTerminated(source: TerminalView, exitCode: Int32?) {
-        Task { @MainActor in
-            for (directory, view) in self.shells where view === source { self.shells[directory] = nil }
-        }
+    func openShell(in project: Project) {
+        guard shell(for: project) == nil else { return }
+        shells[project.path] = TerminalProcess.shell(in: project, fontSize: 12)
+        takesFocus = true
     }
+
+    func closeShell(in project: Project) { shells.removeValue(forKey: project.path)?.stop() }
+    func stopAll() { shells.values.forEach { $0.stop() } }
 }
 
-/// The panel's content: a terminal in the selected session's project folder.
+/// The panel's content: a terminal in the selected project's folder.
 struct SidePanelView: View {
     let panel: SidePanel
     let project: Project?
+    let missing: Bool
+    /// Called before a shell opens, to check the folder again.
+    let onCheckFolder: () -> Void
 
     private static let iTerm = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.googlecode.iterm2")
 
@@ -47,22 +43,21 @@ struct SidePanelView: View {
             VStack(spacing: 0) {
                 header(project)
                 Divider()
-                if let shell = panel.shell(for: project.path) {
-                    ShellHost(shell: shell)
+                if let shell = panel.shell(for: project) {
+                    ShellHost(shell: shell) {
+                        defer { panel.takesFocus = false }
+                        return panel.takesFocus
+                    }
                         .id(ObjectIdentifier(shell))
                         .padding(Theme.Space.xxs)
                 } else {
-                    ContentUnavailableView {
-                        Label("Terminal", systemImage: "terminal")
-                    } description: {
-                        Text(project.abbreviatedPath)
-                    } actions: {
-                        Button("Open Terminal") { panel.openShell(in: project.path) }
-                            .buttonStyle(.borderedProminent)
+                    ShellPlaceholder(project: project, missing: missing) {
+                        onCheckFolder()
+                        panel.openShell(in: project)
                     }
-                    .frame(maxHeight: .infinity) // keeps the header at the top
                 }
             }
+            .onChange(of: project.path) { panel.takesFocus = false }
         } else {
             ContentUnavailableView("No project", systemImage: "folder",
                                    description: Text("Select a project to open a terminal."))
@@ -90,20 +85,4 @@ struct SidePanelView: View {
         .padding(.horizontal, Theme.Space.sm)
         .padding(.vertical, Theme.Space.xs)
     }
-}
-
-/// Places an existing terminal view in the panel and gives it keyboard focus.
-private struct ShellHost: NSViewRepresentable {
-    let shell: LocalProcessTerminalView
-
-    func makeNSView(context: Context) -> NSView {
-        let container = NSView()
-        shell.frame = container.bounds
-        shell.autoresizingMask = [.width, .height]
-        container.addSubview(shell)
-        DispatchQueue.main.async { [shell] in shell.window?.makeFirstResponder(shell) }
-        return container
-    }
-
-    func updateNSView(_ view: NSView, context: Context) {}
 }

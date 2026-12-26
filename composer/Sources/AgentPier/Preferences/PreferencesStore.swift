@@ -21,6 +21,8 @@ struct PreferencesData: Codable {
     var agentPreferences: [String: LaunchPreference] = [:]
     /// Last successful choice per (agent, project).
     var projectPreferences: [String: LaunchPreference] = [:]
+    /// Last account used per project. Optional, so files from before it still decode.
+    var projectAgents: [String: AgentID]?
 }
 
 /// Launcher-only state, stored in its own file. Never touches agent settings
@@ -35,18 +37,19 @@ final class PreferencesStore {
 
     private(set) var data: PreferencesData
 
-    init() {
+    init() { data = Self.read() ?? PreferencesData() }
+
+    private static func read() -> PreferencesData? {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        if let raw = try? Data(contentsOf: Self.fileURL),
-           let decoded = try? decoder.decode(PreferencesData.self, from: raw) {
-            data = decoded
-        } else {
-            data = PreferencesData()
-        }
+        guard let raw = try? Data(contentsOf: fileURL) else { return nil }
+        return try? decoder.decode(PreferencesData.self, from: raw)
     }
 
-    private func save() {
+    /// Changes the newest file, not this copy: every open tab has its own store.
+    private func update(_ change: (inout PreferencesData) -> Void) {
+        data = Self.read() ?? data
+        change(&data)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -67,46 +70,48 @@ final class PreferencesStore {
     }
 
     func recordLaunch(agent: AgentID, project: String, preference: LaunchPreference) {
-        data.agentPreferences[agent.rawValue] = preference
-        data.projectPreferences[Self.projectKey(agent, project)] = preference
-        data.lastAgent = agent
-        data.lastProjectPath = project
-        touchRecent(project)
-        save()
+        update { data in
+            data.agentPreferences[agent.rawValue] = preference
+            data.projectPreferences[Self.projectKey(agent, project)] = preference
+            data.projectAgents = (data.projectAgents ?? [:]).merging([project: agent]) { $1 }
+            data.lastAgent = agent
+            data.lastProjectPath = project
+            Self.touchRecent(project, in: &data)
+        }
     }
 
     // MARK: Projects
 
     func rememberSelection(_ path: String) {
-        data.lastProjectPath = path
-        save()
+        update { $0.lastProjectPath = path }
     }
 
-    private func touchRecent(_ path: String) {
+    private static func touchRecent(_ path: String, in data: inout PreferencesData) {
         data.recents.removeAll { $0.path == path }
         data.recents.insert(RecentProject(path: path, lastOpened: Date()), at: 0)
-        if data.recents.count > Self.maxRecents { data.recents.removeLast(data.recents.count - Self.maxRecents) }
+        if data.recents.count > maxRecents { data.recents.removeLast(data.recents.count - maxRecents) }
     }
 
     func addRecent(_ path: String) {
-        touchRecent(path)
-        save()
+        update { Self.touchRecent(path, in: &$0) }
     }
 
     func removeRecent(_ path: String) {
-        data.recents.removeAll { $0.path == path }
-        if data.lastProjectPath == path { data.lastProjectPath = nil }
-        save()
+        update { data in
+            data.recents.removeAll { $0.path == path }
+            if data.lastProjectPath == path { data.lastProjectPath = nil }
+        }
     }
 
     func isFavorite(_ path: String) -> Bool { data.favorites.contains(path) }
 
     func toggleFavorite(_ path: String) {
-        if let index = data.favorites.firstIndex(of: path) {
-            data.favorites.remove(at: index)
-        } else {
-            data.favorites.append(path)
+        update { data in
+            if let index = data.favorites.firstIndex(of: path) {
+                data.favorites.remove(at: index)
+            } else {
+                data.favorites.append(path)
+            }
         }
-        save()
     }
 }

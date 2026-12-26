@@ -127,7 +127,9 @@ final class PromptTextView: NSTextView {
     var onFocusChange: ((Bool) -> Void)?
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+        // Every text view in the window gets this call, those of hidden tabs too.
+        if window?.firstResponder === self,
+           event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
            event.keyCode == 36 || event.keyCode == 76 {
             onSubmit?(); return true
         }
