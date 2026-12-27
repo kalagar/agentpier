@@ -3,7 +3,7 @@ import SwiftUI
 private typealias Palette = Theme.Palette
 
 struct ChatView: View {
-    let chat: any AgentChat
+    let chat: DeferredChat
     let agent: AgentID
     let directory: String
     @Binding var draft: String
@@ -11,6 +11,8 @@ struct ChatView: View {
     /// Opens a new chat when this conversation cannot continue.
     let onNewChat: () -> Void
     @FocusState private var focused: Bool
+    /// How often the window came back, perhaps with a card.
+    @State private var returns = 0
     /// False for sessions hidden behind the selected one.
     @Environment(\.isEnabled) private var active
 
@@ -44,7 +46,7 @@ struct ChatView: View {
                             ApprovalCard(chat: chat, request: request, agent: agent)
                         }
                     }
-                    .id(request.id)
+                    .id(request.shownID)
                 }
                 SuggestionMenu(text: $draft, agent: agent, directory: directory, focused: active && !chat.ended)
                 inputBar
@@ -64,6 +66,34 @@ struct ChatView: View {
         .onAppear(perform: takeFocus)
         .onChange(of: active, takeFocus)
         .onChange(of: chat.approvals.first?.id, focusAfterCard)
+        .task(id: [active ? chat.approvals.first?.shownID : nil, "\(returns)"], cardAppears)
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { change in
+            if let window = change.object as? NSWindow, window.occlusionState.contains(.visible) { cardReturns(in: window) }
+        }
+        // After a dialog or another app, which may have covered the card.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { change in
+            if let window = change.object as? NSWindow { cardReturns(in: window) }
+        }
+    }
+
+    /// Starts the pause before Allow once the card is drawn. A very long card
+    /// blocks the app meanwhile, and presses from that time must not count.
+    @Sendable private func cardAppears() async {
+        chat.cardShown(nil)
+        guard active, let card = chat.approvals.first else { return }
+        var blocked = true
+        while blocked {
+            let start = ContinuousClock.now
+            do { try await Task.sleep(for: .milliseconds(20)) } catch { return }
+            blocked = start.duration(to: .now) > .milliseconds(200)
+        }
+        chat.cardShown(card)
+    }
+
+    private func cardReturns(in window: NSWindow) {
+        guard window.canBecomeMain else { return } // Not for tooltips and menus.
+        chat.cardShown(nil)
+        returns += 1
     }
 
     /// Focusing a field selects its text, and the next key would replace an
@@ -483,19 +513,47 @@ extension String {
     }
 }
 
+/// The answers on a question card, by the key of their question. Typed text and
+/// choices are kept apart, so text that equals a choice stays text.
+struct QuestionAnswers {
+    private(set) var typed: [String: String] = [:]
+    private(set) var chosen: [String: [String]] = [:]
+
+    /// The field also reports text that did not change.
+    mutating func type(_ text: String, for key: String) {
+        guard text != typed[key] ?? "" else { return }
+        typed[key] = text
+        chosen[key] = nil
+    }
+
+    mutating func choose(_ label: String, for key: String, multiple: Bool) {
+        typed[key] = nil
+        let old = multiple ? chosen[key] ?? [] : []
+        chosen[key] = old.contains(label) ? old.filter { $0 != label } : old + [label]
+    }
+
+    /// Nil while there is none.
+    subscript(key: String) -> String? {
+        let text = typed[key] ?? "", answer = text.isEmpty ? (chosen[key] ?? []).joined(separator: ", ") : text
+        return answer.allSatisfy(\.isWhitespace) ? nil : answer
+    }
+}
+
 /// Figma's "Question Card".
 private struct QuestionCard: View {
     let chat: any AgentChat
     let request: ApprovalRequest
     let agent: AgentID
-    @State private var answers: [String: String] = [:]
+    @State private var answers = QuestionAnswers()
     /// The answer field with the cursor, by the key of its question.
     @FocusState private var typing: String?
 
     private var questions: [[String: Any]] { request.input["questions"] as? [[String: Any]] ?? [] }
-    private var complete: Bool {
-        answers.values.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.count >= questions.count
+    private static func key(_ question: [String: Any]) -> String { question["key"] as? String ?? question["question"] as? String ?? "" }
+    private var given: [String: String] {
+        Dictionary(questions.compactMap { question in answers[Self.key(question)].map { (Self.key(question), $0) } }) { $1 }
     }
+    private var complete: Bool { questions.allSatisfy { answers[Self.key($0)] != nil } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
@@ -513,7 +571,7 @@ private struct QuestionCard: View {
                 Spacer()
                 Button("Skip") { chat.deny(request) }
                     .buttonStyle(AccountButtonStyle(agent: agent, secondary: true, height: 32))
-                Button("Answer") { chat.allow(request, always: false, answers: answers) }
+                Button("Answer") { chat.allow(request, always: false, answers: given) }
                     .buttonStyle(AccountButtonStyle(agent: agent, height: 32))
                     .disabled(!complete)
                     .opacity(complete ? 1 : 0.5)
@@ -527,32 +585,28 @@ private struct QuestionCard: View {
     @ViewBuilder
     private func questionView(_ question: [String: Any]) -> some View {
         let title = question["question"] as? String ?? ""
-        let key = question["key"] as? String ?? title
+        let key = Self.key(question)
         let multiple = question["multiSelect"] as? Bool ?? false
         let options = question["options"] as? [[String: Any]] ?? []
-        let labels = options.compactMap { $0["label"] as? String }
-        let answer = answers[key] ?? ""
-        let chosen = multiple ? answer.components(separatedBy: ", ").filter { !$0.isEmpty } : [answer]
+        let chosen = answers.chosen[key] ?? []
 
         Text(title)
             .font(Theme.Typeface.heading)
             .foregroundStyle(Palette.textPrimary)
             .fixedSize(horizontal: false, vertical: true)
-        if !labels.isEmpty {
+        if !options.isEmpty {
             VStack(spacing: Theme.Space.xs) {
                 ForEach(Array(options.enumerated()), id: \.offset) { _, option in
                     if let label = option["label"] as? String {
                         OptionRow(title: label, description: option["description"] as? String ?? "",
                                   selected: chosen.contains(label), multiple: multiple, accent: agent.accent) {
-                            if !multiple { answers[key] = label; return }
-                            let next = chosen.contains(label) ? chosen.filter { $0 != label } : chosen + [label]
-                            answers[key] = next.joined(separator: ", ")
+                            answers.choose(label, for: key, multiple: multiple)
                         }
                     }
                 }
             }
         }
-        let field = Binding(get: { labels.contains(where: chosen.contains) ? "" : answers[key] ?? "" }, set: { answers[key] = $0 })
+        let field = Binding(get: { answers.typed[key] ?? "" }, set: { answers.type($0, for: key) })
         TextField("Your own answer", text: field,
                   prompt: Text("Or type your own answer").foregroundStyle(Palette.textPlaceholder))
             .textFieldStyle(.plain)

@@ -25,7 +25,8 @@ enum AccountRegistry {
     static let configURL = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent(".config/cmux-kit/accounts.json")
 
-    static let accounts: [AccountConfig] = {
+    /// Changed only by the self-check.
+    nonisolated(unsafe) static var accounts: [AccountConfig] = {
         struct File: Codable { var accounts: [AccountConfig] }
         if let data = try? Data(contentsOf: configURL),
            let file = try? JSONDecoder().decode(File.self, from: data) {

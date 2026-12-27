@@ -166,7 +166,8 @@ final class CodexChat: AgentChat {
         guard let connection, !connection.closing else { return updateBusy() }
         guard !connection.stopping else { return }
         connection.stopping = true
-        guard connection.ready else { return finishStop(connection) }
+        // Nothing to interrupt: at most subagents work, and they end with Codex.
+        guard connection.ready, currentTurn != nil || outbox.contains(where: { $0.state == .sent }) else { return finishStop(connection) }
         interruptTurn(on: connection)
         after(.milliseconds(1500)) { [weak self] in
             if !connection.closing { self?.finishStop(connection) }
@@ -183,7 +184,8 @@ final class CodexChat: AgentChat {
     }
 
     func allow(_ request: ApprovalRequest, always: Bool, answers: [String: String]?) {
-        guard let ask = asks.first(where: { $0.card.id == request.id }) else { return }
+        // Not what a changed card showed before.
+        guard let ask = asks.first(where: { $0.card.shownID == request.shownID }) else { return }
         guard ask.card.isQuestion else {
             close { $0.card.id == request.id }
             if let number = ask.number {
@@ -237,9 +239,11 @@ final class CodexChat: AgentChat {
     // MARK: State
 
     private func updateBusy() {
-        let working = currentTurn != nil || outbox.contains { $0.state != .accepted }
+        let working = currentTurn != nil || subagentsWork || outbox.contains { $0.state != .accepted }
         if turn.busy != working { turn.busy = working }
     }
+
+    private var subagentsWork: Bool { connection.map { !$0.closing && !$0.subagentTurns.isEmpty } ?? false }
 
     private func notice(_ text: String) { items.append(ChatItem(kind: .notice, text: text)) }
 
@@ -316,6 +320,8 @@ final class CodexChat: AgentChat {
         var fileChanges: [String: [[String: Any]]] = [:]
         /// Codex has announced the current turn; before that it cannot be interrupted.
         var turnStarted = false
+        /// The running turns of subagents, by thread. They can outlive the main turn.
+        var subagentTurns: [String: String] = [:]
         var stopping = false
         private(set) var closing = false
 
@@ -430,11 +436,12 @@ final class CodexChat: AgentChat {
         connection.close()
         self.connection = nil
         if ended { return }
+        let asking = !asks.isEmpty
         close()
         if connection.stopping, !expected {
             finishStop(connection)
-        } else if !expected, busy {
-            fail(connection.reason ?? "Codex stopped before finishing.")
+        } else if !expected, busy || asking {
+            fail(connection.reason ?? (busy ? "Codex stopped before finishing." : "Codex stopped while it waited for your answer."))
         }
         if !outbox.isEmpty { connect() } // Sent while the old process ended.
     }
@@ -454,7 +461,7 @@ final class CodexChat: AgentChat {
         after(Self.replyTimeout) { [weak self] in
             guard let self, connection.requests[id] != nil, !connection.closing else { return }
             // A slow reply must not end a turn that runs, so look again later.
-            if self.currentTurn != nil { return self.expectReply(to: id, on: connection) }
+            if self.currentTurn != nil || self.subagentsWork { return self.expectReply(to: id, on: connection) }
             self.fail("Codex did not answer.")
         }
     }
@@ -499,6 +506,7 @@ final class CodexChat: AgentChat {
                 asked(method, number, params, connection)
             } else {
                 followRequests(method, params, connection)
+                followSubagents(method, params, connection)
                 // Subagents have their own threads, which stay hidden.
                 if let threadID, params["threadId"] as? String == threadID { notified(method, params, connection) }
             }
@@ -518,6 +526,18 @@ final class CodexChat: AgentChat {
             respond(number, request.deny)
             notice(request.refusal)
         }
+    }
+
+    /// Codex reports a subagent's turns like its own, with the subagent's thread.
+    private func followSubagents(_ method: String, _ params: [String: Any], _ connection: Connection) {
+        guard let threadID, let thread = params["threadId"] as? String, thread != threadID else { return }
+        let turn = (params["turn"] as? [String: Any])?["id"] as? String
+        switch method {
+        case "turn/started": connection.subagentTurns[thread] = turn
+        case "turn/completed" where connection.subagentTurns[thread] == turn: connection.subagentTurns[thread] = nil
+        default: return
+        }
+        updateBusy()
     }
 
     /// Changes and ends of open requests, also of those from subagents.
@@ -541,7 +561,8 @@ final class CodexChat: AgentChat {
             connection.fileChanges[key] = changes
             for ask in asks where ask.request.isFileChange && CodexRequest.itemKey(ask.request.params) == key {
                 let request = CodexRequest(ask.request.method, ask.request.params, changes: changes, card: ask.card.id)
-                if let card = request.card, let index = asks.firstIndex(where: { $0.card.id == card.id }) {
+                if var card = request.card, let index = asks.firstIndex(where: { $0.card.id == card.id }) {
+                    card.version = ask.card.version + (card.blocks == ask.card.blocks ? 0 : 1)
                     asks[index].request = request
                     asks[index].card = card
                 } else {
@@ -631,6 +652,8 @@ final class CodexChat: AgentChat {
             guard let id = (params["turn"] as? [String: Any])?["id"] as? String, id != lastTurn else { return }
             currentTurn = id
             connection.turnStarted = true
+            // A subagent may have kept the tab working since a turn that failed.
+            if !connection.stopping { turn.stopped = false }
             connection.errorTail = "" // Nothing from before explains a later end.
             if connection.stopping { interruptTurn(on: connection) }
             updateBusy()
@@ -688,7 +711,7 @@ final class CodexChat: AgentChat {
                 currentTurn = nil
                 outbox.removeAll { $0.state == .accepted }
             } else {
-                if status == "interrupted" { turn.stopped = true }
+                turn.stopped = true
                 endTurn()
                 // Codex forgets messages that the turn did not get to.
                 giveBack { $0.state == .accepted }

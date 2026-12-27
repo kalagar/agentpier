@@ -22,7 +22,7 @@ struct ChatItem: Identifiable {
 /// A tool call (or a question) waiting for the user's answer.
 struct ApprovalRequest: Identifiable {
     /// A box on the card: a command, a file, or some access.
-    struct Block {
+    struct Block: Equatable {
         enum Kind { case plain, added, removed, markdown }
         var label = ""
         var text: String
@@ -37,6 +37,10 @@ struct ApprovalRequest: Identifiable {
     var reason = ""
     var folder = ""
     var blocks: [Block] = []
+    /// Counts changes of the content while the card is open.
+    var version = 0
+    /// Names exactly what the card shows.
+    var shownID: String { "\(id)/\(version)" }
 
     /// A question has `questions` in its input instead of blocks. Each has a
     /// `question`, `options`, and for Codex a `key` for its answer.
