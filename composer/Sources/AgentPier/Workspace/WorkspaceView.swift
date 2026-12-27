@@ -278,32 +278,43 @@ private struct ProjectItem: View {
 
 /// The selected project's tabs, which share the width, and the menu that opens
 /// a new one.
-private struct TabRow: View {
+struct TabRow: View {
     let store: SessionStore
     let project: Project
     let onNewSession: () -> Void
     let onNewTerminal: () -> Void
     let onClose: (Session) -> Void
     @State private var width: CGFloat = 0
-    /// Narrower tabs would hide their title; the row scrolls instead.
-    private var minTabWidth: CGFloat { 170.zoomed }
+
+    /// Equal widths that fill the strip, until the tabs would get too narrow and the strip scrolls.
+    static func tabWidth(strip: CGFloat, count: Int) -> CGFloat {
+        let gaps = Theme.Space.xxs * CGFloat(count - 1)
+        return max(min(140.zoomed, strip), (strip - gaps) / CGFloat(max(count, 1)))
+    }
 
     var body: some View {
         let tabs = store.tabs(of: project)
         HStack(spacing: 0) {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal) {
-                    HStack(spacing: 0) {
-                        ForEach(tabs) { tab($0).frame(width: max(min(minTabWidth, width), width / CGFloat(tabs.count))) }
+                    HStack(spacing: Theme.Space.xxs) {
+                        ForEach(tabs) { session in
+                            TabBox(session: session, state: store.state(of: session), selected: session.id == store.selected?.id,
+                                   onSelect: { store.select(session) }, onClose: { onClose(session) })
+                                .frame(width: Self.tabWidth(strip: width, count: tabs.count))
+                                .id(session.id)
+                        }
                     }
+                    .frame(maxHeight: .infinity)
                 }
                 .scrollIndicators(.never)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-                .onChange(of: [store.selected?.id.uuidString, "\(width) \(minTabWidth)"], initial: true) {
+                .onChange(of: [store.selected?.id.uuidString, "\(width) \(Zoom.shared.percent)"], initial: true) {
                     // Once the new tab has its place.
                     DispatchQueue.main.async { if let id = store.selected?.id { proxy.scrollTo(id) } }
                 }
             }
+            .padding(.leading, Theme.Space.sm)
             Menu("New Tab", systemImage: "plus") {
                 Button("New Chat (⌘N)", action: onNewSession)
                 Button("New Terminal (⌘T)", action: onNewTerminal)
@@ -319,72 +330,163 @@ private struct TabRow: View {
         .frame(height: 46.zoomed)
         .background(Theme.Palette.windowBackground)
     }
-
-    private func tab(_ session: Session) -> some View {
-        let selected = session.id == store.selected?.id
-        let accent = session.accent
-        return HStack(spacing: Theme.Space.xxs) {
-            Button { store.select(session) } label: {
-                SessionRow(session: session, state: store.state(of: session), selected: selected)
-                    .padding(.leading, 20.zoomed) // as wide as the close button, so the name is centred
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityAddTraits(selected ? .isSelected : [])
-            Button("Close Tab", systemImage: "xmark") { onClose(session) }
-                .labelStyle(.iconOnly)
-                .imageScale(.small)
-                .foregroundStyle(Theme.Palette.textSecondary)
-                .frame(width: 16.zoomed, height: 24.zoomed)
-                .contentShape(Rectangle())
-                .help(selected ? "Close Tab (⌘W)" : "Close Tab")
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, Theme.Space.xs)
-        .background(selected ? accent.opacity(Theme.Tint.activeTab) : .clear)
-        .overlay(alignment: .bottom) { if selected { accent.frame(height: 2.zoomed) } }
-        .contextMenu { Button("Close Tab") { onClose(session) } }
-        .id(session.id)
-    }
 }
 
-/// One tab: its account, and once started its title and what the agent is doing.
-private struct SessionRow: View {
+/// Figma's "Tab": the logo in the account's colour, the title, and once
+/// started what the agent is doing.
+struct TabBox: View {
     let session: Session
     let state: TabState
     let selected: Bool
+    let onSelect: () -> Void
+    let onClose: () -> Void
+    @State private var hovered = false
+
+    private var dimmed: Bool { !session.isTerminal && state == .stopped && !selected }
+    private var fill: Color {
+        selected ? Theme.Palette.selection : hovered ? Theme.Palette.hover : Theme.Palette.elevated
+    }
+    private var border: Color {
+        session.isTerminal ? Theme.Palette.border : session.accent.opacity(selected ? 1 : Theme.Tint.tabBorder)
+    }
 
     var body: some View {
-        HStack(spacing: Theme.Space.xs) {
-            if session.isTerminal {
-                Image(systemName: "terminal").foregroundStyle(Theme.Palette.textSecondary)
-            } else {
-                Circle().fill(state == .stopped ? Theme.Palette.textMuted : session.accent)
-                    .frame(width: 8.zoomed, height: 8.zoomed)
-            }
-            VStack(alignment: .leading, spacing: 1.zoomed) {
-                Text(session.title)
-                    .font(Theme.Typeface.bodyMedium)
-                    .lineLimit(1)
-                    .foregroundStyle(selected ? Theme.Palette.textPrimary : Theme.Palette.textSecondary)
-                if !session.isNew {
-                    HStack(spacing: Theme.Space.xxs) {
-                        if let shell = session.shellState {
-                            Text(shell)
-                        } else {
-                            StateLabel(state: state).layoutPriority(1)
-                            Text("·")
-                            Text(session.agent.label).lineLimit(1)
-                        }
-                    }
-                    .font(Theme.Typeface.caption)
-                    .foregroundStyle(Theme.Palette.textSecondary)
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.control)
+        HStack(spacing: 0) {
+            Button(action: onSelect) {
+                HStack(spacing: Theme.Space.xs) {
+                    icon.frame(width: 14.zoomed, height: 14.zoomed)
+                    content
                 }
+                .padding(.leading, Theme.Space.sm)
+                .padding(.trailing, Theme.Space.xs)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
+            .help(session.shellState.map { "\(session.project.abbreviatedPath)\n\($0)" }
+                  ?? "\(session.title)\n\(session.agent.label) · \(session.choices)")
+            .accessibilityLabel(Self.spokenLabel(session, state))
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(Theme.font(11))
+                    .foregroundStyle(Theme.Palette.textSecondary)
+                    .frame(width: 14.zoomed)
+                    .padding(.trailing, Theme.Space.sm)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Close Tab")
+            .help(selected ? "Close Tab (⌘W)" : "Close Tab")
         }
-        .help(session.isTerminal ? session.project.abbreviatedPath
-              : "\(session.title)\n\(session.agent.label) · \(session.choices)")
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.plain)
+        .frame(height: 32.zoomed)
+        .background(fill, in: shape)
+        .overlay(shape.strokeBorder(border))
+        .overlay(MiddleClick(action: onClose))
+        .onHover { hovered = $0 }
+        .contextMenu { Button("Close Tab", action: onClose) }
+    }
+
+    @ViewBuilder
+    private var icon: some View {
+        if session.isTerminal {
+            Image(systemName: "terminal").font(Theme.font(12)).foregroundStyle(Theme.Palette.textSecondary)
+        } else {
+            BrandGlyph(mark: session.agent.mark, color: session.accent, size: 14).opacity(dimmed ? 0.6 : 1)
+        }
+    }
+
+    /// The state's word goes before the title gets shorter than 120 points; its icon stays.
+    private var content: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Theme.Space.xs) { title; status(word: true) }
+            HStack(spacing: Theme.Space.xs) { title.frame(idealWidth: 120.zoomed, maxWidth: .infinity, alignment: .leading); status(word: true) }
+            HStack(spacing: Theme.Space.xs) { title; status(word: false) }
+        }
+    }
+
+    private var title: some View {
+        Text(session.title)
+            .font(state == .needsYou ? Theme.Typeface.controlSemibold : Theme.Typeface.control)
+            .lineLimit(1)
+            .foregroundStyle(dimmed ? Theme.Palette.textMuted : Theme.Palette.textPrimary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func status(word: Bool) -> some View {
+        if let shell = session.shellState {
+            if word { Text(shell).font(Theme.Typeface.secondary).foregroundStyle(Theme.Palette.textMuted).fixedSize() }
+        } else if !session.isNew, state != .idle {
+            HStack(spacing: 6.zoomed) {
+                StateIcon(state: state)
+                    .foregroundStyle(state == .finished ? Theme.Palette.success : statusColour)
+                    .frame(width: 13.zoomed, height: 13.zoomed)
+                if word { Text(state.rawValue).fontWeight(state == .needsYou ? .semibold : .regular) }
+            }
+            .font(Theme.Typeface.secondary)
+            .foregroundStyle(statusColour)
+            .fixedSize()
+        }
+    }
+
+    private var statusColour: Color {
+        state == .needsYou ? Theme.Palette.warning : dimmed ? Theme.Palette.textMuted : Theme.Palette.textSecondary
+    }
+
+    /// For VoiceOver: also what the tab has no room for, or leaves out.
+    static func spokenLabel(_ session: Session, _ state: TabState) -> String {
+        if let shell = session.shellState { return "\(session.title), \(shell)" }
+        // Without a message, the account is the title.
+        let account = session.title == session.agent.label ? [] : [session.agent.label]
+        return ([session.title, state.rawValue] + account).joined(separator: ", ")
+    }
+}
+
+/// Takes only clicks with the middle mouse button; everything else reaches the
+/// views below.
+private struct MiddleClick: NSViewRepresentable {
+    let action: () -> Void
+
+    final class ClickView: NSView {
+        var action: () -> Void = {}
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            guard let event = NSApp.currentEvent, [.otherMouseDown, .otherMouseUp].contains(event.type),
+                  event.buttonNumber == 2 else { return nil }
+            return super.hitTest(point)
+        }
+
+        // Without this, the click would go on to the views behind.
+        override func otherMouseDown(with event: NSEvent) {}
+
+        override func otherMouseUp(with event: NSEvent) {
+            guard event.buttonNumber == 2, bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
+            action()
+        }
+    }
+
+    func makeNSView(context: Context) -> ClickView {
+        let view = ClickView()
+        view.setAccessibilityElement(false)
+        return view
+    }
+
+    func updateNSView(_ view: ClickView, context: Context) { view.action = action }
+}
+
+struct StateIcon: View {
+    let state: TabState
+
+    var body: some View {
+        switch state {
+        case .working: ProgressView().controlSize(.mini).zoomedControl()
+        case .needsYou: Image(systemName: "exclamationmark.circle.fill")
+        case .finished: Image(systemName: "checkmark.circle.fill")
+        case .stopped: Image(systemName: "stop.circle")
+        case .idle: EmptyView()
+        }
     }
 }
 
@@ -394,13 +496,7 @@ struct StateLabel: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.xxs) {
-            switch state {
-            case .working: ProgressView().controlSize(.mini).zoomedControl()
-            case .needsYou: Image(systemName: "exclamationmark.circle.fill")
-            case .finished: Image(systemName: "checkmark.circle.fill")
-            case .stopped: Image(systemName: "stop.circle")
-            case .idle: EmptyView()
-            }
+            StateIcon(state: state)
             Text(state.rawValue).lineLimit(1).fontWeight(state == .needsYou ? .semibold : .regular)
         }
         .foregroundStyle(state == .needsYou ? Theme.Palette.warning

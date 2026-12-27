@@ -71,6 +71,7 @@ extension SessionHistory {
             checkWorkspace()
             checkPastTabs()
             checkSearch()
+            checkTabStrip()
             checkProviders()
             checkRecall()
             checkAttachments()
@@ -230,7 +231,7 @@ extension SessionHistory {
         checkFirstMessage(in: a)
     }
 
-    private final class Fake: AgentChat {
+    final class Fake: AgentChat {
         var items: [ChatItem] = [], approvals: [ApprovalRequest] = [], turn = TurnState()
         var ended = false, sessionID: String?, answered = false
         var onResumeFailed: ((ResumeFailure) -> Void)?

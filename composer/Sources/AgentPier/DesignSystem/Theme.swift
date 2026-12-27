@@ -56,7 +56,8 @@ enum Theme {
     /// How strongly the account's colour shows on neutral surfaces.
     enum Tint {
         static let glow = 0.105
-        static let activeTab = 0.11
+        /// The border of a tab that is not selected.
+        static let tabBorder = 0.55
         static let composerBorder = 0.58
         /// Figma has 0.12, where purple effort text has a contrast below 4.5.
         static let effort = 0.09
@@ -102,6 +103,7 @@ enum Theme {
         static var heading: Font { .system(size: 14.zoomed, weight: .semibold) }
         static var control: Font { .system(size: 13.zoomed, weight: .regular) }
         static var controlMedium: Font { .system(size: 13.zoomed, weight: .medium) }
+        static var controlSemibold: Font { .system(size: 13.zoomed, weight: .semibold) }
         static var secondary: Font { .system(size: 12.zoomed, weight: .regular) }
         static var caption: Font { .system(size: 11.zoomed, weight: .regular) }
         static var sectionLabel: Font { .system(size: 11.zoomed, weight: .medium) }
