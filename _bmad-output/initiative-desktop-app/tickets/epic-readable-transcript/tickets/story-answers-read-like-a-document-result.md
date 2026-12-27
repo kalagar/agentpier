@@ -1,7 +1,7 @@
 ---
 title: "Answers read like a document"
 ticket: 1
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "0f89e976091b0f643ac54e2b759502be448ae284"
@@ -40,6 +40,8 @@ Paths are under `composer/Sources/AgentPier/Workspace/`.
 | OKR-1 | none | Mansour's daily tally | NOT VERIFIED |
 
 Also NOT VERIFIED: real Claude and Codex answers, VoiceOver.
+
+Accepted: 2026-12-27 — Mansour tried the installed build, reported "it works" and asked to ship it. The items marked NOT VERIFIED stay open.
 
 ## Speed
 
