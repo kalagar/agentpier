@@ -45,6 +45,15 @@ okrs = ["OKR-1"]
 after = [{ epic = 2, needs = "the Codex connection, for the second story only" }]
 
 [[epic]]
+id = 7
+slug = "epic-side-panel"
+title = "Side panel"
+description = "Each chat has its own side panel tabs for terminals, changes, pages and side chats, and the main area holds only chats."
+covers = ["CAP-2", "CAP-8"]
+okrs = ["OKR-1", "OKR-2"]
+after = [{ epic = 1, needs = "session tabs and their restore" }, { epic = 3, needs = "the search palette, for the first story" }, { epic = 5, needs = "the diffs of the edit cards, for the second story" }, { epic = 2, needs = "the Codex connection, for the last story" }]
+
+[[epic]]
 id = 6
 slug = "epic-copilot-accounts"
 title = "Copilot accounts"
@@ -52,3 +61,12 @@ description = "A Copilot account is chosen and used like any other account."
 covers = ["CAP-7"]
 okrs = []
 after = [{ epic = 2, needs = "Claude and Codex being equal" }, { epic = 3, needs = "the conversation list and search, for the last story only" }]
+
+[[epic]]
+id = 8
+slug = "epic-agent-browser"
+title = "The agent uses the browser"
+description = "The agent sees and clicks the page in a browser tab, under its own permission rules."
+covers = ["CAP-9"]
+okrs = []
+after = [{ epic = 7, needs = "the browser tab" }]

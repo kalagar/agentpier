@@ -115,6 +115,7 @@ Mansour returns to any past conversation of a project from inside AgentPier (OKR
 - Decision: 2026-12-26 — Two stories, the lists first, because the search needs the code that reads them.
 - Decision: 2026-12-27 — A conversation has one tab, and a click on it again selects that tab. So open conversations stay under "Earlier". This replaces the rule in "Past conversations in each project" that left them out.
 - Decision: 2026-12-27 — The epic is done, accepted with open items. Four checks with real agents, a slow list and the launcher are still to do; they are in the retrospective and in `deferred-work.md`. Confirmed by Mansour.
+- Decision: 2026-12-27 — Once "Terminals move into side panel tabs" (7.1) is built, "New terminal" in the search palette opens a terminal in the side panel, not a main tab.
 - Known limit: AgentPier cannot tell reliably that a conversation is open in another app. Two apps would then write to one conversation.
 - Checked on this Mac, 2026-12-26: 1,863 Claude conversations, most of them from the Claude desktop app, and about 1,000 from Codex. Reading only the start and end of the 1,853 files of the first Claude account took 1.5 s; about 96% have a title there. Listing Codex took 2 to 6 s.
 - Checked: Codex leaves out conversations made with `codex exec` unless asked for them. AgentPier's own Codex chats are such conversations, so it must ask.

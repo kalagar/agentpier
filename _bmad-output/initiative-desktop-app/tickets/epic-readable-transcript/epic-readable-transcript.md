@@ -83,7 +83,7 @@ Mansour reads long answers and reviews edits in the chat, without opening anothe
 
 ## Boundaries
 
-- Non-goal: the Changes panel in the right sidebar.
+- Non-goal: the Changes panel in the right sidebar; owner: epic-side-panel.
 - Non-goal: editing, reverting or approving a change from its card.
 - Non-goal: formatting of Mansour's own messages; they stay as typed.
 - Non-goal: test totals such as "18 passed" on a command card.
@@ -104,6 +104,7 @@ Mansour reads long answers and reviews edits in the chat, without opening anothe
 
 - Decision: 2026-12-26 — Figma is the source of truth for all UI and UX. Stated by Mansour.
 - Decision: 2026-12-26 — The Changes panel stays out, although Figma draws it. The parent PRD keeps new right sidebar panels for later, until there is a concrete need.
+- Decision: 2026-12-27 — Mansour now wants it. It becomes the changes tab of epic-side-panel (7.2), which replaces the decision above. This epic stays as it is.
 - Decision: 2026-12-26 — A diff longer than 20 lines starts shortened. Figma draws only short diffs.
 - Decision: 2026-12-26 — A command card says "Done" where Figma shows "18 passed", because the agents do not report test totals.
 - Decision: 2026-12-26 — S2 waits for "Codex answers live" (2.1), which brings the Codex connection that carries diffs.

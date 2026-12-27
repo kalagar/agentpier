@@ -1,0 +1,66 @@
+# Stories in build order. `id` is permanent.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Terminals move into side panel tabs"
+description = "Each chat has its own row of side panel tabs, and terminals open only there. The tabs come back after a restart, and the main area holds only chats."
+verify = "In a chat open three terminals, start a long command, switch to a second chat and back, then force-quit and reopen: the tabs are back, and the main area has no terminal."
+covers = ["E07-REQ-01", "E07-REQ-02", "E07-REQ-03", "E07-REQ-04", "E07-REQ-05", "E07-REQ-06", "E07-REQ-07", "E07-REQ-08", "E07-REQ-09", "E07-REQ-10", "E07-REQ-11", "E07-REQ-12", "E07-REQ-21", "E07-REQ-20", "E07-REQ-27", "E07-REQ-25", "E07-REQ-24"]
+okrs = ["OKR-1", "OKR-2"]
+invariants = ["INV-1", "INV-4", "INV-5", "INV-6", "INV-7"]
+context = ["_bmad-output/initiative-desktop-app/tickets/epic-side-panel/prd-epic-side-panel/prd-epic-side-panel.md"]
+references = ["design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=1-1740", "design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=54-1942"]
+after = ["1.2", "3.2"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "See this chat's edits"
+description = "A changes tab lists each file that the agent of its chat edited, with the diff."
+verify = "Ask Claude and Codex to change two files, open a changes tab, and see both diffs and nothing that you changed by hand."
+covers = ["E07-REQ-17"]
+okrs = ["OKR-1"]
+invariants = ["INV-5"]
+context = ["_bmad-output/initiative-desktop-app/tickets/epic-side-panel/prd-epic-side-panel/prd-epic-side-panel.md"]
+references = ["design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=1-986"]
+after = [1, "5.2"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Look at a page beside the chat"
+description = "A browser tab shows the page at the address that Mansour enters, such as a local app."
+verify = "Start a local web server, open its address in a browser tab, then stop the server and load the page again."
+covers = ["E07-REQ-18", "E07-REQ-19"]
+okrs = ["OKR-1"]
+invariants = ["INV-5"]
+context = ["_bmad-output/initiative-desktop-app/tickets/epic-side-panel/prd-epic-side-panel/prd-epic-side-panel.md"]
+references = ["design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=1-1740"]
+after = [2]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Ask on the side"
+description = "A side chat answers questions about its main chat without adding to it or stopping its agent."
+verify = "While the agent works, ask in a side chat about the conversation; the answer appears there, and the main chat gets nothing new."
+covers = ["E07-REQ-13", "E07-REQ-14", "E07-REQ-15", "E07-REQ-16", "E07-REQ-22", "E07-REQ-23", "E07-REQ-26"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-5", "INV-6", "INV-7"]
+context = ["_bmad-output/initiative-desktop-app/tickets/epic-side-panel/prd-epic-side-panel/prd-epic-side-panel.md"]
+references = ["design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=45-1749"]
+after = [3, "2.1"]
+hitl = false
+risk = "high"
+refine = true
+unknown = "The approved /btw story discards side questions on close and keeps one list per chat; the side panel PRD restores tabs and allows several side chats. Which rules count?"

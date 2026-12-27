@@ -4,7 +4,7 @@ template: prd
 version: 1.5.0
 status: final
 created: "2026-12-26"
-updated: "2026-12-26"
+updated: "2026-12-27"
 sources:
   - ../research-desktop-ux.md
   - ../../../README.md
@@ -34,8 +34,8 @@ a new product. They want it as close as possible to the official Claude and Code
 
 | ID | Measure | Today | Passable | Good | Excellent | Measured by | Epics |
 |---|---|---|---|---|---|---|---|
-| OKR-1 | **Daily driver:** working days in a row with all Claude and Codex work done in AgentPier | Not measured | 5 | 10 | 30 | A daily tally by Mansour, read weekly | E01–E05 |
-| OKR-2 | **Nothing lost:** tabs or conversations lost after an accidental close, over the same days | Every tab is lost; conversations survive only in the CLIs' own files | 0 | 0 | 0 | Same tally, plus a forced quit before each release | E01, E03 |
+| OKR-1 | **Daily driver:** working days in a row with all Claude and Codex work done in AgentPier | Not measured | 5 | 10 | 30 | A daily tally by Mansour, read weekly | E01–E05, E07 |
+| OKR-2 | **Nothing lost:** tabs or conversations lost after an accidental close, over the same days | Every tab is lost; conversations survive only in the CLIs' own files | 0 | 0 | 0 | Same tally, plus a forced quit before each release | E01, E03, E07 |
 
 Counter-metric for OKR-1: times a session had to move to a plain terminal because the chat
 could not do something.
@@ -44,7 +44,8 @@ could not do something.
 **In now**
 
 - Project folders in the sidebar, each with several tabs.
-- A tab is an agent session or a terminal.
+- A main tab is an agent session.
+- Each chat has a side panel with any number of tabs: side chat, terminal, changes, browser or MCP.
 - Account, model and effort chosen per chat.
 - Claude and Codex treated equally, with personal and work accounts.
 - Resume after the app closes, and history of past sessions.
@@ -55,7 +56,7 @@ could not do something.
 
 - Agents that keep running after the app closes: if stop and resume proves too disruptive.
 - GitHub Copilot accounts: once Claude and Codex are equal.
-- New right sidebar panels, such as a list of changes: when Mansour has a concrete need.
+- An agent that sees and controls the built-in browser: after the side panel (E08).
 
 **Never**
 
@@ -90,7 +91,8 @@ Decided for this work:
 |---|---|---|
 | Account | One sign-in for a provider, personal or work | `accounts.json`; the login stays with the CLI |
 | Project | A folder on this Mac | AgentPier |
-| Tab | One open place in a project: a session or a terminal | AgentPier |
+| Tab | One open session in a project, in the main area | AgentPier |
+| Side panel tab | One side chat, terminal, changes view, browser or MCP list beside a chat; it belongs to that chat | AgentPier |
 | Session | One conversation, tied to an account, model and effort | The provider's CLI |
 
 | Seam | What crosses | Other side |
@@ -107,21 +109,23 @@ Decided for this work:
 - **UJ-3 — Switch projects:** They open project B in the sidebar. Projects A and B each keep
   their own tabs, and they move between them (E01).
 - **UJ-4 — Closed by accident:** They reopen the app and continue where they left off (E01, E03).
-- **UJ-5 — Into the shell:** They open the project folder in a good-looking terminal (E01).
+- **UJ-5 — Into the shell:** They open a good-looking terminal beside the chat (E01, E07).
 
 ## Capabilities Matrix
 | ID | Capability | Owning Epics | OKRs Moved |
 |---|---|---|---|
 | CAP-1 | Work in several projects, each with its own tabs | E01 | OKR-1, OKR-2 |
-| CAP-2 | Use a terminal beside the agent | E01 | OKR-1 |
+| CAP-2 | Use a terminal beside the agent | E01, E07 | OKR-1 |
 | CAP-3 | Use Codex as fully as Claude | E02 | OKR-1 |
 | CAP-4 | Return to any past conversation | E01, E03 | OKR-1, OKR-2 |
 | CAP-5 | Write the next message with less typing | E01, E04 | OKR-1 |
 | CAP-6 | Read long answers and changes comfortably | E05 | OKR-1 |
 | CAP-7 | Use a Copilot account | E06 | None yet |
+| CAP-8 | Ask, check edits and view pages beside a chat | E07 | OKR-1, OKR-2 |
+| CAP-9 | Let the agent use the built-in browser | E08 | None yet |
 
 ## Epic map
-Build in this order. **E01 is first:** everything else sits inside it, and every journey
+Build in this order: E01 to E05, then E07, then E06. The place of E08 is not decided. **E01 is first:** everything else sits inside it, and every journey
 starts there.
 
 ### E01: Projects and tabs
@@ -172,6 +176,19 @@ Saved for this epic:
 
 Saved for this epic:
 - Settings are fixed when Copilot's server starts, so each tab may need its own process.
+
+### E07: Side panel
+- **Owns:** CAP-8, and the rest of CAP-2.
+- **Delivers:** side panel tabs for each chat: side chat, terminal, changes and browser, any number of each. Terminals leave the main area. The MCP list joins as one more type through its own backlog story.
+- **Check:** two chats each keep their own side panel tabs, with a terminal still running in the one that is not selected.
+- **Moves:** OKR-1, OKR-2. **Needs:** E01's tabs, E02 for side chats in Codex, and E05's diffs for the changes tab.
+- **Details:** [Side panel PRD](../tickets/epic-side-panel/prd-epic-side-panel/prd-epic-side-panel.md).
+
+### E08: The agent uses the browser
+- **Owns:** CAP-9.
+- **Delivers:** the agent sees and clicks the page in a browser tab, under its own permission rules.
+- **Check:** not defined yet.
+- **Moves:** none yet. **Needs:** E07's browser tab.
 
 ## Deferred decisions and risks
 
