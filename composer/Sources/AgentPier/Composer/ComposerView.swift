@@ -45,6 +45,7 @@ struct ComposerView: View {
                 .overlay { ProviderGlow(color: model.agent.accent) }
                 .clipped()
                 .ignoresSafeArea()
+                .allowsHitTesting(false) // It reaches under the tabs, and would take their clicks.
         }
         .overlayPreferenceValue(PopoverAnchorKey.self) { anchors in
             DropdownHost(model: model, anchors: anchors)

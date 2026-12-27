@@ -1,6 +1,6 @@
 # AgentPier
 
-AgentPier is a Mac app for working with Claude Code and Codex. Keep chats and terminals in tabs, grouped by project. Ask Claude to make a change, open a second tab for a Codex review, and run tests beside the chat.
+AgentPier is a Mac app for working with Claude Code and Codex. Keep chats in tabs, grouped by project, each with its own terminals beside it. Ask Claude to make a change, open a second tab for a Codex review, and run tests beside the chat.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark.png">
@@ -40,7 +40,7 @@ AgentPier saves unsent drafts locally in `drafts.json`. Your agent may also keep
 
 ## Run tests beside the chat
 
-Press **⌘J** to open the terminal panel. Run your project's test command and compare the output with the agent's answer. For a full terminal tab, press **⌘T**.
+Press **⌘T** to open a terminal beside the chat. Run your project's test command and compare the output with the agent's answer. Each chat keeps its own terminals. **⌘J** hides and shows the side panel.
 
 ![Codex lists missing test cases while the terminal shows one failed test](docs/screenshots/terminal.png)
 

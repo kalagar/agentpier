@@ -8,13 +8,17 @@ extension SessionHistory {
     static func checkWindowHeader() {
         let project = Project(path: "/nonexistent/header", lastOpened: nil, isFavorite: false), store = SessionStore()
         store.open(project)
-        let sessions = [Session(terminalIn: project), Session(terminalIn: project)]
+        // New chats: their page has a background that reaches under the title bar.
+        let controller = WorkspaceController(store: store)
+        let sessions = (0..<2).map { _ in
+            controller.session(for: SavedTab(id: UUID(), project: project.path, agent: .fallback), in: project, text: "")
+        }
         sessions.forEach(store.add)
         let panel = SidePanel(), window = WorkspaceController.makeWindow()
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: WorkspaceView(
             store: store, panel: panel, past: PastConversations(), onAddProject: {}, onRemoveProject: { _ in }, onNewSession: {},
-            onNewTerminal: {}, onClose: { _ in }, onNewChat: { _ in }, onOpenPast: { _, _ in }, onSearch: { _ in }, onSettings: {}))
+            onNewTerminal: {}, onClose: { _ in }, onCloseSide: { _, _ in }, onNewChat: { _ in }, onOpenPast: { _, _ in }, onSearch: { _ in }, onSettings: {}))
         window.setFrameOrigin(NSPoint(x: -5000, y: -5000))
         window.orderFrontRegardless()
         defer { window.close() }

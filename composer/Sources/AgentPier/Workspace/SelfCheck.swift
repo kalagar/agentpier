@@ -12,7 +12,7 @@ extension SessionHistory {
     /// the rows of the message box, tab states, project and tab selection, the saved state, stopped chats, failed
     /// resumes, both agents with stubs, permission modes, images and files, mentions, cards in a tab, provider looks, leftover agents, past
     /// conversations, the search, the arrow keys in a chat, the days log, the zoom,
-    /// formatted answers, and the cards of edits, commands and reads.
+    /// formatted answers, the cards of edits, commands and reads, and the side panel.
     static func selfCheck() {
         // Controls move to a new line before one is cut; the last stays at the right edge.
         let controls = [CGSize(width: 100, height: 34), CGSize(width: 80, height: 34), CGSize(width: 78, height: 36)]
@@ -72,6 +72,7 @@ extension SessionHistory {
             checkPastTabs()
             checkSearch()
             checkTabStrip()
+            checkSidePanel()
             checkWindowHeader()
             checkProviders()
             checkRecall()
@@ -106,7 +107,14 @@ extension SessionHistory {
         precondition(turn.finished == 2 && state(seen: 1) == .finished)
     }
 
-    /// The folders do not exist, so no shell or agent starts.
+    /// A new chat that nothing may start.
+    @MainActor
+    static func unstarted(in project: Project) -> Session {
+        Session(id: UUID(), agent: .fallback, project: project, preference: LaunchPreference(),
+                chat: DeferredChat(project: project) { _ in preconditionFailure("started") })
+    }
+
+    /// The folders do not exist, so no agent starts.
     @MainActor
     private static func checkStore() {
         let store = SessionStore()
@@ -115,9 +123,9 @@ extension SessionHistory {
         [a, b, a].forEach { store.open($0) }
         precondition(store.projects == [a, b] && store.selectedProject == a && store.isMissing(a))
 
-        let tabs = (0..<3).map { _ in Session(terminalIn: a) }
+        let tabs = (0..<3).map { _ in unstarted(in: a) }
         tabs.forEach(store.add)
-        precondition(tabs[0].shell == nil && store.selected === tabs[2])
+        precondition(store.selected === tabs[2])
         store.select(tabs[1])
         store.select(path: b.path)
         precondition(store.selected == nil && store.tabs(of: b).isEmpty)
@@ -157,16 +165,19 @@ extension SessionHistory {
         }
         let started = Session(id: UUID(), agent: agent, project: a,
                               preference: LaunchPreference(model: "m", effort: "high"), chat: chat("c1"))
-        let terminal = Session(terminalIn: a)
-        [started, terminal].forEach(store.add)
+        let other = Self.unstarted(in: a), terminals = (0..<2).map { _ in SideTab(terminalIn: a) }
+        [started, other].forEach(store.add)
+        terminals.forEach(started.add)
+        started.select(terminals[0])
         store.select(started)
         started.chatDraft = "half-written"
         store.save()
         let (saved, drafts, aside) = SessionStore(folder: folder).load()
         precondition(aside.isEmpty && saved.projects == [.init(path: b.path), .init(path: a.path, front: started.id)])
-        precondition(saved.tabs(with: drafts) == [started.saved, terminal.saved] && saved.selectedProject == a.path)
+        precondition(saved.tabs(with: drafts) == [started.saved, other.saved] && saved.selectedProject == a.path)
         precondition(drafts == [SavedDraft(tab: started.saved, text: "half-written")])
         precondition(!read("sessions.json")!.contains("half-written"))
+        precondition(started.saved.side == terminals.map(\.saved) && started.saved.sideFront == terminals[0].id && other.saved.side == nil)
 
         // The fields that versions from before this file format read.
         let old = try! JSONSerialization.jsonObject(with: Data(read("sessions.json")!.utf8)) as! [String: Any]
@@ -175,9 +186,9 @@ extension SessionHistory {
         precondition(old["version"] as? Int == 1 && old["selected"] as? String == "c1")
 
         // A chat without its account keeps its text and does not run.
-        started.chat!.restored(Loaded(items: [ChatItem(kind: .user, text: "hi")]))
-        precondition(!started.chat!.send("x") && !started.chat!.ended && !started.usable)
-        precondition(started.chat!.items.map(\.text) == ["hi", "no account"])
+        started.chat.restored(Loaded(items: [ChatItem(kind: .user, text: "hi")]))
+        precondition(!started.chat.send("x") && !started.chat.ended && !started.usable)
+        precondition(started.chat.items.map(\.text) == ["hi", "no account"])
         precondition(AgentID(rawValue: "removed-account").label == "removed-account" && !agent.isKnown)
 
         let gone = chat("c9")
@@ -195,11 +206,11 @@ extension SessionHistory {
 
         // Closing keeps the text for reopening; removing the project does not.
         store.close(started)
-        store.close(terminal)
+        store.close(other)
         precondition(store.draftCount(in: a) == 1 && store.draftCount(in: b) == 0)
-        precondition(store.takeLastClosed()?.tab == terminal.saved)
+        precondition(store.takeLastClosed()?.tab == other.saved)
         precondition(store.takeLastClosed() == drafts[0] && !store.canReopen)
-        store.add(Session(terminalIn: a))
+        store.add(Self.unstarted(in: a))
         store.close(store.selected!)
         store.remove(a)
         precondition(!store.canReopen)
@@ -271,7 +282,7 @@ extension SessionHistory {
 
         // Kept over restarts, and cleared by the next message.
         let fake = Fake()
-        let session = tab(fake, stopped: past), chat = session.chat!
+        let session = tab(fake, stopped: past), chat = session.chat
         chat.restored(Loaded(items: [ChatItem(kind: .user, text: "hi")]))
         precondition(chat.items.map(\.kind) == [.user, .stopped, .info] && chat.items[1].text.contains("while Codex was working"))
         precondition(store.state(of: session) == .stopped && store.urgentState(of: project) == .stopped && savedStop(session) == past)
@@ -288,20 +299,20 @@ extension SessionHistory {
         // The conversation is gone when a message is sent.
         let failing = Fake()
         let lost = tab(failing, stopped: past)
-        lost.chat!.restored(Loaded())
-        precondition(lost.chat!.send("first"))
+        lost.chat.restored(Loaded())
+        precondition(lost.chat.send("first"))
         lost.chatDraft = "newer"
         failing.ended = true
         failing.onResumeFailed!(ResumeFailure(reason: "gone", unsent: "first"))
-        precondition(lost.chatDraft == "first\n\nnewer" && lost.chat!.ended && savedStop(lost) == past)
-        precondition(lost.chat!.items.last!.kind == .gone && lost.chat!.items.last!.text == "gone")
-        precondition(!lost.chat!.items.contains { $0.kind == .info })
+        precondition(lost.chatDraft == "first\n\nnewer" && lost.chat.ended && savedStop(lost) == past)
+        precondition(lost.chat.items.last!.kind == .gone && lost.chat.items.last!.text == "gone")
+        precondition(!lost.chat.items.contains { $0.kind == .info })
 
         // Two messages before the failure keep the mark. Once the conversation
         // took a message, a later failure does not bring it back.
         for accepted in [false, true] {
             let fake = Fake()
-            let chat = tab(fake, stopped: past).chat!
+            let chat = tab(fake, stopped: past).chat
             chat.restored(Loaded())
             precondition(chat.send("one") && chat.send("two") && chat.stopped == nil)
             fake.onResumeFailed!(ResumeFailure(reason: "gone", unsent: "", acceptedBefore: accepted))
@@ -310,14 +321,14 @@ extension SessionHistory {
 
         // The date shows only when it was not today.
         for (date, shown) in [(past, true), (Date(), false)] {
-            let chat = tab(Fake(), stopped: date).chat!
+            let chat = tab(Fake(), stopped: date).chat
             chat.restored(Loaded())
             let day = date.formatted(date: .abbreviated, time: .omitted)
             precondition(chat.items.first { $0.kind == .stopped }!.text.contains(day) == shown)
         }
 
         // Gone at the start. A missing folder is named instead, without the offer.
-        let missing = tab(Fake(), stopped: nil).chat!
+        let missing = tab(Fake(), stopped: nil).chat
         missing.restored(Loaded(missing: true))
         precondition(missing.ended && missing.items.map(\.kind) == [.gone])
         let nowhere = Project(path: "/nonexistent/a", lastOpened: nil, isFavorite: false)
@@ -338,7 +349,7 @@ extension SessionHistory {
         // conversation takes one.
         for accepted in [false, true] {
             let fake = Fake()
-            let session = tab(fake, stopped: past), chat = session.chat!
+            let session = tab(fake, stopped: past), chat = session.chat
             chat.restored(Loaded())
             precondition(chat.send("one") && chat.stopped == nil)
             session.chatDraft = "newer"
@@ -456,26 +467,26 @@ extension SessionHistory {
         func idea(_ text: String) -> String { #"{"type":"prompt_suggestion","suggestion":"\#(text)"}"# }
         /// Shows that the messages before it were handled.
         func mark(_ text: String) -> String { #"{"type":"assistant","message":{"content":[{"type":"text","text":"\#(text)"}]}}"# }
-        func waitFor(_ text: String, in session: Session) { wait { session.chat!.items.contains { $0.text == text } } }
+        func waitFor(_ text: String, in session: Session) { wait { session.chat.items.contains { $0.text == text } } }
 
         // Shown, then gone for good when text is entered. Gone at the end.
         var (tab, go) = start([[begin, end, idea("a")], [idea("b")], []])
         go(); wait { tab.suggestion == "a" }
         precondition(tab.chatDraft.isEmpty && !tab.hasDraft && tab.unsent == "one")
-        precondition(!tab.chat!.send(Draft(text: tab.chatDraft)) && tab.suggestion == "a")
+        precondition(!tab.chat.send(Draft(text: tab.chatDraft)) && tab.suggestion == "a")
         tab.chatDraft = "x"
         tab.chatDraft = ""
         precondition(tab.suggestion == nil)
         go(); wait { tab.suggestion == "b" }
-        go(); wait { tab.chat!.ended }
+        go(); wait { tab.chat.ended }
         precondition(tab.suggestion == nil && tab.chatDraft.isEmpty)
 
         // Gone with the output, although a child process keeps the errors open.
         (tab, go) = start([[begin, end, idea("a")], []], last: "sleep 1 >/dev/null &")
         go(); wait { tab.suggestion == "a" }
         go(); wait { tab.suggestion == nil }
-        precondition(!tab.chat!.ended)
-        wait { tab.chat!.ended }
+        precondition(!tab.chat.ended)
+        wait { tab.chat.ended }
 
         // Dropped while the field holds text.
         (tab, go) = start([[begin, end], [idea("a"), mark("seen")]])
@@ -485,23 +496,23 @@ extension SessionHistory {
         precondition(tab.chatDraft == "x" && tab.suggestion == nil)
         tab.chatDraft = ""
         precondition(tab.suggestion == nil)
-        wait { tab.chat!.ended }
+        wait { tab.chat.ended }
 
         // Dropped after the next message was sent, also when that turn ends.
         (tab, go) = start([[begin, end], [idea("late"), begin, mark("seen"), end, mark("done")], []])
         go(); wait { !tab.busy }
-        precondition(tab.chat!.send("two"))
+        precondition(tab.chat.send("two"))
         go(); waitFor("done", in: tab)
         precondition(!tab.busy && tab.suggestion == nil)
-        go(); wait { tab.chat!.ended }
+        go(); wait { tab.chat.ended }
 
         // Two turns in a row: only the last one's suggestion shows.
         (tab, go) = start([[begin, end, idea("first"), mark("between")], [begin, end, idea("second")], []])
-        precondition(tab.chat!.send("two"))
+        precondition(tab.chat.send("two"))
         go(); waitFor("between", in: tab)
         precondition(!tab.busy && tab.suggestion == nil)
         go(); wait { tab.suggestion == "second" }
-        go(); wait { tab.chat!.ended }
+        go(); wait { tab.chat.ended }
     }
 
     /// `CodexChat` with stubs that speak the interface of codex-cli 0.180.0.
@@ -1224,7 +1235,7 @@ extension SessionHistory {
             }
             let tab = Session(id: UUID(), agent: agent, project: project, preference: LaunchPreference(), chat: chat)
             store.add(tab)
-            store.add(Session(terminalIn: Project(path: project.path, lastOpened: nil, isFavorite: false))) // Selected instead.
+            store.add(unstarted(in: project)) // Selected instead.
             precondition(chat.send("one"))
             return (tab, chat)
         }
@@ -1384,7 +1395,7 @@ extension SessionHistory {
         codex("printf '{\"home\":\"%s\",\"folder\":\"%s\"}\\n' \"$CODEX_HOME\" \"$(pwd -P)\" >> \"$log\"; ask initialize; reply '{}'; ask 'thread??start'; opened auto_review; ask 'thread??resume'; opened auto_review; turn t1; question q; command 1 one c2 s1; finish t1; ask never")
         let saved = SavedTab(id: UUID(), project: project.path, agent: AgentID(rawValue: "check-codex"), model: "m7", effort: "low", conversation: "c9")
         tab = controller.session(for: saved, in: project, text: "")
-        chat = tab.chat!
+        chat = tab.chat
         store.add(tab)
         chat.restored(Loaded(name: "plum\nmore"))
         precondition(chat.send("one") && tab.openCard == nil)
@@ -1449,16 +1460,16 @@ extension SessionHistory {
         let blocked = WorkspaceController(store: store, blocked: [started.id, unstarted.id])
 
         let chat = blocked.session(for: started, in: project, text: "keep")
-        chat.chat!.restored(Loaded())
-        precondition(!chat.chat!.send("x") && !chat.chat!.started && chat.chatDraft == "keep")
-        precondition(chat.chat!.items.last!.text == reason && !chat.usable)
+        chat.chat.restored(Loaded())
+        precondition(!chat.chat.send("x") && !chat.chat.started && chat.chatDraft == "keep")
+        precondition(chat.chat.items.last!.text == reason && !chat.usable)
         let composer = blocked.session(for: unstarted, in: project, text: "keep")
         precondition(composer.setup!.errorMessage == reason && !composer.usable)
         do {
             try composer.setup!.onLaunch!(LaunchRequest(agent: agent, project: project, model: nil, effort: nil, prompt: "x"))
             preconditionFailure("ran beside a leftover agent")
         } catch { precondition(error.localizedDescription == reason) }
-        precondition(!composer.chat!.started && composer.setup!.prompt == "keep")
+        precondition(!composer.chat.started && composer.setup!.prompt == "keep")
 
         let old = free.session(for: started, in: project, text: "unsent")
         precondition(old.usable && free.session(for: unstarted, in: project, text: "").usable)
@@ -1467,7 +1478,7 @@ extension SessionHistory {
         let new = store.selected!
         precondition(new !== old && store.sessions.count == 2 && new.project == project && new.agent == agent)
         precondition(new.saved.model == "m" && new.saved.effort == "high" && new.setup!.prompt == "unsent")
-        precondition(old.chatDraft.isEmpty && !new.chat!.started && !new.busy && !old.chat!.started)
+        precondition(old.chatDraft.isEmpty && !new.chat.started && !new.busy && !old.chat.started)
     }
 
     /// Which past conversations are listed, with made-up files and a stub of Codex.
@@ -1720,7 +1731,7 @@ extension SessionHistory {
         let tab = store.selected!
         controller.open(past("c1"), in: project)
         precondition(store.sessions.count == 1 && tab.saved.conversation == "c1" && tab.agent == agent && tab.project == project)
-        precondition(tab.saved.model == "m" && tab.saved.effort == "low" && !tab.chat!.started && !tab.busy)
+        precondition(tab.saved.model == "m" && tab.saved.effort == "low" && !tab.chat.started && !tab.busy)
         precondition(store.openConversations == [past("c1").key])
 
         // An unused tab in front is taken, in its place. One with text is not.
@@ -1900,8 +1911,8 @@ extension SessionHistory {
         store.select(path: card.path)
         controller.open(one, newTab: false)
         let tab = store.selected!
-        tab.chat!.restored(Loaded(name: "Open one"))
-        precondition(store.selectedPath == api.path && tab.saved.conversation == "Open one" && tab.agent == first && !tab.chat!.started)
+        tab.chat.restored(Loaded(name: "Open one"))
+        precondition(store.selectedPath == api.path && tab.saved.conversation == "Open one" && tab.agent == first && !tab.chat.started)
         precondition(headings(search("open one")) == ["Open tabs", "Actions"] && names(search("open one"), "Open tabs") == ["Open one"])
         // The project's own list keeps it in its place, and choosing it again selects its tab.
         precondition(names(search("", in: api), "Past conversations")!.count == 16)
@@ -2154,7 +2165,7 @@ extension SessionHistory {
         precondition((0..<4).map { _ in session.recall(earlier: false) } == [.show("same"), .show(long), .show(""), .stay])
         precondition(session.recalled == nil && session.recall(earlier: true) == .show(long))
         // A message from the running agent comes after those from before.
-        precondition(session.chat!.send("go"))
+        precondition(session.chat.send("go"))
         fake.items = [user("go")]
         precondition(session.recall(earlier: false) == .show("go"))
         // The agent did not take it, so it is the user's text again.
@@ -2176,7 +2187,7 @@ extension SessionHistory {
 
         // A recalled message that comes back is not doubled; other text stays.
         (session, fake) = tab([user("old")], in: project)
-        precondition(session.chat!.send("one"))
+        precondition(session.chat.send("one"))
         fake.items = [user("one"), user("two")]
         precondition(session.recall(earlier: true) == .show("two"))
         fake.onReturned?(["one", "two"], true)
@@ -2196,7 +2207,7 @@ extension SessionHistory {
 
         // A refused message was not sent.
         (session, fake) = tab([user("old")], in: Project(path: "/nonexistent/a", lastOpened: nil, isFavorite: false))
-        precondition(!session.chat!.send("refused") && session.recall(earlier: true) == .show("old"))
+        precondition(!session.chat.send("refused") && session.recall(earlier: true) == .show("old"))
         (session, fake) = tab([], in: project)
         precondition(session.recall(earlier: true) == .stay)
 
@@ -2205,7 +2216,7 @@ extension SessionHistory {
         struct Host: View {
             let session: Session
             var body: some View {
-                ChatView(chat: session.chat!, agent: session.agent, directory: "/nonexistent", draft: Bindable(session).chatDraft,
+                ChatView(chat: session.chat, agent: session.agent, directory: "/nonexistent", draft: Bindable(session).chatDraft,
                          attachments: Bindable(session).chatAttachments, suggestion: Bindable(session).suggestion, recalled: session.recalled != nil, onArrow: session.recall,
                          onAttach: session.attach, onNewChat: {})
             }
@@ -2228,7 +2239,7 @@ extension SessionHistory {
         var cursor: NSRange { field.selectedRange() }
 
         up()
-        precondition(session.chatDraft == "a\nb\nc" && cursor == NSRange(location: 5, length: 0) && !session.chat!.started)
+        precondition(session.chatDraft == "a\nb\nc" && cursor == NSRange(location: 5, length: 0) && !session.chat.started)
         left() // The cursor alone changes nothing.
         up()
         precondition(session.chatDraft == "one")
@@ -2260,7 +2271,7 @@ extension SessionHistory {
         precondition(session.chatDraft == "a\nb\nc" && cursor == NSRange(location: 0, length: 0))
         // Return sends; Option-Return is a new line; Tab takes a suggestion.
         press(36, "\r")
-        precondition(session.chatDraft.isEmpty && session.chat!.started && !field.undoManager!.canUndo)
+        precondition(session.chatDraft.isEmpty && session.chat.started && !field.undoManager!.canUndo)
         session.suggestion = "idea"
         settle()
         press(48, "\t")

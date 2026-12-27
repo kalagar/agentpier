@@ -399,12 +399,8 @@ private struct PaletteRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Group {
-                if case .tab(let session) = entry.target {
-                    if let state = palette.state(of: session) {
-                        StateLabel(state: state).font(Theme.Typeface.caption)
-                    } else if let state = session.shellState {
-                        Text(state).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textSecondary)
-                    }
+                if case .tab(let session) = entry.target, let state = palette.state(of: session) {
+                    StateLabel(state: state).font(Theme.Typeface.caption)
                 }
                 if let trailing { Text(trailing).font(Theme.Typeface.secondary).foregroundStyle(Theme.Palette.textMuted) }
             }
@@ -425,11 +421,10 @@ private struct PaletteRow: View {
     @ViewBuilder
     private var icon: some View {
         switch entry.target {
-        case .tab(let session) where !session.isTerminal:
+        case .tab(let session):
             BrandGlyph(mark: session.agent.mark, color: session.agent.accent)
         case .past(let conversation, _):
             BrandGlyph(mark: conversation.agent.mark, color: conversation.agent.accent)
-        case .tab: symbol("terminal")
         case .project: symbol("folder")
         case .action(.newSession): symbol("plus")
         case .action(.newTerminal): symbol("terminal")
@@ -478,8 +473,8 @@ private struct PaletteRow: View {
         var parts = [entry.name, detail]
         switch entry.target {
         case .tab(let session):
-            if !session.isTerminal { parts.insert(session.agent.label, at: 0) }
-            parts.append(palette.state(of: session)?.rawValue ?? session.shellState)
+            parts.insert(session.agent.label, at: 0)
+            parts.append(palette.state(of: session)?.rawValue)
         case .past(let conversation, _):
             parts.insert(conversation.agent.label, at: 0)
             parts.append(trailing)
@@ -491,5 +486,5 @@ private struct PaletteRow: View {
 
 private extension SearchPalette {
     /// As in the row of tabs, a new tab has no state yet.
-    func state(of session: Session) -> TabState? { session.isTerminal || session.isNew ? nil : store.state(of: session) }
+    func state(of session: Session) -> TabState? { session.isNew ? nil : store.state(of: session) }
 }

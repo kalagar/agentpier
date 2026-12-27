@@ -27,8 +27,11 @@ enum DaysLog {
 
 /// How many tabs came back at each start. Holds counts and file names only.
 enum RestoreLog {
+    /// Changed only by the self-check.
+    nonisolated(unsafe) static var fileURL = StateFile.folder.appendingPathComponent("restores.txt")
+
     static func record(_ text: String) {
         DaysLog.append("\(Date().formatted(Date.ISO8601FormatStyle(timeZone: .current))) \(text)",
-                       to: StateFile.folder.appendingPathComponent("restores.txt"))
+                       to: fileURL)
     }
 }

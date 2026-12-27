@@ -143,7 +143,7 @@ extension SessionHistory {
         let (saved, drafts, _) = SessionStore(folder: folder).load()
         precondition(drafts.count == 1 && drafts[0].attachments == tab.chatAttachments)
         let back = controller.session(for: saved.tabs![0], in: project, text: drafts[0].text, attachments: drafts[0].attachments!)
-        precondition(back.chatAttachments == tab.chatAttachments && !back.chat!.started)
+        precondition(back.chatAttachments == tab.chatAttachments && !back.chat.started)
         let new = controller.session(for: SavedTab(id: UUID(), project: project.path, agent: agent), in: project, text: "", attachments: tab.chatAttachments)
         precondition(new.hasDraft && new.isNew && new.setup!.attachments == tab.chatAttachments && !new.setup!.needsMessage)
         // Removed, and only this one.
@@ -256,18 +256,18 @@ extension SessionHistory {
         var tab = start(draft, [begin, answer, #"{"type":"result"}"#])
         precondition(tab.unsentAttachments == [image, file] && tab.title == "look")
         wait { !tab.busy }
-        precondition(tab.unsentAttachments.isEmpty && tab.chatAttachments.isEmpty && tab.chat!.items.map(\.attachments) == [["c.png", "c d.txt"]])
+        precondition(tab.unsentAttachments.isEmpty && tab.chatAttachments.isEmpty && tab.chat.items.map(\.attachments) == [["c.png", "c d.txt"]])
         let data = try! Data(contentsOf: URL(fileURLWithPath: image.path)).base64EncodedString()
         let source: NSDictionary = ["type": "image", "source": ["type": "base64", "media_type": "image/png", "data": data]]
         precondition(received()[0] as! [NSDictionary] == [["type": "text", "text": "look\n\nAttached files:\n- \(file.path)"], source])
-        precondition(tab.chat!.send(Draft(text: "", attachments: [image])))
+        precondition(tab.chat.send(Draft(text: "", attachments: [image])))
         wait { received().count == 2 && !tab.busy }
         precondition(received()[1] as! [NSDictionary] == [source])
         tab.stop()
 
         tab = start(draft, [begin, #"{"type":"result","is_error":true,"result":"bad image"}"#])
         wait { !tab.busy }
-        precondition(tab.chatDraft == "look" && tab.chatAttachments == [image, file] && tab.chat!.items.map(\.text) == ["bad image"] && !tab.chat!.ended)
+        precondition(tab.chatDraft == "look" && tab.chatAttachments == [image, file] && tab.chat.items.map(\.text) == ["bad image"] && !tab.chat.ended)
         tab.stop()
 
         // Sent while Claude works, and taken into that turn: nothing opens another. It fails with the turn.
@@ -362,7 +362,7 @@ extension SessionHistory {
             let session: Session
             var enabled = true
             var body: some View {
-                ChatView(chat: session.chat!, agent: session.agent, directory: session.project.path, draft: Bindable(session).chatDraft,
+                ChatView(chat: session.chat, agent: session.agent, directory: session.project.path, draft: Bindable(session).chatDraft,
                          attachments: Bindable(session).chatAttachments, suggestion: Bindable(session).suggestion, recalled: session.recalled != nil,
                          onArrow: session.recall, onAttach: session.attach, onNewChat: {})
                     .disabled(!enabled)

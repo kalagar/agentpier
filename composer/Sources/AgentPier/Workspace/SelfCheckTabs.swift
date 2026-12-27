@@ -19,13 +19,12 @@ extension SessionHistory {
         }
         let store = SessionStore()
         store.open(project)
-        let sessions = [chat("one").0, Session(terminalIn: project), chat("three").0, chat("four").0]
+        let sessions = [chat("one").0, chat("two").0, chat("three").0, chat("four").0]
         sessions.forEach(store.add)
         precondition(TabBox.spokenLabel(sessions[0], .idle) == "one, Idle, \(agent.label)")
-        precondition(TabBox.spokenLabel(sessions[1], .idle) == "Terminal, Not started")
 
         var closed: [UUID] = []
-        let host = NSHostingView(rootView: TabRow(store: store, project: project, onNewSession: {}, onNewTerminal: {},
+        let host = NSHostingView(rootView: TabRow(store: store, project: project, onNewSession: {},
                                                   onClose: { closed.append($0.id) }))
         // Four tabs of 140 points, and room for the menu.
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 46), styleMask: .borderless, backing: .buffered, defer: false)
@@ -60,7 +59,7 @@ extension SessionHistory {
         }
         settle()
         let ids = sessions.map(\.id)
-        // In the background, on a terminal, on the selected tab and on a close button.
+        // In the background, on the selected tab and on a close button.
         for (x, id) in [(60, ids[0]), (204, ids[1]), (492, ids[3]), (134, ids[0])] as [(CGFloat, UUID)] {
             click(x, button: 2)
             precondition(closed == [id] && store.selected!.id == ids[3])

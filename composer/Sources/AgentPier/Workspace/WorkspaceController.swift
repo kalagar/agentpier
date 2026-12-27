@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Standalone desktop mode: a workspace window with projects in the sidebar and
-/// a row of session and terminal tabs per project.
+/// a row of chats per project, each with its own tabs in the side panel.
 @MainActor
 final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidation {
     private let store: SessionStore
@@ -45,6 +45,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             onNewSession: { [weak self] in self?.newSession() },
             onNewTerminal: { [weak self] in self?.newTerminal() },
             onClose: { [weak self] in self?.close($0) },
+            onCloseSide: { [weak self] in self?.close($0, beside: $1) },
             onNewChat: { [weak self] in self?.newChat(from: $0) },
             onOpenPast: { [weak self] in self?.open($0, in: $1) },
             onSearch: { [weak self] in self?.showSearch(in: $0) },
@@ -101,7 +102,6 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     func stopAll() {
         store.saveForQuit()
         store.sessions.forEach { $0.stop() }
-        panel.stopAll()
         signIns.values.forEach { $0.terminal.stop() }
     }
 
@@ -134,6 +134,19 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     private static func cardText(_ sessions: [Session], _ result: String = "Open cards will be lost.") -> String? {
         let cards = sessions.compactMap(\.openCard)
         return cards.isEmpty ? nil : (cards + [result]).joined(separator: " ")
+    }
+
+    /// Names one command, and counts several.
+    static func commandText(_ names: [String]) -> String? {
+        switch names.count {
+        case 0: nil
+        case 1: "\(names[0]) is still running and will stop."
+        default: "\(names.count) terminal commands are still running and will stop."
+        }
+    }
+
+    private static func commands(in chats: [Session]) -> [String] {
+        chats.flatMap(\.sideTabs).flatMap { $0.shell?.jobs ?? [] }.map(\.name)
     }
 
     /// For a command that shows its result in the workspace.
@@ -169,13 +182,12 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     private func remove(_ project: Project) {
         closeSearch() // It may show only this project.
         let drafts = store.draftCount(in: project)
-        let tabs = store.tabs(of: project)
-        let detail = [Self.workingText(tabs), Self.cardText(tabs), drafts == 0 ? nil : Self.draftText(drafts),
+        let tabs = store.tabs(of: project), commands = Self.commandText(Self.commands(in: tabs))
+        let detail = [Self.workingText(tabs), commands, Self.cardText(tabs), drafts == 0 ? nil : Self.draftText(drafts),
                       "Its tabs will close. The folder and its conversations stay on disk."]
         guard Self.confirm("Remove \(project.name)?", detail.compactMap { $0 }.joined(separator: " "),
-                           action: "Remove Project") else { return }
+                           action: "Remove Project", cancelFirst: commands != nil) else { return }
         store.remove(project)
-        panel.closeShell(in: project)
     }
 
     // MARK: Search
@@ -237,42 +249,79 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
 
     // MARK: Tabs
 
-    /// ⌘W: closes the tab in front, or the window when it is not the workspace.
+    /// ⌘W: closes the side panel tab with the keyboard, or else the chat in
+    /// front, or the window when it is not the workspace.
     @objc func closeTab() {
         guard let key = NSApp.keyWindow, key !== window else {
-            if window?.isKeyWindow == true, let tab = store.selected { close(tab) }
+            guard window?.isKeyWindow == true, let chat = store.selected else { return }
+            if let tab = panel.keyboardTab(of: chat) { close(tab, beside: chat) } else { close(chat) }
             return
         }
         key.performClose(nil)
     }
 
-    /// ⌘T
+    /// ⌘T: beside the selected chat, or beside a new one.
     @objc func newTerminal() {
         guard let project = store.selectedProject else { return }
         store.folderChecks += 1
-        store.add(Session(terminalIn: project))
+        if store.selected == nil { store.add(unstartedSession(in: project)) }
+        guard let chat = store.selected else { return }
+        let tab = addTerminal(beside: chat)
+        panel.shown = true
+        panel.focus(tab)
         comeForward()
     }
 
+    @discardableResult
+    private func addTerminal(id: UUID = UUID(), beside chat: Session) -> SideTab {
+        let tab = SideTab(id: id, terminalIn: chat.project)
+        tab.onEnd = { [weak self, weak chat, weak tab] in
+            if let chat, let tab { self?.drop(tab, beside: chat) }
+        }
+        chat.add(tab)
+        return tab
+    }
+
+    private func close(_ tab: SideTab, beside chat: Session) {
+        if let running = Self.commandText(tab.shell?.jobs.map(\.name) ?? []) {
+            guard Self.confirm("Close this terminal?", running, action: "Close Terminal", cancelFirst: true) else { return }
+        }
+        drop(tab, beside: chat)
+    }
+
+    private func drop(_ tab: SideTab, beside chat: Session) {
+        let hadKeyboard = chat === store.selected && panel.keyboardTab(of: chat) === tab
+        chat.close(tab)
+        if hadKeyboard {
+            panel.rowFocused = false // SwiftUI may not report that the ring went with its tab.
+            if let next = chat.sideTab { panel.focus(next) }
+        }
+        refreshPast(chat.project) // An agent may have run in it.
+    }
+
     private func close(_ session: Session) {
+        let commands = Self.commandText(Self.commands(in: [session]))
         let lost = [session.busy ? "\(session.agent.label) is still working and will stop." : nil,
-                    Self.cardText([session])].compactMap { $0 }
-        guard lost.isEmpty || Self.confirm("Close this session?", lost.joined(separator: " "), action: "Close Session") else { return }
+                    commands, Self.cardText([session])].compactMap { $0 }
+        guard lost.isEmpty || Self.confirm("Close this chat?", lost.joined(separator: " "), action: "Close Chat",
+                                           cancelFirst: commands != nil) else { return }
         store.close(session)
-        // An agent may also have run in a terminal.
-        guard session.chat == nil || session.chat?.sessionID != nil else { return }
-        past.refresh(session.project)
+        if session.chat.sessionID != nil || !session.sideTabs.isEmpty { refreshPast(session.project) }
+    }
+
+    private func refreshPast(_ project: Project) {
+        past.refresh(project)
         // The agent may write its last words while it ends.
         Task {
             try? await Task.sleep(for: .seconds(5))
-            past.refresh(session.project)
+            past.refresh(project)
         }
     }
 
     /// Opens a past conversation. Nothing runs until the user sends a message.
     /// `newTab`: also where an unused tab is in front.
     func open(_ conversation: PastConversation, in project: Project, newTab: Bool = false) {
-        if let tab = store.sessions.first(where: { $0.agent == conversation.agent && $0.chat?.sessionID == conversation.id }) { return store.select(tab) }
+        if let tab = store.sessions.first(where: { $0.agent == conversation.agent && $0.chat.sessionID == conversation.id }) { return store.select(tab) }
         // Its closed tab may hold unsent text, and must not come back as a second one.
         let closed = store.takeClosed(conversation)
         var tab = closed?.tab ?? SavedTab(id: UUID(), project: project.path, agent: conversation.agent, conversation: conversation.id)
@@ -283,7 +332,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         tab.effort = conversation.effort ?? tab.effort
         let session = session(for: tab, in: project, text: closed?.text ?? "", attachments: closed?.attachments ?? [])
         // Not selected first: a tab that is only passed must not take the keyboard or count as seen.
-        if !newTab, let front = store.front(in: project), front.isNew, !front.hasDraft, front.setup?.isLaunching != true {
+        if !newTab, let front = store.front(in: project), front.isUnused, front.setup?.isLaunching != true {
             store.replace(front, with: session)
         } else {
             store.add(session)
@@ -301,12 +350,23 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         comeForward()
     }
 
-    private static func confirm(_ title: String, _ detail: String, action: String) -> Bool {
+    /// `cancelFirst`: Return cancels, so that it never ends a command.
+    private static func confirm(_ title: String, _ detail: String, action: String, cancelFirst: Bool = false) -> Bool {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = detail
         alert.addButton(withTitle: action).hasDestructiveAction = true
-        alert.addButton(withTitle: "Cancel")
+        let cancel = alert.addButton(withTitle: "Cancel")
+        guard cancelFirst else { return alert.runModal() == .alertFirstButtonReturn }
+        alert.buttons[0].keyEquivalent = ""
+        cancel.keyEquivalent = "\r"
+        // A button has only one key, and Cancel also needs Esc.
+        let escape = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.keyCode == 53 else { return event }
+            cancel.performClick(nil)
+            return nil
+        }
+        defer { if let escape { NSEvent.removeMonitor(escape) } }
         return alert.runModal() == .alertFirstButtonReturn
     }
 
@@ -337,9 +397,9 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             try chat?.start(draft)
         }
         let session = Session(id: id, setup: setup, project: project, chat: chat)
-        // Esc closes a session that never started, unless it holds a draft.
+        // Esc closes a session that never started, unless it holds a draft or a terminal.
         setup.onFinished = { [weak self, weak session] launched in
-            if !launched, let session, !session.hasDraft { self?.store.close(session) }
+            if !launched, let session, session.isUnused { self?.store.close(session) }
         }
         return session
     }
@@ -368,9 +428,18 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
                           prompt: prompt, tab: tab, resuming: id)
     }
 
-    /// A saved or closed tab. No agent starts until the user sends a message.
+    /// A saved or closed tab, with fresh shells beside it. No agent starts until
+    /// the user sends a message.
     func session(for tab: SavedTab, in project: Project, text: String, attachments: [Attachment] = []) -> Session {
-        guard let agent = tab.agent else { return Session(id: tab.id, terminalIn: project) }
+        let session = chat(for: tab, in: project, text: text, attachments: attachments)
+        for side in tab.side ?? [] where side.type == SavedSideTab.terminal { addTerminal(id: side.id, beside: session) }
+        if let front = session.sideTabs.first(where: { $0.id == tab.sideFront }) { session.select(front) }
+        return session
+    }
+
+    private func chat(for tab: SavedTab, in project: Project, text: String, attachments: [Attachment]) -> Session {
+        // New, for the terminals of an earlier version.
+        guard let agent = tab.agent else { return unstartedSession(id: tab.id, in: project) }
         let preference = LaunchPreference(model: tab.model, effort: tab.effort)
         guard let conversation = tab.conversation else {
             let session = unstartedSession(id: tab.id, agent: agent, in: project)
@@ -398,7 +467,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     @discardableResult
     private func loadConversation(of session: Session) -> Task<Void, Never> {
         Task {
-            guard let chat = session.chat, let id = chat.resumableID else { return }
+            let chat = session.chat
+            guard let id = chat.resumableID else { return }
             if chat.permission == .account {
                 Task { [weak chat] in
                     if let mode = await PermissionMode.askCodex(session.agent, in: session.project.path) { chat?.accountPermission(mode) }
@@ -411,15 +481,19 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     }
 
     /// Reopens the projects and tabs of the last run.
-    private func restore() {
-        let (saved, drafts, aside) = store.load()
+    @discardableResult
+    func restore() -> Task<Void, Never> {
+        var (saved, drafts, aside) = store.load()
+        let hadTerminals = saved.tabs?.contains(where: \.isTerminal) ?? false
+        saved.moveTerminals(with: drafts)
         AccountRegistry.remembered = saved.accounts ?? []
         aside.forEach { RestoreLog.record("saved state could not be read, kept as \($0)") }
 
         func listed(_ path: String) -> Project { store.open(Project(path: path, lastOpened: nil, isFavorite: false)) }
         let unsent = Dictionary(drafts.map { ($0.tab.id, $0) }) { $1 }
         saved.projects?.forEach { _ = listed($0.path) }
-        for tab in saved.tabs(with: drafts) {
+        let tabs = saved.tabs(with: drafts)
+        for tab in tabs {
             store.add(session(for: tab, in: listed(tab.project), text: unsent[tab.id]?.text ?? "", attachments: unsent[tab.id]?.attachments ?? []))
         }
         for front in saved.projects?.compactMap(\.front) ?? [] {
@@ -431,12 +505,18 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             store.select(tab)
         }
 
+        // They were in sight before, so they do not seem to be lost.
+        if hadTerminals { panel.shown = true }
+
         let restored = store.sessions
+        let sideTabs = tabs.flatMap { $0.side ?? [] }.count
+        let shells = restored.flatMap(\.sideTabs).filter { $0.shell != nil }.count
         let loads = restored.map { loadConversation(of: $0) }
-        Task {
+        let log = Task {
             for load in loads { await load.value }
             let failed = restored.filter { !$0.usable }.count
-            RestoreLog.record("restored \(restored.count - failed), failed \(failed)")
+            RestoreLog.record("restored \(restored.count - failed), failed \(failed), "
+                + "side panel tabs restored \(shells), failed \(sideTabs - shells)")
         }
 
         if let window, !store.blockedFiles.isEmpty {
@@ -446,6 +526,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
                 + "It stays as it is, and changes are not saved until you move it and reopen AgentPier."
             alert.beginSheetModal(for: window)
         }
+        return log
     }
 
     private struct SetupError: LocalizedError {
@@ -453,7 +534,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         var errorDescription: String? { message }
     }
 
-    @objc func toggleSidePanel() { panel.shown.toggle() }
+    @objc func toggleSidePanel() { panel.toggle(beside: store.selected) }
 
     /// For a new window: as large as its content at the current zoom, if the screen has the room.
     private static func rect(width: CGFloat, height: CGFloat) -> NSRect {
@@ -578,7 +659,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         ])
         let sidebar = NSMenuItem(title: "Toggle Sidebar", action: #selector(NSSplitViewController.toggleSidebar(_:)), keyEquivalent: "s")
         sidebar.keyEquivalentModifierMask = [.command, .control]
-        add("View", [sidebar, item("Toggle Terminal Panel", #selector(toggleSidePanel), "j"), .separator()] + ZoomMenu.shared.items)
+        add("View", [sidebar, item("Toggle Side Panel", #selector(toggleSidePanel), "j"), .separator()] + ZoomMenu.shared.items)
         add("Window", [NSMenuItem(title: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "W")])
         return main
     }

@@ -1,8 +1,8 @@
 import Foundation
 import Observation
 
-/// One tab: an agent session, or a terminal when `chat` is nil. It runs only in
-/// the project that owns it.
+/// One main tab: an agent session, with the tabs beside it. It runs only in the
+/// project that owns it.
 @MainActor
 @Observable
 final class Session: Identifiable {
@@ -12,9 +12,10 @@ final class Session: Identifiable {
     private let fixedPreference: LaunchPreference?
     /// Agent/model/effort choices of a session that has not started yet.
     let setup: ComposerModel?
-    let chat: DeferredChat?
-    /// Terminal tabs only; nil while the project folder is missing.
-    private(set) var shell: TerminalProcess?
+    let chat: DeferredChat
+    /// The tabs in the side panel. Their shells run on while another chat is selected.
+    private(set) var sideTabs: [SideTab] = []
+    private var frontSideTab: UUID?
     /// Text in the chat field.
     var chatDraft = "" {
         didSet {
@@ -32,15 +33,13 @@ final class Session: Identifiable {
     /// Turns that had finished when the user last left this tab.
     var seen = 0
 
-    var isTerminal: Bool { chat == nil }
     var agent: AgentID { setup?.agent ?? fixedAgent ?? .fallback }
     /// The options can still change, so the tab goes by its account.
     var isNew: Bool { setup != nil && !locked }
+    /// Nothing would be missed if another chat took its place.
+    var isUnused: Bool { isNew && !hasDraft && sideTabs.isEmpty }
     /// The first line of the first message, so sessions in one project differ.
-    var title: String {
-        guard let chat else { return "Terminal" }
-        return (chat.name ?? chat.firstMessage?.title)?.firstLine ?? agent.label
-    }
+    var title: String { (chat.name ?? chat.firstMessage?.title)?.firstLine ?? agent.label }
     /// Model and effort, as the composer names them.
     var choices: String { modelAndEffort.joined(separator: " · ") }
     var modelAndEffort: [String] {
@@ -49,9 +48,9 @@ final class Session: Identifiable {
         return [model, effort]
     }
     /// Options can only change until the first message starts the agent.
-    var locked: Bool { chat?.started ?? true }
+    var locked: Bool { chat.started }
 
-    var busy: Bool { chat?.busy ?? false }
+    var busy: Bool { chat.busy }
     /// Text in the composer or the chat field.
     private var typed: String { locked || setup == nil ? chatDraft : setup?.prompt ?? "" }
     private var attached: [Attachment] { locked || setup == nil ? chatAttachments : setup?.attachments ?? [] }
@@ -59,37 +58,38 @@ final class Session: Identifiable {
     /// Everything that would be lost without saving it: messages of a
     /// conversation that cannot be reopened yet, then what is typed.
     var unsent: String {
-        ((chat?.unconfirmed ?? []).map(\.text) + [typed]).filter { !$0.allSatisfy(\.isWhitespace) }.joined(separator: "\n\n")
+        (chat.unconfirmed.map(\.text) + [typed]).filter { !$0.allSatisfy(\.isWhitespace) }.joined(separator: "\n\n")
     }
     /// The attachments of the same messages.
     var unsentAttachments: [Attachment] {
-        ((chat?.unconfirmed ?? []).flatMap(\.attachments) + attached).withoutRepeats
+        (chat.unconfirmed.flatMap(\.attachments) + attached).withoutRepeats
     }
     var hasUnsent: Bool { !unsent.isEmpty || !unsentAttachments.isEmpty }
     /// False when the tab came back but cannot continue as it was.
     var usable: Bool {
-        project.exists && (chat.map { !$0.ended && $0.unavailable == nil && (agent.isConfigured || agent.isPreview) } ?? true)
+        project.exists && !chat.ended && chat.unavailable == nil && (agent.isConfigured || agent.isPreview)
     }
 
     func state(front: Bool) -> TabState {
-        TabState(turn: chat?.turn ?? TurnState(), asking: !(chat?.approvals.isEmpty ?? true),
-                 ended: chat?.ended ?? false, front: front, seen: seen)
+        TabState(turn: chat.turn, asking: !chat.approvals.isEmpty, ended: chat.ended, front: front, seen: seen)
     }
 
     /// An open Codex card, which is lost with the tab. Claude counts as working
     /// while it asks; Codex may not.
     var openCard: String? {
-        guard agent.provider == .codex, let cards = chat?.approvals, let card = cards.first else { return nil }
+        let cards = chat.approvals
+        guard agent.provider == .codex, let card = cards.first else { return nil }
         let name = title.count > 60 ? title.prefix(60) + "…" : title[...]
         return "\(agent.label) is waiting for \(card.isQuestion ? "an answer to its question" : "your approval") in “\(name)”\(cards.count > 1 ? ", with \(cards.count - 1) more behind it" : "")."
     }
 
     /// What is needed to reopen this tab, without its unsent text.
     var saved: SavedTab {
-        SavedTab(id: id, project: project.path, agent: isTerminal ? nil : agent,
+        SavedTab(id: id, project: project.path, agent: agent,
                  model: setup?.model ?? fixedPreference?.model,
                  effort: setup?.effort ?? fixedPreference?.effort,
-                 conversation: chat?.resumableID, stopped: chat?.savedStop)
+                 conversation: chat.resumableID, stopped: chat.savedStop,
+                 side: sideTabs.isEmpty ? nil : sideTabs.map(\.saved), sideFront: frontSideTab)
     }
 
     /// A tab whose conversation exists already.
@@ -115,7 +115,7 @@ final class Session: Identifiable {
 
     /// Messages that the agent did not take go before what is typed.
     private func returnTexts() {
-        chat?.onResumeFailed = { [weak self] failure in
+        chat.onResumeFailed = { [weak self] failure in
             guard let self else { return }
             putBack([Draft(text: failure.unsent, attachments: failure.attachments)])
             guard failure.notStarted, let setup, !locked else { return }
@@ -123,8 +123,8 @@ final class Session: Identifiable {
             setup.startFailed(failure.reason, Draft(text: chatDraft, attachments: chatAttachments))
             (chatDraft, chatAttachments) = ("", [])
         }
-        chat?.onReturned = { [weak self] drafts, _ in self?.putBack(drafts) }
-        chat?.onSuggestion = { [weak self] text in
+        chat.onReturned = { [weak self] drafts, _ in self?.putBack(drafts) }
+        chat.onSuggestion = { [weak self] text in
             guard let self else { return }
             suggestion = chatDraft.isEmpty ? text : nil
         }
@@ -139,7 +139,7 @@ final class Session: Identifiable {
     /// Goes through the messages the user sent in this conversation.
     func recall(earlier: Bool) -> Recall {
         guard recalled != nil || chatDraft.isEmpty else { return .moveCursor }
-        let messages = (chat?.items ?? []).filter { $0.kind == .user && !$0.isAnswer && !$0.text.isEmpty }
+        let messages = chat.items.filter { $0.kind == .user && !$0.isAnswer && !$0.text.isEmpty }
         // Past the newest one, unless a message shows.
         let place = recalled.map { id in messages.firstIndex { $0.id == id } } ?? messages.count
         // The message went back to the user, so the text is theirs now.
@@ -153,7 +153,7 @@ final class Session: Identifiable {
 
     /// Adds files and images to the message in the chat field.
     func attach(_ sources: [Attachment.Source]) {
-        if let issue = Attachment.add(sources, to: &chatAttachments) { chat?.explain(issue) }
+        if let issue = Attachment.add(sources, to: &chatAttachments) { chat.explain(issue) }
     }
 
     private func putBack(_ drafts: [Draft]) {
@@ -164,21 +164,27 @@ final class Session: Identifiable {
         chatDraft = [returned, copy ? "" : chatDraft].filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
-    init(id: UUID = UUID(), terminalIn project: Project) {
-        self.id = id
-        fixedAgent = nil
-        self.project = project
-        fixedPreference = nil
-        setup = nil
-        chat = nil
-        openShell()
+    // MARK: Side panel
+
+    var sideTab: SideTab? { sideTabs.first { $0.id == frontSideTab } }
+    func select(_ tab: SideTab) { frontSideTab = tab.id }
+
+    /// At the right end, and selected.
+    func add(_ tab: SideTab) {
+        sideTabs.append(tab)
+        select(tab)
     }
 
-    func openShell() { if shell == nil { shell = TerminalProcess.shell(in: project) } }
+    func close(_ tab: SideTab) {
+        guard let index = sideTabs.firstIndex(where: { $0.id == tab.id }) else { return }
+        tab.stop()
+        sideTabs.remove(at: index)
+        if frontSideTab == tab.id { frontSideTab = (sideTabs.dropFirst(index).first ?? sideTabs.last)?.id }
+    }
 
     func stop() {
-        chat?.stop()
-        shell?.stop()
+        chat.stop()
+        sideTabs.forEach { $0.stop() }
     }
 }
 
@@ -225,7 +231,7 @@ final class SessionStore {
 
     /// The keys of the conversations that are open in a tab.
     var openConversations: Set<String> {
-        Set(sessions.compactMap { tab in tab.chat?.sessionID.map { PastConversation.key(tab.agent, $0) } })
+        Set(sessions.compactMap { tab in tab.chat.sessionID.map { PastConversation.key(tab.agent, $0) } })
     }
 
     func tabs(of project: Project) -> [Session] { sessions.filter { $0.project.path == project.path } }
@@ -236,7 +242,7 @@ final class SessionStore {
     func urgentState(of project: Project) -> TabState? {
         let tabs = tabs(of: project)
         let states = tabs.map(state)
-        return TabState.urgent.first(where: states.contains) ?? (tabs.contains { $0.chat?.stopped != nil } ? .stopped : nil)
+        return TabState.urgent.first(where: states.contains) ?? (tabs.contains { $0.chat.stopped != nil } ? .stopped : nil)
     }
 
     func isMissing(_ project: Project) -> Bool {
@@ -343,7 +349,7 @@ final class SessionStore {
     /// Every change of the tab in front goes through here.
     private func change(_ body: () -> Void) {
         let old = selected
-        old?.seen = old?.chat?.turn.finished ?? 0
+        old?.seen = old?.chat.turn.finished ?? 0
         body()
         guard let new = selected else { onLeave?(); return }
         guard new.id != old?.id else { return }

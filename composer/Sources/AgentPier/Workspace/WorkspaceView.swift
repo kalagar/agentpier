@@ -9,6 +9,7 @@ struct WorkspaceView: View {
     let onNewSession: () -> Void
     let onNewTerminal: () -> Void
     let onClose: (Session) -> Void
+    let onCloseSide: (SideTab, Session) -> Void
     let onNewChat: (Session) -> Void
     let onOpenPast: (PastConversation, Project) -> Void
     /// With a project: only its past conversations.
@@ -71,9 +72,7 @@ struct WorkspaceView: View {
             .zoomedDefaults()
             .frame(minWidth: 360)
             .inspector(isPresented: $panel.shown) {
-                SidePanelView(panel: panel, project: store.selectedProject,
-                              missing: store.selectedProject.map(store.isMissing) ?? false,
-                              onCheckFolder: { store.folderChecks += 1 })
+                SidePanelView(store: store, panel: panel, onNewTerminal: onNewTerminal, onClose: onCloseSide)
                     .ignoresSafeArea(.container, edges: .top)
                     .background(Theme.Palette.windowBackground)
                     .overlay(alignment: .leading) { Hairline(.vertical).ignoresSafeArea() }
@@ -87,7 +86,7 @@ struct WorkspaceView: View {
             past.refresh(store.selectedProject)
         }
         .onChange(of: store.selectedPath, initial: true) { past.refresh(store.selectedProject) }
-        // With less, the sidebar and the terminal panel would run out of the window.
+        // With less, the sidebar and the side panel would run out of the window.
         .frame(minWidth: panel.shown ? 900 : 640, minHeight: 540)
     }
 
@@ -96,17 +95,16 @@ struct WorkspaceView: View {
     private var header: some View {
         HStack(spacing: 0) {
             if let project = store.selectedProject, !store.tabs(of: project).isEmpty {
-                TabRow(store: store, project: project, onNewSession: onNewSession,
-                       onNewTerminal: onNewTerminal, onClose: onClose)
+                TabRow(store: store, project: project, onNewSession: onNewSession, onClose: onClose)
             } else {
                 Spacer(minLength: 0)
             }
             if !panel.shown {
-                Button("Terminal Panel", systemImage: "sidebar.right") { panel.shown.toggle() }
+                Button("Side Panel", systemImage: "sidebar.right") { panel.toggle(beside: store.selected) }
                     .labelStyle(.iconOnly)
                     .buttonStyle(IconButtonStyle(tint: Theme.Palette.textSecondary))
                     .padding(.trailing, Theme.Space.sm)
-                    .help("Show the terminal panel (⌘J)")
+                    .help("Show the side panel (⌘J)")
             }
         }
         // Without the sidebar, the window's buttons are here.
@@ -213,14 +211,14 @@ struct WorkspaceView: View {
     private var tabContent: some View {
         ZStack {
             // Every session view stays alive; only the selected one is visible.
-            ForEach(store.sessions.filter { !$0.isTerminal }) { session in
+            ForEach(store.sessions) { session in
                 let selected = session.id == store.selected?.id
                 Group {
                     if let setup = session.setup, !session.locked {
                         // Not started yet: the composer picks agent, model, effort.
                         NewSessionView(setup: setup, past: pastList(in: session.project, compact: false))
-                    } else if let chat = session.chat {
-                        ChatView(chat: chat, agent: session.agent, choices: session.modelAndEffort, directory: session.project.path,
+                    } else {
+                        ChatView(chat: session.chat, agent: session.agent, choices: session.modelAndEffort, directory: session.project.path,
                                  draft: Bindable(session).chatDraft, attachments: Bindable(session).chatAttachments, suggestion: Bindable(session).suggestion,
                                  recalled: session.recalled != nil, onArrow: session.recall, onAttach: session.attach,
                                  onNewChat: { onNewChat(session) })
@@ -231,21 +229,6 @@ struct WorkspaceView: View {
                     .disabled(!selected)
                     .accessibilityHidden(!selected)
             }
-            // Only the selected terminal is in the window, so a hidden shell
-            // never has keyboard focus. The shells themselves keep running.
-            if let tab = store.selected, tab.isTerminal {
-                Group {
-                    if let shell = tab.shell {
-                        ShellHost(shell: shell).padding(Theme.Space.xxs)
-                    } else {
-                        ShellPlaceholder(project: tab.project, missing: store.isMissing(tab.project)) {
-                            store.folderChecks += 1
-                            tab.openShell()
-                        }
-                    }
-                }
-                .id(tab.id)
-            }
             if store.selected == nil { emptyState }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -255,13 +238,12 @@ struct WorkspaceView: View {
     private var emptyState: some View {
         if let project = store.selectedProject {
             EmptyState(title: project.name, icon: "folder",
-                       text: store.isMissing(project) ? project.missingText : "Open a chat or a terminal in this project.") {
+                       text: store.isMissing(project) ? project.missingText : "Open a chat in this project.") {
                 PushButton(title: "New Chat (⌘N)", action: onNewSession).buttonStyle(.borderedProminent)
-                PushButton(title: "New Terminal (⌘T)", action: onNewTerminal)
             }
         } else {
             EmptyState(title: "No projects", icon: "folder",
-                       text: "Add a project folder to work in it with Claude, Codex or a terminal.") {
+                       text: "Add a project folder to work in it with Claude or Codex.") {
                 PushButton(title: "Add Project (⌘O)", action: onAddProject).buttonStyle(.borderedProminent)
             }
         }
@@ -269,10 +251,7 @@ struct WorkspaceView: View {
 }
 
 extension Session {
-    /// The account's colour; a terminal has no account and stays neutral.
-    var accent: Color { isTerminal ? Theme.Palette.textSecondary : agent.accent }
-    /// Terminal tabs only.
-    var shellState: String? { isTerminal ? shell.map { $0.ended ? "Ended" : "Running" } ?? "Not started" : nil }
+    var accent: Color { agent.accent }
 }
 
 /// A project in the sidebar, with what its tabs need from the user.
@@ -306,7 +285,6 @@ struct TabRow: View {
     let store: SessionStore
     let project: Project
     let onNewSession: () -> Void
-    let onNewTerminal: () -> Void
     let onClose: (Session) -> Void
     @State private var width: CGFloat = 0
 
@@ -341,7 +319,6 @@ struct TabRow: View {
             .padding(.leading, Theme.Space.sm)
             Menu("New Tab", systemImage: "plus") {
                 Button("New Chat (⌘N)", action: onNewSession)
-                Button("New Terminal (⌘T)", action: onNewTerminal)
             }
             .labelStyle(.iconOnly)
             .menuStyle(.borderlessButton)
@@ -349,7 +326,7 @@ struct TabRow: View {
             .fixedSize()
             .zoomedControl()
             .padding(.horizontal, Theme.Space.sm)
-            .help("New chat or terminal")
+            .help("New chat")
         }
         .frame(height: WindowHeader.height)
     }
@@ -365,12 +342,12 @@ struct TabBox: View {
     let onClose: () -> Void
     @State private var hovered = false
 
-    private var dimmed: Bool { !session.isTerminal && state == .stopped && !selected }
+    private var dimmed: Bool { state == .stopped && !selected }
     private var fill: Color {
         selected ? Theme.Palette.selection : hovered ? Theme.Palette.hover : Theme.Palette.elevated
     }
     private var border: Color {
-        session.isTerminal ? Theme.Palette.border : session.accent.opacity(selected ? 1 : Theme.Tint.tabBorder)
+        session.accent.opacity(selected ? 1 : Theme.Tint.tabBorder)
     }
 
     var body: some View {
@@ -386,8 +363,7 @@ struct TabBox: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .help(session.shellState.map { "\(session.project.abbreviatedPath)\n\($0)" }
-                  ?? "\(session.title)\n\(session.agent.label) · \(session.choices)")
+            .help("\(session.title)\n\(session.agent.label) · \(session.choices)")
             .accessibilityLabel(Self.spokenLabel(session, state))
             .accessibilityAddTraits(selected ? .isSelected : [])
             Button(action: onClose) {
@@ -411,13 +387,8 @@ struct TabBox: View {
         .contextMenu { Button("Close Tab", action: onClose) }
     }
 
-    @ViewBuilder
     private var icon: some View {
-        if session.isTerminal {
-            Image(systemName: "terminal").font(Theme.font(12)).foregroundStyle(Theme.Palette.textSecondary)
-        } else {
-            BrandGlyph(mark: session.agent.mark, color: session.accent, size: 14).opacity(dimmed ? 0.6 : 1)
-        }
+        BrandGlyph(mark: session.agent.mark, color: session.accent, size: 14).opacity(dimmed ? 0.6 : 1)
     }
 
     /// The state's word goes before the title gets shorter than 120 points; its icon stays.
@@ -439,9 +410,7 @@ struct TabBox: View {
 
     @ViewBuilder
     private func status(word: Bool) -> some View {
-        if let shell = session.shellState {
-            if word { Text(shell).font(Theme.Typeface.secondary).foregroundStyle(Theme.Palette.textMuted).fixedSize() }
-        } else if !session.isNew, state != .idle {
+        if !session.isNew, state != .idle {
             HStack(spacing: 6.zoomed) {
                 StateIcon(state: state)
                     .foregroundStyle(state == .finished ? Theme.Palette.success : statusColour)
@@ -460,7 +429,6 @@ struct TabBox: View {
 
     /// For VoiceOver: also what the tab has no room for, or leaves out.
     static func spokenLabel(_ session: Session, _ state: TabState) -> String {
-        if let shell = session.shellState { return "\(session.title), \(shell)" }
         // Without a message, the account is the title.
         let account = session.title == session.agent.label ? [] : [session.agent.label]
         return ([session.title, state.rawValue] + account).joined(separator: ", ")

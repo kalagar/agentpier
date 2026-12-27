@@ -3,7 +3,7 @@ import Observation
 import SwiftTerm
 import SwiftUI
 
-/// One embedded PTY: a side panel shell, a terminal tab or a sign-in. It lives
+/// One embedded PTY: a terminal in the side panel or a sign-in. It lives
 /// outside the SwiftUI views, so it keeps running while it is not shown.
 @MainActor
 @Observable
@@ -55,6 +55,10 @@ final class TerminalProcess: NSObject, LocalProcessTerminalViewDelegate {
                                args: ["-l"], directory: project.path, fontSize: fontSize)
     }
 
+    /// The commands that end with the shell, the one in front first. Each is a
+    /// job, a process group of its own; an idle shell has none.
+    var jobs: [ShellJob] { view.process.shellPid > 0 && !ended ? ShellJob.all(of: view.process.shellPid) : [] }
+
     /// Hangs up, like closing a terminal window: interactive zsh ignores SIGTERM.
     func stop() {
         let pid = view.process.shellPid
@@ -73,11 +77,24 @@ final class TerminalProcess: NSObject, LocalProcessTerminalViewDelegate {
 /// Places an existing terminal view and gives it keyboard focus if wanted.
 struct ShellHost: NSViewRepresentable {
     let shell: TerminalProcess
-    var wantsFocus: () -> Bool = { true }
+    let wantsFocus: () -> Bool
 
     /// Skips the empty size a new view starts with, which would reflow the
     /// terminal's text to a few columns on every tab switch.
     private final class Container: NSView {
+        var wantsFocus: () -> Bool = { false }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard window != nil else { return }
+            // One step later than a new chat's message box, which takes the focus too.
+            DispatchQueue.main.async {
+                DispatchQueue.main.async { [self] in
+                    if let window, wantsFocus() { window.makeFirstResponder(subviews.first) }
+                }
+            }
+        }
+
         override func setFrameSize(_ size: NSSize) {
             super.setFrameSize(size)
             if size.width > 0, size.height > 0 { subviews.first?.frame = bounds }
@@ -86,25 +103,10 @@ struct ShellHost: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSView {
         let container = Container()
-        let view = shell.view
-        container.addSubview(view)
-        DispatchQueue.main.async { if wantsFocus() { view.window?.makeFirstResponder(view) } }
+        container.wantsFocus = wantsFocus
+        container.addSubview(shell.view)
         return container
     }
 
     func updateNSView(_ view: NSView, context: Context) {}
-}
-
-/// Shown where no shell runs: opens one, or says that the folder is missing.
-struct ShellPlaceholder: View {
-    let project: Project
-    let missing: Bool
-    let onOpen: () -> Void
-
-    var body: some View {
-        EmptyState(title: "Terminal", icon: "terminal", text: missing ? project.missingText : project.abbreviatedPath) {
-            PushButton(title: "Open Terminal", action: onOpen).buttonStyle(.borderedProminent)
-        }
-        .frame(maxHeight: .infinity) // keeps what is above it at the top
-    }
 }

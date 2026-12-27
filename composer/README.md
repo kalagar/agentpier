@@ -26,20 +26,21 @@ account and project are known.
 
 ## Desktop app
 
-The sidebar lists projects; each has its own row of tabs. A tab is an agent
-session or a login shell, and always runs in the folder of its project. Agents
-and shells keep running while another tab or project is in front.
+The sidebar lists projects; each has its own row of chats. Each chat has its own
+tabs in the side panel on the right, for now terminals. All of them run in the
+folder of the project, and keep running while another chat or project is in
+front.
 
 | Keys | Action |
 | --- | --- |
 | ⌘O | Add a project |
-| ⌘N / ⌘T | New chat tab / new terminal tab |
+| ⌘N / ⌘T | New chat / new terminal beside the chat |
 | ⌘K | Search open tabs, past conversations, projects and actions by name |
 | ⇧⌘M / ⇧⌘E | Model / effort menu of a new chat |
-| ⌘W | Close the tab (in other windows: close the window) |
-| ⇧⌘T | Reopen the last closed tab, until the app quits |
+| ⌘W | Close the side panel tab that has the keyboard, otherwise the chat (in other windows: close the window) |
+| ⇧⌘T | Reopen the last closed chat with its terminals, until the app quits |
 | ⇧⌘W | Close the window; quits the app, or once the last working agent finishes |
-| ⌘J | Terminal panel, one shell per project |
+| ⌘J | Show or hide the side panel |
 
 A session tab shows Working, Needs you, Finished (until you open it), Idle or
 Stopped. A new one starts with the account, model and effort last used in the
@@ -56,7 +57,7 @@ In the search, ↑ and ↓ move and ↩ opens. A past conversation takes an unus
 in front; ⌘↩ always opens a new one. Message texts are not searched.
 
 After a restart or a crash, all projects, tabs and unsent text come back. A
-terminal tab gets a fresh shell. If the account of a tab is no longer
+terminal gets a fresh shell. If the account of a tab is no longer
 configured, the tab says so and does not run under another one.
 
 The desktop app keeps these files in `~/.config/session-composer/`:

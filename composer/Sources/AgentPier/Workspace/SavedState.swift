@@ -45,12 +45,33 @@ struct SavedSessions: Codable, Equatable {
         }
         return result
     }
+
+    /// Terminals were main tabs in earlier versions. Each goes beside the chat
+    /// that was selected last in its project, or the nearest one, or a new one.
+    mutating func moveTerminals(with drafts: [SavedDraft]) {
+        let old = tabs(with: drafts), oldProjects = projects
+        var new = old.filter { !$0.isTerminal }
+        for terminal in old where terminal.isTerminal {
+            let tabs = old.filter { $0.project == terminal.project }
+            let entry = oldProjects?.firstIndex { $0.path == terminal.project }
+            let front = tabs.first { $0.id == entry.flatMap { oldProjects?[$0].front } }
+            let start = tabs.firstIndex(of: front ?? terminal)!
+            let nearest = tabs[start].isTerminal
+                ? tabs[..<start].last { !$0.isTerminal } ?? tabs[start...].first { !$0.isTerminal } : tabs[start]
+            let index = new.firstIndex { nearest.map(\.id) == $0.id || nearest == nil && $0.project == terminal.project } ?? new.endIndex
+            if index == new.endIndex { new.append(SavedTab(id: UUID(), project: terminal.project)) }
+            new[index].side = (new[index].side ?? []) + [SavedSideTab(id: terminal.id)]
+            if new[index].sideFront == nil || new[index].sideFront != front?.id { new[index].sideFront = terminal.id }
+            if let entry, terminal.id == front?.id { projects?[entry].front = new[index].id }
+        }
+        self.tabs = new
+    }
 }
 
 struct SavedTab: Codable, Equatable {
     var id: UUID
     var project: String
-    /// Nil for a terminal.
+    /// Nil for a terminal of an earlier version, and for the new chat that takes it.
     var agent: AgentID?
     var model: String?
     var effort: String?
@@ -58,6 +79,18 @@ struct SavedTab: Codable, Equatable {
     var conversation: String?
     /// When the agent was last known to work, if the app closed meanwhile.
     var stopped: Date?
+    /// The tabs in the side panel, and the one in front.
+    var side: [SavedSideTab]?
+    var sideFront: UUID?
+
+    var isTerminal: Bool { agent == nil && side == nil }
+}
+
+struct SavedSideTab: Codable, Equatable {
+    static let terminal = "terminal"
+    var id: UUID
+    /// Text, so that a type from a later version does not make the file unreadable.
+    var type = terminal
 }
 
 /// A tab with its unsent text and attachments.

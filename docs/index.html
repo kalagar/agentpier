@@ -729,7 +729,7 @@
               <path d="M7 15h6M7 11h10" />
             </svg></div>
           <h3>Project tabs</h3>
-          <p>Open a folder with ⌘O. Start a chat with ⌘N or a terminal with ⌘T. Both open in that folder.</p>
+          <p>Open a folder with ⌘O. Start a chat with ⌘N or a terminal beside it with ⌘T. Both open in that folder.</p>
         </div>
         <div class="card">
           <div class="icon" style="background:rgb(217 119 87 / .14);color:var(--claude)"><svg viewBox="0 0 24 24"
@@ -757,7 +757,7 @@
               <path d="M9 4v16" />
             </svg></div>
           <h3>Built-in terminal</h3>
-          <p>Press ⌘J to open the terminal panel. Run a test or check a Git diff while you read the reply.</p>
+          <p>Press ⌘T to open a terminal beside the chat. Run a test or check a Git diff while you read the reply.</p>
         </div>
         <div class="card">
           <div class="icon" style="background:rgb(245 201 107 / .12);color:#f5c96b"><svg viewBox="0 0 24 24" fill="none"
@@ -896,7 +896,7 @@ open composer/.build/bundle/AgentPier.app</code>
             </tr>
             <tr>
               <td><kbd>⌘N</kbd> <kbd>⌘T</kbd></td>
-              <td>New chat or terminal tab</td>
+              <td>New chat, or terminal beside it</td>
             </tr>
             <tr>
               <td><kbd>⇧⌘M</kbd> <kbd>⇧⌘E</kbd></td>
@@ -912,11 +912,11 @@ open composer/.build/bundle/AgentPier.app</code>
             </tr>
             <tr>
               <td><kbd>⌘J</kbd></td>
-              <td>Show or hide the terminal panel</td>
+              <td>Show or hide the side panel</td>
             </tr>
             <tr>
               <td><kbd>⇧⌘T</kbd></td>
-              <td>Reopen the last closed tab</td>
+              <td>Reopen the last closed chat</td>
             </tr>
           </table>
         </div>
@@ -956,8 +956,8 @@ open composer/.build/bundle/AgentPier.app</code>
       {
         tab: "Terminal", img: "terminal-panel.png", title: "Run tests beside your chat",
         alt: "Terminal panel ready to open in orders-api beside a Codex draft",
-        text: "Press ⌘J and choose Open Terminal. The shell starts in the folder of your current project.",
-        points: ["Keep one terminal panel per project", "Hide the panel without stopping a command", "Use ⌘T for a full terminal tab"]
+        text: "Press ⌘T. The shell starts in the folder of your current project.",
+        points: ["Give each chat its own terminals", "Hide the panel with ⌘J without stopping a command", "Get your terminals back after a restart"]
       },
       {
         tab: "New chat", img: "workspace.png", title: "Ask for a second opinion",
