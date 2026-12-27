@@ -7,6 +7,7 @@ import SwiftUI
 final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidation {
     private let store: SessionStore
     private let panel = SidePanel()
+    private let past: PastConversations
     private var window: NSWindow?
     /// Closed by the user, not minimized or hidden with the app.
     private var windowClosed = false
@@ -22,8 +23,9 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     private var signIns: [AgentID: (window: NSWindow, terminal: TerminalProcess)] = [:]
 
     /// The self-check passes its own values.
-    init(store: SessionStore? = nil, blocked: Set<UUID> = []) {
+    init(store: SessionStore? = nil, past: PastConversations? = nil, blocked: Set<UUID> = []) {
         self.store = store ?? SessionStore()
+        self.past = past ?? PastConversations()
         self.blocked = blocked
     }
 
@@ -40,13 +42,14 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         window.titlebarAppearsTransparent = true
         window.backgroundColor = NSColor(Theme.Palette.sidebarBackground)
         window.contentView = NSHostingView(rootView: WorkspaceView(
-            store: store, panel: panel,
+            store: store, panel: panel, past: past,
             onAddProject: { [weak self] in self?.addProject() },
             onRemoveProject: { [weak self] in self?.remove($0) },
             onNewSession: { [weak self] in self?.newSession() },
             onNewTerminal: { [weak self] in self?.newTerminal() },
             onClose: { [weak self] in self?.close($0) },
             onNewChat: { [weak self] in self?.newChat(from: $0) },
+            onOpenPast: { [weak self] in self?.open($0, in: $1) },
             onSettings: { [weak self] in self?.showSettings() }))
         window.isReleasedWhenClosed = false
         window.delegate = self
@@ -178,6 +181,34 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
                     Self.cardText([session])].compactMap { $0 }
         guard lost.isEmpty || Self.confirm("Close this session?", lost.joined(separator: " "), action: "Close Session") else { return }
         store.close(session)
+        // An agent may also have run in a terminal.
+        guard session.chat == nil || session.chat?.sessionID != nil else { return }
+        past.refresh(session.project)
+        // The agent may write its last words while it ends.
+        Task {
+            try? await Task.sleep(for: .seconds(5))
+            past.refresh(session.project)
+        }
+    }
+
+    /// Opens a past conversation. Nothing runs until the user sends a message.
+    func open(_ conversation: PastConversation, in project: Project) {
+        if let tab = store.sessions.first(where: { $0.agent == conversation.agent && $0.chat?.sessionID == conversation.id }) { return store.select(tab) }
+        // Its closed tab may hold unsent text, and must not come back as a second one.
+        let closed = store.takeClosed(conversation)
+        var tab = closed?.tab ?? SavedTab(id: UUID(), project: project.path, agent: conversation.agent, conversation: conversation.id)
+        tab.model = conversation.model ?? tab.model
+        if let model = tab.model, conversation.agent.provider == .claude {
+            tab.model = ClaudeProvider.withContext(model, default: ClaudeProvider().defaults(for: conversation.agent, catalog: nil).modelID)
+        }
+        tab.effort = conversation.effort ?? tab.effort
+        let session = session(for: tab, in: project, text: closed?.text ?? "")
+        if let front = store.selected, front.isNew, !front.hasDraft, front.setup?.isLaunching != true, front.project.path == project.path {
+            store.replace(front, with: session)
+        } else {
+            store.add(session)
+        }
+        loadConversation(of: session)
     }
 
     /// ⇧⌘T
@@ -205,6 +236,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     @objc func newSession() {
         guard let project = store.selectedProject else { return }
         store.add(unstartedSession(in: project))
+        past.refresh(project)
         window?.makeKeyAndOrderFront(nil)
     }
 
@@ -278,7 +310,9 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     private func loadConversation(of session: Session) -> Task<Void, Never> {
         Task {
             guard let chat = session.chat, let id = chat.resumableID else { return }
-            chat.restored(await SessionHistory.load(id: id, agent: session.agent))
+            let loaded = await SessionHistory.load(id: id, agent: session.agent)
+            chat.restored(loaded)
+            if loaded.missing { past.refresh(session.project) } // It may still be listed.
         }
     }
 

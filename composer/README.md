@@ -43,6 +43,13 @@ and shells keep running while another tab or project is in front.
 A session tab shows Working, Needs you, Finished (until you open it), Idle or
 Stopped. A new one starts with the account, model and effort last used in the
 project. Removing a project closes its tabs; the folder and conversations stay.
+
+"Earlier" under the selected project, and "Continue in" on a new chat, show its
+three latest past conversations from all accounts, also those started in a
+terminal or in the official apps. A click opens one as a tab. In the sidebar, →
+goes from the project to its conversations, ↑ and ↓ move, and ↩ opens.
+AgentPier reads them from the agents' own files and keeps no copy.
+
 After a restart or a crash, all projects, tabs and unsent text come back. A
 terminal tab gets a fresh shell. If the account of a tab is no longer
 configured, the tab says so and does not run under another one.

@@ -80,6 +80,14 @@ struct ClaudeProvider: ModelProvider {
         return AgentDefaults(modelID: modelID, modelLabel: label, effortID: effortID)
     }
 
+    /// Conversations do not record the long context, so an account that has it
+    /// as its default (`opus[1m]`) keeps it for models of that family.
+    static func withContext(_ model: String, default standard: String?) -> String {
+        guard let standard, standard.hasSuffix("[1m]"), !model.hasSuffix("[1m]"),
+              model.contains(standard.dropLast(4)) else { return model }
+        return model + "[1m]"
+    }
+
     func launchArguments(model: String?, effort: String?) -> [String] {
         var args: [String] = []
         if let model { args += ["--model", model] }

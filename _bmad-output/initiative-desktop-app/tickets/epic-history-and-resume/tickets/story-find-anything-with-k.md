@@ -114,3 +114,4 @@ Verify: Press ⌘K, type a word from the title of an old conversation in another
 - Checked in the code: ⌘K is free in the workspace and in the launcher.
 - Checked: reading the titles of about 1,850 Claude conversations took 1.5 s, so the palette searches a list in memory and does not read files for each letter.
 - For the builder: Esc closes an empty new tab today, and refuses a request in the approved design. An open palette must take the key first.
+- PastConversations.conversations(in:except:) holds all past conversations of a project; WorkspaceController.open(_:in:) opens one as a tab.

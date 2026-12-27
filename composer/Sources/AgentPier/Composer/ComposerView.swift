@@ -3,6 +3,8 @@ import UniformTypeIdentifiers
 
 struct ComposerView: View {
     @Bindable var model: ComposerModel
+    /// Desktop tabs only.
+    var past: PastList?
     @State private var dropTargeted = false
 
     var body: some View {
@@ -16,6 +18,7 @@ struct ComposerView: View {
                     // As high as the space above, so a note does not move the message box.
                     VStack(spacing: 0) {
                         StatusLine(model: model)
+                        past
                         if !model.hasFixedProject {
                             RecentProjectsView(model: model).padding(.top, Theme.Space.xs)
                         }
