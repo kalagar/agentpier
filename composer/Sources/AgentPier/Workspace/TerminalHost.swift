@@ -11,13 +11,25 @@ final class TerminalProcess: NSObject, LocalProcessTerminalViewDelegate {
     @ObservationIgnored let view = LocalProcessTerminalView(frame: .zero)
     private(set) var ended = false
     @ObservationIgnored var onExit: ((Int32?) -> Void)?
+    /// At 100%.
+    @ObservationIgnored private let fontSize: CGFloat
 
     init(executable: String, args: [String], directory: String, fontSize: CGFloat = 13) {
+        self.fontSize = fontSize
         super.init()
         view.processDelegate = self
-        view.font = NSFont(name: "JetBrainsMono-Regular", size: fontSize)
-            ?? .monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        followZoom()
         view.startProcess(executable: executable, args: args, currentDirectory: directory)
+    }
+
+    /// Also while hidden. The program only learns its new number of rows and columns.
+    private func followZoom() {
+        withObservationTracking {
+            let size = fontSize.zoomed
+            view.font = NSFont(name: "JetBrainsMono-Regular", size: size) ?? .monospacedSystemFont(ofSize: size, weight: .regular)
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.followZoom() }
+        }
     }
 
     /// The user's login shell in the project folder; nil when the folder is missing.
@@ -74,12 +86,8 @@ struct ShellPlaceholder: View {
     let onOpen: () -> Void
 
     var body: some View {
-        ContentUnavailableView {
-            Label("Terminal", systemImage: "terminal")
-        } description: {
-            Text(missing ? project.missingText : project.abbreviatedPath)
-        } actions: {
-            Button("Open Terminal", action: onOpen).buttonStyle(.borderedProminent)
+        EmptyState(title: "Terminal", icon: "terminal", text: missing ? project.missingText : project.abbreviatedPath) {
+            PushButton(title: "Open Terminal", action: onOpen).buttonStyle(.borderedProminent)
         }
         .frame(maxHeight: .infinity) // keeps what is above it at the top
     }

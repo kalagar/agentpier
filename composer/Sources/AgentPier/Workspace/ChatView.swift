@@ -15,6 +15,16 @@ struct ChatView: View {
     @State private var returns = 0
     /// False for sessions hidden behind the selected one.
     @Environment(\.isEnabled) private var active
+    @State private var height: CGFloat = .infinity
+    @State private var inputHeight: CGFloat = 0
+    @State private var place = TranscriptPlace()
+    @State private var position = ScrollPosition()
+
+    /// What may be above the message box in a small window at a large zoom.
+    /// `rest` is the height of all that surrounds it, without the message box.
+    private func room(beside rest: CGFloat) -> CGFloat {
+        Zoom.shared.percent > 100 ? max(80.zoomed, height - inputHeight - rest.zoomed) : .infinity
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -22,47 +32,63 @@ struct ChatView: View {
                 LazyVStack(alignment: .leading, spacing: Theme.Space.sm) {
                     ForEach(chat.items) { item in
                         row(item)
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(TranscriptPlace.space)) } action: {
+                                place.rows[item.id] = $0
+                            }
+                            .onDisappear { place.rows[item.id] = nil } // no longer kept up to date
                     }
                     // A question does not stop Codex; every card stops Claude.
                     if chat.busy && chat.approvals.allSatisfy({ agent.provider == .codex && $0.isQuestion }) {
                         HStack(spacing: Theme.Space.xs) {
-                            ProgressView().controlSize(.small)
+                            ProgressView().controlSize(.small).zoomedControl()
                             Text("Working…").font(Theme.Typeface.secondary).foregroundStyle(Palette.textSecondary)
                         }
                     }
                 }
+                .scrollTargetLayout()
                 .padding(Theme.Space.lg)
-                .frame(maxWidth: 820, alignment: .leading)
+                .frame(maxWidth: 820.zoomed, alignment: .leading)
                 .frame(maxWidth: .infinity)
+                .coordinateSpace(.named(TranscriptPlace.space))
             }
             .defaultScrollAnchor(.bottom)
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { place.scroll = $1 }
+            .onReceive(NotificationCenter.default.publisher(for: Zoom.willChange)) { _ in place.hold() }
+            .onChange(of: Zoom.shared.percent, keepPlace)
 
             VStack(spacing: Theme.Space.xs) {
                 if let request = chat.approvals.first {
-                    Group {
+                    // Scrolls as a whole where even its buttons have no room.
+                    ScrollView {
                         if request.isQuestion {
-                            QuestionCard(chat: chat, request: request, agent: agent)
+                            QuestionCard(chat: chat, request: request, agent: agent, room: room(beside: 153))
                         } else {
-                            ApprovalCard(chat: chat, request: request, agent: agent)
+                            ApprovalCard(chat: chat, request: request, agent: agent, room: room(beside: 188))
                         }
                     }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(maxHeight: room(beside: 63))
+                    .fixedSize(horizontal: false, vertical: true)
                     .id(request.shownID)
                 }
-                SuggestionMenu(text: $draft, agent: agent, directory: directory, focused: active && !chat.ended)
+                SuggestionMenu(text: $draft, agent: agent, directory: directory, focused: active && !chat.ended, maxHeight: room(beside: 68))
                 inputBar
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { inputHeight = $0 }
                 if agent.provider == .codex && !chat.ended {
-                    HStack(spacing: 6) {
-                        Image(systemName: "lock.open").font(.system(size: 11)).frame(width: 13, height: 13)
+                    HStack(spacing: 6.zoomed) {
+                        Image(systemName: "lock.open").font(Theme.font(11)).frame(width: 13.zoomed, height: 13.zoomed)
                         Text(CodexChat.permissionNote).font(Theme.Typeface.caption)
                     }
                     .foregroundStyle(Palette.textMuted)
                 }
             }
             .padding(Theme.Space.md)
-            .frame(maxWidth: 820)
+            .frame(maxWidth: 820.zoomed)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Palette.windowBackground)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .onAppear(perform: takeFocus)
         .onChange(of: active, takeFocus)
         .onChange(of: chat.approvals.first?.id, focusAfterCard)
@@ -73,6 +99,21 @@ struct ChatView: View {
         // After a dialog or another app, which may have covered the card.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { change in
             if let window = change.object as? NSWindow { cardReturns(in: window) }
+        }
+    }
+
+    /// After a zoom, the same passage is in view again, or the end still is.
+    private func keepPlace() {
+        place.task?.cancel()
+        place.task = Task {
+            // More than once: the list only estimates the height of messages it
+            // has not drawn, and corrects itself over the next layouts.
+            for _ in 0..<8 {
+                guard let held = place.held else { return }
+                if let id = held.id { position.scrollTo(id: id, anchor: held.anchor) } else { position.scrollTo(edge: .bottom) }
+                do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
+            }
+            place.held = nil
         }
     }
 
@@ -236,6 +277,35 @@ struct ChatView: View {
     }
 }
 
+/// Where the transcript is scrolled to, as a passage and not in points. Not
+/// observed: it changes with every scroll and no view shows it.
+private final class TranscriptPlace {
+    static let space = "transcript"
+    /// The messages that are drawn, in the transcript's own coordinates.
+    var rows: [UUID: CGRect] = [:]
+    var scroll: ScrollGeometry?
+    /// The message to keep in view, and the point of it that is as far down in
+    /// the view as in the message. No message while the end of the chat is in view.
+    var held: (id: UUID?, anchor: UnitPoint)?
+    var task: Task<Void, Never>?
+
+    /// Before a zoom. Several quick steps keep the first passage.
+    func hold() {
+        guard held == nil, let scroll else { return }
+        let view = scroll.visibleRect
+        guard view.maxY < scroll.contentSize.height - 2 else { return held = (nil, .bottom) }
+        // The one nearest to the middle, if possible one with such a point.
+        let seen = rows.filter { $0.value.maxY > view.minY && $0.value.minY < view.maxY }.map { id, row in
+            let room = view.height - row.height
+            let part = abs(room) < 1 ? 0.5 : (row.minY - view.minY) / room
+            return (id: id, part: part, away: max(row.minY - view.midY, view.midY - row.maxY, 0) + ((0...1).contains(part) ? 0 : view.height))
+        }
+        if let best = seen.min(by: { $0.away < $1.away }) {
+            held = (best.id, UnitPoint(x: 0.5, y: min(max(best.part, 0), 1)))
+        }
+    }
+}
+
 /// Figma's "Line" in the message box: a suggested message and how to take it.
 private struct SuggestionHint: View {
     let text: String
@@ -243,12 +313,12 @@ private struct SuggestionHint: View {
     var body: some View {
         HStack(spacing: Theme.Space.xs) {
             Text(text).font(Theme.Typeface.body).truncationMode(.tail)
-            HStack(spacing: 6) {
+            HStack(spacing: 6.zoomed) {
                 Text("tab")
                     .font(Theme.Typeface.key)
                     .foregroundStyle(Palette.textSecondary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 1)
+                    .padding(.horizontal, 6.zoomed)
+                    .padding(.vertical, 1.zoomed)
                     .background(Palette.popoverBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.key))
                     .overlay(RoundedRectangle(cornerRadius: Theme.Radius.key).strokeBorder(Palette.border))
                 Text("to accept").font(Theme.Typeface.secondary)
@@ -267,8 +337,8 @@ private struct NoticeBox<Action: View>: View {
     @ViewBuilder let action: Action
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "info.circle").font(.system(size: 14)).frame(width: 16, height: 16)
+        HStack(spacing: 10.zoomed) {
+            Image(systemName: "info.circle").font(Theme.font(14)).frame(width: 16.zoomed, height: 16.zoomed)
             Text(text)
                 .font(Theme.Typeface.secondary)
                 .textSelection(.enabled)
@@ -276,8 +346,8 @@ private struct NoticeBox<Action: View>: View {
             action
         }
         .foregroundStyle(Palette.textSecondary)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 14.zoomed)
+        .padding(.vertical, 10.zoomed)
         .background(Palette.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Palette.border))
     }
@@ -293,7 +363,7 @@ private struct AccountButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.control)
-        HStack(spacing: 6) {
+        HStack(spacing: 6.zoomed) {
             configuration.label.font(Theme.Typeface.secondary.weight(.medium))
             if let shortcut {
                 Text(shortcut).font(Theme.Typeface.caption).opacity(0.75).accessibilityHidden(true)
@@ -301,7 +371,7 @@ private struct AccountButtonStyle: ButtonStyle {
         }
         .foregroundStyle(secondary ? Palette.textPrimary : agent.onAccent)
         .padding(.horizontal, Theme.Space.sm)
-        .frame(height: height)
+        .frame(height: height.zoomed)
         .background(secondary ? .clear : agent.accent, in: shape)
         .overlay { if secondary { shape.strokeBorder(Palette.borderStrong) } }
         .contentShape(shape)
@@ -323,7 +393,7 @@ private struct MarkdownText: View {
                 } else if !part.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Text(Self.inline(part.trimmingCharacters(in: .newlines)))
                         .font(Theme.Typeface.body)
-                        .lineSpacing(3)
+                        .lineSpacing(3.zoomed)
                         .textSelection(.enabled)
                 }
             }
@@ -409,15 +479,17 @@ private struct ApprovalCard: View {
     let chat: any AgentChat
     let request: ApprovalRequest
     let agent: AgentID
+    let room: CGFloat
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
             HStack(spacing: Theme.Space.xs) {
                 Image(systemName: "exclamationmark.circle.fill")
-                    .font(.system(size: 14))
+                    .font(Theme.font(14))
                     .foregroundStyle(Palette.warning)
-                    .frame(width: 16, height: 16)
+                    .frame(width: 16.zoomed, height: 16.zoomed)
                 Text(request.title.showingHidden).font(Theme.Typeface.controlMedium).foregroundStyle(Palette.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if !request.reason.isEmpty || !request.blocks.isEmpty {
                 ScrollView {
@@ -427,25 +499,30 @@ private struct ApprovalCard: View {
                     }
                 }
                 .scrollIndicatorsFlash(onAppear: true)
-                .frame(maxHeight: 220)
+                .frame(maxHeight: min(220.zoomed, room))
                 .fixedSize(horizontal: false, vertical: true)
             }
             if !request.folder.isEmpty { quiet(request.folder, font: Theme.Typeface.path) }
-            HStack(spacing: Theme.Space.xs) {
-                Spacer()
-                Button("Deny") { chat.deny(request) }
-                    .buttonStyle(AccountButtonStyle(agent: agent, secondary: true, shortcut: "esc"))
-                if !request.suggestions.isEmpty {
-                    Button("Always Allow") { chat.allow(request, always: true, answers: nil) }
-                        .buttonStyle(AccountButtonStyle(agent: agent, secondary: true))
-                }
-                Button("Allow") { chat.allow(request, always: false, answers: nil) }
-                    .buttonStyle(AccountButtonStyle(agent: agent, shortcut: "⏎"))
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.Space.xs) { buttons }
+                VStack(alignment: .trailing, spacing: Theme.Space.xs) { buttons }
             }
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .padding(14)
+        .padding(14.zoomed)
         .background(Palette.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.send))
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.send).strokeBorder(agent.accent))
+    }
+
+    @ViewBuilder private var buttons: some View {
+        Button("Deny") { chat.deny(request) }
+            .buttonStyle(AccountButtonStyle(agent: agent, secondary: true, shortcut: "esc"))
+        if !request.suggestions.isEmpty {
+            Button("Always Allow") { chat.allow(request, always: true, answers: nil) }
+                .buttonStyle(AccountButtonStyle(agent: agent, secondary: true))
+        }
+        Button("Allow") { chat.allow(request, always: false, answers: nil) }
+            .buttonStyle(AccountButtonStyle(agent: agent, shortcut: "⏎"))
     }
 
     private func quiet(_ text: String, font: Font) -> some View {
@@ -547,6 +624,7 @@ private struct QuestionCard: View {
     let chat: any AgentChat
     let request: ApprovalRequest
     let agent: AgentID
+    let room: CGFloat
     @State private var answers = QuestionAnswers()
     /// The answer field with the cursor, by the key of its question.
     @FocusState private var typing: String?
@@ -568,7 +646,7 @@ private struct QuestionCard: View {
                 }
             }
             .scrollIndicatorsFlash(onAppear: true)
-            .frame(maxHeight: 420)
+            .frame(maxHeight: min(420.zoomed, room))
             .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: Theme.Space.xs) {
                 Spacer()
@@ -580,7 +658,7 @@ private struct QuestionCard: View {
                     .opacity(complete ? 1 : 0.5)
             }
         }
-        .padding(20)
+        .padding(20.zoomed)
         .background(Palette.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.popover))
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.popover).strokeBorder(agent.accent))
     }
@@ -640,10 +718,10 @@ private struct OptionRow: View {
         Button(action: action) {
             HStack(alignment: .top, spacing: Theme.Space.sm) {
                 Image(systemName: !selected ? "circle" : multiple ? "checkmark.circle.fill" : "largecircle.fill.circle")
-                    .font(.system(size: 14))
+                    .font(Theme.font(14))
                     .foregroundStyle(selected ? accent : Palette.borderStrong)
-                    .frame(width: 16, height: 16)
-                    .padding(.vertical, 2)
+                    .frame(width: 16.zoomed, height: 16.zoomed)
+                    .padding(.vertical, 2.zoomed)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title).font(Theme.Typeface.controlMedium).foregroundStyle(Palette.textPrimary)
                     if !description.isEmpty {
@@ -655,7 +733,7 @@ private struct OptionRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, Theme.Space.sm)
-            .padding(.vertical, 10)
+            .padding(.vertical, 10.zoomed)
             .background(selected ? Palette.selection : .clear, in: shape)
             .overlay(shape.strokeBorder(selected ? Palette.borderStrong : Palette.border))
             .contentShape(shape)

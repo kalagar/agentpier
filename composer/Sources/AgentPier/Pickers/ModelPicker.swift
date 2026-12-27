@@ -13,7 +13,7 @@ struct ModelPicker: View {
             HStack {
                 SectionLabel(text: "Model")
                 Spacer()
-                refreshButton.padding(.trailing, 4).padding(.top, 4)
+                refreshButton.padding(.trailing, 4.zoomed).padding(.top, 4.zoomed)
             }
             ForEach(Array(entries.enumerated()), id: \.offset) { index, option in
                 row(option, index: index)
@@ -22,7 +22,7 @@ struct ModelPicker: View {
                 PickerRowView(title: missing, subtitle: "Not in the current model list",
                               isSelected: true, isEnabled: false) {
                     Image(systemName: "exclamationmark.triangle")
-                        .font(.system(size: 11))
+                        .font(Theme.font(11))
                         .foregroundStyle(Theme.Palette.warning)
                 }
             }
@@ -77,7 +77,7 @@ struct ModelPicker: View {
             model.refreshCatalog(model.agent.provider)
         } label: {
             if model.status == .refreshing || model.status == .loading {
-                ProgressView().controlSize(.mini)
+                ProgressView().controlSize(.mini).zoomedControl()
             } else {
                 Image(systemName: "arrow.clockwise")
             }
@@ -89,15 +89,15 @@ struct ModelPicker: View {
 
     @ViewBuilder private var statusFooter: some View {
         let (icon, color, text) = statusText
-        HStack(alignment: .top, spacing: 6) {
-            Image(systemName: icon).font(.system(size: 10)).foregroundStyle(color).padding(.top, 1)
+        HStack(alignment: .top, spacing: 6.zoomed) {
+            Image(systemName: icon).font(Theme.font(10)).foregroundStyle(color).padding(.top, 1.zoomed)
             Text(text)
                 .font(Theme.Typeface.caption)
                 .foregroundStyle(Theme.Palette.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
+        .padding(.horizontal, 10.zoomed)
+        .padding(.vertical, 6.zoomed)
     }
 
     private var statusText: (String, Color, String) {

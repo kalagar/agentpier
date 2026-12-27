@@ -59,8 +59,7 @@ struct SidePanelView: View {
             }
             .onChange(of: project.path) { panel.takesFocus = false }
         } else {
-            ContentUnavailableView("No project", systemImage: "folder",
-                                   description: Text("Select a project to open a terminal."))
+            EmptyState(title: "No project", icon: "folder", text: "Select a project to open a terminal.") { EmptyView() }
         }
     }
 
@@ -73,9 +72,13 @@ struct SidePanelView: View {
                 .truncationMode(.head)
             Spacer()
             if let iTerm = Self.iTerm {
-                Button("Open in iTerm2", systemImage: "arrow.up.forward.app") {
+                let button = Button("Open in iTerm2", systemImage: "arrow.up.forward.app") {
                     NSWorkspace.shared.open([project.url], withApplicationAt: iTerm,
                                             configuration: NSWorkspace.OpenConfiguration())
+                }
+                // Only the icon where the name would leave no room for the folder.
+                Group {
+                    if Zoom.shared.percent > 130 { button.labelStyle(.iconOnly) } else { button }
                 }
                 .buttonStyle(.borderless)
                 .help("Open this folder in iTerm2")

@@ -3,6 +3,7 @@ import AppKit
 
 /// Semantic design tokens. Views never use raw hex values — only these.
 /// Colours are the Dark mode of the Figma file's "Color" variables.
+/// Sizes are written for 100% and follow the app's zoom.
 enum Theme {
     enum Palette {
         static let windowBackground = Color(hex: 0x15171C)
@@ -52,49 +53,54 @@ enum Theme {
 
     /// 4-point spacing scale.
     enum Space {
-        static let xxs: CGFloat = 4
-        static let xs: CGFloat = 8
-        static let sm: CGFloat = 12
-        static let md: CGFloat = 16
-        static let lg: CGFloat = 24
-        static let xl: CGFloat = 32
-        static let xxl: CGFloat = 48
+        static var xxs: CGFloat { 4.zoomed }
+        static var xs: CGFloat { 8.zoomed }
+        static var sm: CGFloat { 12.zoomed }
+        static var md: CGFloat { 16.zoomed }
+        static var lg: CGFloat { 24.zoomed }
+        static var xl: CGFloat { 32.zoomed }
+        static var xxl: CGFloat { 48.zoomed }
     }
 
     enum Radius {
-        static let composer: CGFloat = 14
-        static let popover: CGFloat = 12
-        static let control: CGFloat = 8
-        static let row: CGFloat = 8
-        static let send: CGFloat = 10
-        static let key: CGFloat = 4
+        static var composer: CGFloat { 14.zoomed }
+        static var popover: CGFloat { 12.zoomed }
+        static var control: CGFloat { 8.zoomed }
+        static var row: CGFloat { 8.zoomed }
+        static var send: CGFloat { 10.zoomed }
+        static var key: CGFloat { 4.zoomed }
     }
 
     enum Typeface {
         // Sizes and weights follow Figma's text styles; the fonts are the
         // system's, where Figma has Inter and JetBrains Mono.
-        static let welcome = Font.system(size: 32, weight: .semibold)
-        static let prompt = NSFont.systemFont(ofSize: 16, weight: .regular)
-        static let body = Font.system(size: 14, weight: .regular)
-        static let bodyMedium = Font.system(size: 14, weight: .medium)
-        static let heading = Font.system(size: 14, weight: .semibold)
-        static let control = Font.system(size: 13, weight: .regular)
-        static let controlMedium = Font.system(size: 13, weight: .medium)
-        static let secondary = Font.system(size: 12, weight: .regular)
-        static let caption = Font.system(size: 11, weight: .regular)
-        static let sectionLabel = Font.system(size: 11, weight: .medium)
-        static let key = Font.system(size: 11, weight: .regular, design: .monospaced)
-        static let path = Font.system(size: 12, weight: .regular, design: .monospaced)
+        static var welcome: Font { .system(size: 32.zoomed, weight: .semibold) }
+        static var prompt: NSFont { .systemFont(ofSize: 16.zoomed, weight: .regular) }
+        /// For text without a font of its own. Nil at 100%, so the system's stays.
+        static var standard: Font? { Zoom.shared.percent == 100 ? nil : .system(size: 13.zoomed) }
+        static var body: Font { .system(size: 14.zoomed, weight: .regular) }
+        static var bodyMedium: Font { .system(size: 14.zoomed, weight: .medium) }
+        static var heading: Font { .system(size: 14.zoomed, weight: .semibold) }
+        static var control: Font { .system(size: 13.zoomed, weight: .regular) }
+        static var controlMedium: Font { .system(size: 13.zoomed, weight: .medium) }
+        static var secondary: Font { .system(size: 12.zoomed, weight: .regular) }
+        static var caption: Font { .system(size: 11.zoomed, weight: .regular) }
+        static var sectionLabel: Font { .system(size: 11.zoomed, weight: .medium) }
+        static var key: Font { .system(size: 11.zoomed, weight: .regular, design: .monospaced) }
+        static var path: Font { .system(size: 12.zoomed, weight: .regular, design: .monospaced) }
     }
+
+    /// A symbol, or text with a size of its own.
+    static func font(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size.zoomed, weight: weight) }
 
     enum Motion {
         static let quick = Animation.easeOut(duration: 0.12)
         static let standard = Animation.easeInOut(duration: 0.18)
     }
 
-    static let contentWidth: CGFloat = 624
+    static var contentWidth: CGFloat { 624.zoomed }
     /// The launcher also has a folder control in the message box.
-    static let launcherWidth: CGFloat = 680
+    static var launcherWidth: CGFloat { 680.zoomed }
 }
 
 extension Color {

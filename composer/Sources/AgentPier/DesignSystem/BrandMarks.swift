@@ -34,6 +34,7 @@ struct BrandGlyph: View {
     var size: CGFloat = 16
 
     var body: some View {
+        let size = size.zoomed
         Image(nsImage: mark.image)
             .renderingMode(.template)
             .resizable()

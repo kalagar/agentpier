@@ -4,7 +4,7 @@ import SwiftUI
 extension SessionHistory {
     /// `AgentPier --self-check`: both parsers against made-up conversations, then
     /// the rows of the message box, tab states, project and tab selection, the saved state, stopped chats, failed
-    /// resumes, both agents with stubs, cards in a tab, provider looks, leftover agents and the days log.
+    /// resumes, both agents with stubs, cards in a tab, provider looks, leftover agents, the days log and the zoom.
     static func selfCheck() {
         // Controls move to a new line before one is cut; the last stays at the right edge.
         let controls = [CGSize(width: 100, height: 34), CGSize(width: 80, height: 34), CGSize(width: 78, height: 36)]
@@ -46,6 +46,7 @@ extension SessionHistory {
                                                "tool Bash nil false", "assistant Added"])
         precondition(codex.name == "Add tests")
         precondition(isMissing("invalid paginated history lineage for c1: missing source rollout") && !isMissing("Connection error."))
+        checkZoom()
         checkTabs()
         checkDaysLog()
         MainActor.assumeIsolated {
@@ -1490,6 +1491,46 @@ extension SessionHistory {
         precondition(tab.unsent == "first\n\nnext" && tab.saved.conversation == nil)
         fake.answered = true
         precondition(tab.unsent == "next" && tab.saved.conversation == "c2")
+    }
+
+    private static func checkZoom() {
+        // Up to the limit, down to the other one and back, 10 points at a time.
+        var saved: [Int] = []
+        let zoom = Zoom(saved: nil) { saved.append($0) }
+        precondition(zoom.percent == 100 && zoom.scale == 1)
+        for _ in 0..<12 { zoom.zoomIn() }
+        precondition(zoom.percent == 200 && !zoom.canZoomIn && zoom.canZoomOut)
+        for _ in 0..<15 { zoom.zoomOut() }
+        precondition(zoom.percent == 70 && zoom.canZoomIn && !zoom.canZoomOut)
+        for _ in 0..<3 { zoom.zoomIn() }
+        precondition(zoom.percent == 100 && zoom.scale == 1)
+        zoom.reset() // Already there, so nothing is saved.
+        precondition(saved == [110, 120, 130, 140, 150, 160, 170, 180, 190, 200,
+                               190, 180, 170, 160, 150, 140, 130, 120, 110, 100, 90, 80, 70, 80, 90, 100])
+        zoom.zoomOut()
+        zoom.reset()
+        precondition(zoom.percent == 100 && saved.suffix(2) == [90, 100])
+
+        // A saved value that was edited by hand never costs the rest of the file.
+        func opened(_ value: String?) -> Int {
+            let field = value.map { ",\"zoom\":\($0)" } ?? ""
+            let file = Data(#"{"version":1,"recents":[],"favorites":["/a"],"agentPreferences":{},"projectPreferences":{}\#(field)}"#.utf8)
+            let data = try! JSONDecoder().decode(PreferencesData.self, from: file)
+            precondition(data.favorites == ["/a"])
+            // Written and read again, it stays the same.
+            let again = try! JSONDecoder().decode(PreferencesData.self, from: JSONEncoder().encode(data))
+            precondition(again.favorites == ["/a"] && again.zoom?.percent == data.zoom?.percent)
+            return Zoom(saved: data.zoom?.percent).percent
+        }
+        precondition([nil, "null", "\"large\"", "[130]", "true"].map(opened) == [100, 100, 100, 100, 100])
+        precondition(["0", "-50", "9999", "113", "130", "116.5"].map(opened) == [70, 70, 200, 110, 130, 120])
+
+        // The keys, also with the number pad and caps lock.
+        precondition(Zoom.command(for: "+", [.command, .shift]) == .zoomIn && Zoom.command(for: "=", .command) == .zoomIn)
+        precondition(Zoom.command(for: "+", [.command, .numericPad]) == .zoomIn && Zoom.command(for: "-", [.command, .capsLock]) == .zoomOut)
+        precondition(Zoom.command(for: "0", .command) == .reset)
+        precondition(Zoom.command(for: "+", .shift) == nil && Zoom.command(for: "-", [.command, .option]) == nil)
+        precondition(Zoom.command(for: "=", [.command, .shift]) == nil && Zoom.command(for: "1", .command) == nil)
     }
 
     private static func checkDaysLog() {

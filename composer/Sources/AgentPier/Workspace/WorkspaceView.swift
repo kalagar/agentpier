@@ -27,8 +27,9 @@ struct WorkspaceView: View {
                 .scrollContentBackground(.hidden)
                 settingsButton
             }
+            .zoomedDefaults()
             .background(Theme.Palette.sidebarBackground)
-            .navigationSplitViewColumnWidth(min: 200, ideal: 256, max: 360)
+            .navigationSplitViewColumnWidth(min: 200, ideal: max(200, min(256.zoomed, 360)), max: max(360, 360.zoomed))
         } detail: {
             VStack(spacing: 0) {
                 if let project = store.selectedProject, !store.tabs(of: project).isEmpty {
@@ -37,16 +38,19 @@ struct WorkspaceView: View {
                 }
                 tabContent
             }
+            .zoomedDefaults()
             .frame(minWidth: 360)
             .inspector(isPresented: $panel.shown) {
                 SidePanelView(panel: panel, project: store.selectedProject,
                               missing: store.selectedProject.map(store.isMissing) ?? false,
                               onCheckFolder: { store.folderChecks += 1 })
+                    .zoomedDefaults()
                     .inspectorColumnWidth(min: 280, ideal: 420, max: 800)
             }
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
-                    Spacer() // pushes the button to the window's right edge
+                    Spacer() // pushes the controls to the window's right edge
+                    ZoomControl()
                     Button("Terminal Panel", systemImage: "sidebar.right") { panel.shown.toggle() }
                         .help("Show or hide the terminal panel (⌘J)")
                 }
@@ -62,16 +66,14 @@ struct WorkspaceView: View {
 
     private var newChatButton: some View {
         Button(action: onNewSession) {
-            HStack(spacing: Theme.Space.sm) {
-                Image(systemName: "plus").foregroundStyle(store.selected?.accent ?? Theme.Palette.textSecondary)
-                Text("New chat").foregroundStyle(Theme.Palette.textPrimary)
-                Spacer()
-                Text("⌘ N").font(Theme.Typeface.control).foregroundStyle(Theme.Palette.textSecondary)
-                    .accessibilityHidden(true)
+            // In a narrow sidebar at a large zoom, the name matters more than its key.
+            ViewThatFits(in: .horizontal) {
+                newChatLabel(showsKey: true)
+                newChatLabel(showsKey: false)
             }
             .font(Theme.Typeface.body)
             .padding(.horizontal, Theme.Space.md)
-            .frame(height: 38)
+            .frame(height: 38.zoomed)
             .background(Theme.Palette.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
             .contentShape(Rectangle())
         }
@@ -79,6 +81,19 @@ struct WorkspaceView: View {
         .disabled(store.selectedProject == nil)
         .padding(Theme.Space.sm)
         .help("New chat in the selected project (⌘N)")
+    }
+
+    private func newChatLabel(showsKey: Bool) -> some View {
+        HStack(spacing: Theme.Space.sm) {
+            Image(systemName: "plus").foregroundStyle(store.selected?.accent ?? Theme.Palette.textSecondary)
+            Text("New chat").lineLimit(1).minimumScaleFactor(showsKey ? 1 : 0.7).foregroundStyle(Theme.Palette.textPrimary)
+            if showsKey {
+                Spacer(minLength: 0)
+                Text("⌘ N").font(Theme.Typeface.control).foregroundStyle(Theme.Palette.textSecondary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var projectsHeader: some View {
@@ -101,8 +116,8 @@ struct WorkspaceView: View {
             Label("Settings", systemImage: "gearshape")
                 .font(Theme.Typeface.body)
                 .foregroundStyle(Theme.Palette.textSecondary)
-                .padding(.horizontal, 20)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.horizontal, 20.zoomed)
+                .frame(maxWidth: .infinity, minHeight: 44.zoomed, alignment: .leading)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -153,21 +168,15 @@ struct WorkspaceView: View {
     @ViewBuilder
     private var emptyState: some View {
         if let project = store.selectedProject {
-            ContentUnavailableView {
-                Label(project.name, systemImage: "folder")
-            } description: {
-                Text(store.isMissing(project) ? project.missingText : "Open a chat or a terminal in this project.")
-            } actions: {
-                Button("New Chat (⌘N)", action: onNewSession).buttonStyle(.borderedProminent)
-                Button("New Terminal (⌘T)", action: onNewTerminal)
+            EmptyState(title: project.name, icon: "folder",
+                       text: store.isMissing(project) ? project.missingText : "Open a chat or a terminal in this project.") {
+                PushButton(title: "New Chat (⌘N)", action: onNewSession).buttonStyle(.borderedProminent)
+                PushButton(title: "New Terminal (⌘T)", action: onNewTerminal)
             }
         } else {
-            ContentUnavailableView {
-                Label("No projects", systemImage: "folder")
-            } description: {
-                Text("Add a project folder to work in it with Claude, Codex or a terminal.")
-            } actions: {
-                Button("Add Project (⌘O)", action: onAddProject).buttonStyle(.borderedProminent)
+            EmptyState(title: "No projects", icon: "folder",
+                       text: "Add a project folder to work in it with Claude, Codex or a terminal.") {
+                PushButton(title: "Add Project (⌘O)", action: onAddProject).buttonStyle(.borderedProminent)
             }
         }
     }
@@ -187,9 +196,10 @@ private struct ProjectItem: View {
     var body: some View {
         HStack(spacing: Theme.Space.xs) {
             Image(systemName: missing ? "questionmark.folder" : "folder")
+                .font(Theme.Typeface.standard)
                 .foregroundStyle(Theme.Palette.textSecondary)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(project.name).lineLimit(1).foregroundStyle(Theme.Palette.textPrimary)
+            VStack(alignment: .leading, spacing: 1.zoomed) {
+                Text(project.name).font(Theme.Typeface.standard).lineLimit(1).foregroundStyle(Theme.Palette.textPrimary)
                 Group {
                     if missing { Text("Folder not found").foregroundStyle(Theme.Palette.warning) }
                     if let state { StateLabel(state: state) }
@@ -212,7 +222,7 @@ private struct TabRow: View {
     let onClose: (Session) -> Void
     @State private var width: CGFloat = 0
     /// Narrower tabs would hide their title; the row scrolls instead.
-    private let minTabWidth: CGFloat = 170
+    private var minTabWidth: CGFloat { 170.zoomed }
 
     var body: some View {
         let tabs = store.tabs(of: project)
@@ -220,12 +230,12 @@ private struct TabRow: View {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal) {
                     HStack(spacing: 0) {
-                        ForEach(tabs) { tab($0).frame(width: max(minTabWidth, width / CGFloat(tabs.count))) }
+                        ForEach(tabs) { tab($0).frame(width: max(min(minTabWidth, width), width / CGFloat(tabs.count))) }
                     }
                 }
                 .scrollIndicators(.never)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-                .onChange(of: [store.selected?.id.uuidString, "\(width)"], initial: true) {
+                .onChange(of: [store.selected?.id.uuidString, "\(width) \(minTabWidth)"], initial: true) {
                     // Once the new tab has its place.
                     DispatchQueue.main.async { if let id = store.selected?.id { proxy.scrollTo(id) } }
                 }
@@ -238,10 +248,11 @@ private struct TabRow: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
+            .zoomedControl()
             .padding(.horizontal, Theme.Space.sm)
             .help("New chat or terminal")
         }
-        .frame(height: 46)
+        .frame(height: 46.zoomed)
         .background(Theme.Palette.windowBackground)
     }
 
@@ -251,7 +262,7 @@ private struct TabRow: View {
         return HStack(spacing: Theme.Space.xxs) {
             Button { store.select(session) } label: {
                 SessionRow(session: session, state: store.state(of: session), selected: selected)
-                    .padding(.leading, 20) // as wide as the close button, so the name is centred
+                    .padding(.leading, 20.zoomed) // as wide as the close button, so the name is centred
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
             }
@@ -260,14 +271,14 @@ private struct TabRow: View {
                 .labelStyle(.iconOnly)
                 .imageScale(.small)
                 .foregroundStyle(Theme.Palette.textSecondary)
-                .frame(width: 16, height: 24)
+                .frame(width: 16.zoomed, height: 24.zoomed)
                 .contentShape(Rectangle())
                 .help(selected ? "Close Tab (⌘W)" : "Close Tab")
         }
         .buttonStyle(.plain)
         .padding(.horizontal, Theme.Space.xs)
         .background(selected ? accent.opacity(Theme.Tint.activeTab) : .clear)
-        .overlay(alignment: .bottom) { if selected { accent.frame(height: 2) } }
+        .overlay(alignment: .bottom) { if selected { accent.frame(height: 2.zoomed) } }
         .contextMenu { Button("Close Tab") { onClose(session) } }
         .id(session.id)
     }
@@ -285,9 +296,9 @@ private struct SessionRow: View {
                 Image(systemName: "terminal").foregroundStyle(Theme.Palette.textSecondary)
             } else {
                 Circle().fill(state == .stopped ? Theme.Palette.textMuted : session.accent)
-                    .frame(width: 8, height: 8)
+                    .frame(width: 8.zoomed, height: 8.zoomed)
             }
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 1.zoomed) {
                 Text(session.title)
                     .font(Theme.Typeface.bodyMedium)
                     .lineLimit(1)
@@ -320,7 +331,7 @@ private struct StateLabel: View {
     var body: some View {
         HStack(spacing: Theme.Space.xxs) {
             switch state {
-            case .working: ProgressView().controlSize(.mini)
+            case .working: ProgressView().controlSize(.mini).zoomedControl()
             case .needsYou: Image(systemName: "exclamationmark.circle.fill")
             case .finished: Image(systemName: "checkmark.circle.fill")
             case .stopped: Image(systemName: "stop.circle")
