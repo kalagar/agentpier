@@ -86,7 +86,7 @@ Account choices live in `~/.config/cmux-kit/accounts.json`. Save any later chang
 
 The [Swift package](composer/) contains the desktop app and launcher. The [account presets](config/presets.json) and [cmux generator](lib/generate-cmux-json.jq) control the installer defaults and toolbar.
 
-From the repository root, build the app and check how it reads saved conversations.
+From the repository root, build the app and run its self-check.
 
 ```sh
 cd composer

@@ -1,0 +1,24 @@
+#!/bin/zsh
+# Run the current code beside the installed app, with its own home folder.
+# Usage: scratch-app.sh [home]   Default: a new temporary folder.
+# Put stub agents in <home>/bin and test data under <home>/.config.
+set -euo pipefail
+cd "${0:A:h:h}"
+home=${1:-$(mktemp -d)}
+mkdir -p "$home/bin"
+home=${home:A}
+app="$home/AgentPier Scratch.app"
+
+swift build
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS"
+cp "$(swift build --show-bin-path)/AgentPier" "$app/Contents/MacOS/AgentPier"
+cp Support/Info.plist "$app/Contents/Info.plist"
+# Its own id: with the installed app's id it would only bring that app to the front.
+plutil -replace CFBundleIdentifier -string test.agentpier.scratch "$app/Contents/Info.plist"
+codesign --force --sign - --timestamp=none "$app"
+
+open -n "$app" --env HOME="$home" --env CFFIXED_USER_HOME="$home" --env PATH="$home/bin:/usr/bin:/bin"
+sleep 1
+echo "home $home"
+echo "pid $(pgrep -f "$app/Contents/MacOS/AgentPier")"
