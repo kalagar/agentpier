@@ -17,7 +17,7 @@ All launches used copies of the app with their own app ID and an empty home fold
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 |---|---|---|---|
-| BUG-01 | `composer/Sources/AgentPier/App/main.swift:30`, `composer/Support/Info.plist` | `open` on the app with Chrome in front, app not running | In front: before 0 of 4, after 5 of 5. Dock, Finder, Spotlight and `agentpier --app`: NOT VERIFIED |
+| BUG-01 | `composer/Sources/AgentPier/App/main.swift:30`, `composer/Support/Info.plist` | `open` on the app with Chrome in front, app not running | In front: before 0 of 4, after 5 of 5. `agentpier --app`: in front in 6 of 6, see below. Dock, Finder and Spotlight: NOT VERIFIED |
 | BUG-02 | Same | Same launches | Active: before 0 of 4, after 5 of 5 |
 | BUG-03 | No change needed | `open` on the running app behind Chrome | In front and active: before 2 of 2, after 2 of 2 |
 | BUG-04 | `composer/Sources/AgentPier/App/main.swift:30` | Launcher started from a Terminal window with `--agent claude` and a ZenTerm marker, builds alternating | In front and active: before 12 of 12, after 12 of 12, without interference. The cmux toolbar and the `agentpier --gui` script: NOT VERIFIED |
@@ -39,4 +39,18 @@ Medium, one independent reviewer. No blocking defect.
 - Fixed: the second, now redundant switch to a normal app in `WorkspaceController.swift` is removed.
 - Closed with more tests: interference by a third app, and an upgrade in place.
 - Ruling: the 0.03 s as a Dock app is accepted - the desktop app stays behind if `Info.plist` keeps the key - an icon may flash when the launcher starts.
-- Not caused by this change: inside a cmux or ZenTerm pane, `agentpier --app` opens the launcher and not the desktop app, because `open` passes the pane's environment on. Seen in both builds with a ZenTerm marker.
+- Found by the review, older than this change: inside a cmux or ZenTerm pane, `agentpier --app` opened the launcher. Fixed here, see below.
+
+## Also fixed: `agentpier --app` inside a pane
+
+Mansour asked for this fix on the same branch on 2026-12-27. `open` passes the pane's environment on, and the app then acted as the launcher. `composer/Support/agentpier:17` now removes `CMUX_SURFACE_ID` and `HC_TERMINAL_ID` first.
+
+The script was run with a temporary home folder and a copy of the app, with Chrome in front and made-up pane IDs:
+
+| Pane ID set | Before | After |
+|---|---|---|
+| ZenTerm | Launcher window, behind Chrome (1 of 1) | Desktop window, in front (2 of 2) |
+| cmux | Launcher window, behind Chrome (1 of 1) | Desktop window, in front (2 of 2) |
+| None | Not run | Desktop window, in front (2 of 2) |
+
+A run in a real cmux or ZenTerm pane: NOT VERIFIED. The reviewer proposed this fix, but did not review the finished change.
