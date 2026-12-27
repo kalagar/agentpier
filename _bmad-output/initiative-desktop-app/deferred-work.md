@@ -7,3 +7,9 @@
 - source_plan: `_bmad-output/initiative-desktop-app/tickets/epic-projects-and-tabs/tickets/story-conversations-continue-result.md`
   summary: The New Chat button might appear after a network or sign-in error in Codex.
   evidence: Unverified, medium. To settle: resume a real Codex conversation offline and signed out, and see whether the error contains `thread/resume failed`.
+- source_plan: `_bmad-output/initiative-desktop-app/tickets/epic-codex-parity/epic-codex-parity-retrospective.md`
+  summary: Two Codex accounts side by side were never checked.
+  evidence: Mansour has no second Codex account as of 2026-12-27. To settle: sign in to one, then run a command that prints `$PWD` and `$CODEX_HOME` in a tab of each account.
+- source_plan: `_bmad-output/initiative-desktop-app/tickets/epic-codex-parity/epic-codex-parity-retrospective.md`
+  summary: The retrospective's findings marked "Defer" are open: F12 to F15, F18 to F25, F28 and F30 to F32.
+  evidence: Listed with their sources in the retrospective, section Findings.
