@@ -11,7 +11,8 @@ extension SessionHistory {
     /// `AgentPier --self-check`: both parsers against made-up conversations, then
     /// the rows of the message box, tab states, project and tab selection, the saved state, stopped chats, failed
     /// resumes, both agents with stubs, images and files, mentions, cards in a tab, provider looks, leftover agents, past
-    /// conversations, the search, the arrow keys in a chat, the days log and the zoom.
+    /// conversations, the search, the arrow keys in a chat, the days log, the zoom
+    /// and formatted answers.
     static func selfCheck() {
         // Controls move to a new line before one is cut; the last stays at the right edge.
         let controls = [CGSize(width: 100, height: 34), CGSize(width: 80, height: 34), CGSize(width: 78, height: 36)]
@@ -58,6 +59,7 @@ extension SessionHistory {
         checkZoom()
         checkTabs()
         checkDaysLog()
+        checkMarkdown()
         MainActor.assumeIsolated {
             // First: it runs the main queue, where a composer would look for real models.
             checkAgentProcesses()
@@ -72,6 +74,7 @@ extension SessionHistory {
             checkRecall()
             checkAttachments()
             checkMentions()
+            checkMarkdownViews()
         }
         checkLeftovers()
         print("Self-check passed.")

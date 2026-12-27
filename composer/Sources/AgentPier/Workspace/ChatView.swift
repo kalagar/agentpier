@@ -417,35 +417,6 @@ private struct AccountButtonStyle: ButtonStyle {
     }
 }
 
-/// Paragraphs with inline Markdown, plus fenced code in its own box.
-/// ponytail: no tables or nested lists; add a Markdown package if they matter.
-private struct MarkdownText: View {
-    let text: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            ForEach(Array(text.components(separatedBy: "```").enumerated()), id: \.offset) { index, part in
-                if index % 2 == 1 {
-                    // The first line of a fence is the language name.
-                    CodeBox(text: part.drop { $0 != "\n" }.trimmingCharacters(in: .newlines))
-                } else if !part.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text(Self.inline(part.trimmingCharacters(in: .newlines)))
-                        .font(Theme.Typeface.body)
-                        .lineSpacing(3.zoomed)
-                        .textSelection(.enabled)
-                }
-            }
-        }
-        .foregroundStyle(Palette.textPrimary)
-        .tint(Palette.focus) // links
-    }
-
-    private static func inline(_ text: String) -> AttributedString {
-        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
-    }
-}
-
 private struct CodeBox: View {
     let text: String
     var color = Palette.textPrimary
