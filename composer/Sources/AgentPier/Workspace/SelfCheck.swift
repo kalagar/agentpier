@@ -1675,6 +1675,18 @@ extension SessionHistory {
         controller.open(copy, in: project)
         precondition(store.selected!.agent == copy.agent && store.selected!.id != back.id && store.canReopen)
 
+        // Models come from Claude's own reply; "default" only marks one of them.
+        let listed = ClaudeProvider.parse(["claude_code_version": "9.9", "models": [
+            ["value": "default", "resolvedModel": "claude-opus-9-1", "supportedEffortLevels": ["low", "high"]],
+            ["value": "opus", "resolvedModel": "claude-opus-9-1", "displayName": "Opus 9.1", "supportedEffortLevels": ["low", "high"]],
+            ["value": "claude-opus-9", "resolvedModel": "claude-opus-9", "displayName": "Opus 9", "overflow": true],
+        ]])!
+        precondition(listed.models.map(\.id) == ["opus", "claude-opus-9"] && listed.source == .live && listed.agentVersion == "9.9")
+        precondition(listed.models.map(\.isProviderDefault) == [true, false] && listed.models.map { $0.isOlder == true } == [false, true])
+        precondition(listed.model("claude-opus-9-1")?.id == "opus" && listed.model("opus[1m]")?.displayName == "Opus 9.1 (1M)")
+        precondition(listed.model("claude-opus-8") == nil && listed.defaultModelEfforts.map(\.id) == ["low", "high"])
+        precondition(ClaudeProvider.parse([:]) == nil)
+
         // The long context of the account's default stays.
         precondition(ClaudeProvider.withContext("claude-opus-5-5", default: "opus[1m]") == "claude-opus-5-5[1m]")
         precondition(["opus", "sonnet[1m]", nil].allSatisfy { ClaudeProvider.withContext("claude-opus-5-5", default: $0) == "claude-opus-5-5" })

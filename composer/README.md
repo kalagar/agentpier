@@ -102,13 +102,13 @@ Choosing **Default** for the model or effort passes no flag, so the agent's
 own configuration applies. The launcher never writes to agent settings.
 
 ### Models and effort
-- **Claude**: the documented aliases (Opus, Fable, Sonnet, Haiku) plus Default.
-  The effort levels are parsed from `claude --help`. Claude Code has no
-  model-listing command, so whether a model is available on each account
-  isn't verified.
+- **Claude**: models come live from the installed Claude Code (its `initialize`
+  reply), including versions, efforts and older versions. No prompt is sent.
+  Until the first reply, only the family names are shown.
 - **Codex**: models come live from `codex app-server` (`model/list`), including
   each model's supported efforts and their descriptions. Nothing is hardcoded.
-- Catalogues are cached in `~/Library/Caches/AgentPier/`. If live
+- The list is refreshed for each new tab and cached per account in
+  `~/Library/Caches/AgentPier/`. If live
   discovery fails, the cached list is shown with a stale-data warning.
 
 ### Preferences

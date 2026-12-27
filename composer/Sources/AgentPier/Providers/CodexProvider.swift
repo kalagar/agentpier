@@ -29,7 +29,8 @@ struct CodexProvider: ModelProvider {
         let providerDefault = catalog?.models.first(where: \.isProviderDefault)
         let modelID = configured ?? providerDefault?.id
         let label = catalog?.model(modelID)?.displayName ?? modelID ?? "Codex default"
-        return AgentDefaults(modelID: modelID, modelLabel: label, effortID: config["model_reasoning_effort"])
+        return AgentDefaults(modelID: modelID, modelLabel: label, effortID: config["model_reasoning_effort"],
+                             isConfigured: configured != nil)
     }
 
     func launchArguments(model: String?, effort: String?) -> [String] {

@@ -21,9 +21,7 @@ enum SuggestionCatalog {
         if let cached = cache[key] { return cached }
         let found: [Suggestion]
         if agent.provider == .claude {
-            let binary = ExecutableLocator.find("claude") ?? "claude"
-            let words = agent.executablePrefix.dropLast() + [SessionLauncher.quote(binary)]
-            found = await Task.detached { claude(words.joined(separator: " "), directory: directory) }.value
+            found = await Task.detached { claude(agent, directory: directory) }.value
         } else {
             let home = agent.codexHome
             found = await Task.detached { codex(home: home, directory: directory) }.value
@@ -34,40 +32,13 @@ enum SuggestionCatalog {
 
     /// The `initialize` reply lists every command, skill and plugin command
     /// Claude accepts in this project. No model call is made.
-    private nonisolated static func claude(_ command: String, directory: String) -> [Suggestion] {
-        let process = Process(), input = Pipe(), output = Pipe()
-        process.executableURL = URL(fileURLWithPath: "/bin/zsh")
-        process.arguments = ["-lc", "exec \(command) -p --input-format stream-json --output-format stream-json --verbose"]
-        process.currentDirectoryURL = URL(fileURLWithPath: directory)
-        process.standardInput = input
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
-        _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
-        guard (try? process.run()) != nil else { return [] }
-        let timeout = DispatchWorkItem { process.terminate() }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 30, execute: timeout)
-        defer { timeout.cancel(); process.terminate() }
-
-        let request = #"{"type":"control_request","request_id":"1","request":{"subtype":"initialize"}}"# + "\n"
-        try? input.fileHandleForWriting.write(contentsOf: Data(request.utf8))
-        var buffer = Data()
-        while case let data = output.fileHandleForReading.availableData, !data.isEmpty {
-            buffer.append(data)
-            while let newline = buffer.firstIndex(of: 0x0A) {
-                let line = buffer[buffer.startIndex..<newline]
-                if let message = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
-                   message["type"] as? String == "control_response",
-                   let response = (message["response"] as? [String: Any])?["response"] as? [String: Any] {
-                    return (response["commands"] as? [[String: Any]] ?? []).compactMap { entry in
-                        (entry["name"] as? String).map {
-                            Suggestion(name: "/" + $0, detail: entry["description"] as? String ?? "")
-                        }
-                    }
-                }
-                buffer.removeSubrange(buffer.startIndex...newline)
+    private nonisolated static func claude(_ agent: AgentID, directory: String) -> [Suggestion] {
+        let reply = ClaudeHandshake.run(agent, directory: directory, timeout: 30)
+        return (reply?["commands"] as? [[String: Any]] ?? []).compactMap { entry in
+            (entry["name"] as? String).map {
+                Suggestion(name: "/" + $0, detail: entry["description"] as? String ?? "")
             }
         }
-        return []
     }
 
     /// `codex app-server` runs no slash commands; skills are mentioned as `$name`.

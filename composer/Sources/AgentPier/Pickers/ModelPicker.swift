@@ -5,10 +5,25 @@ struct ModelPicker: View {
     @State private var highlighted = 0
     @FocusState private var focused: Bool
 
-    /// nil entry = "Default" (no override).
-    private var entries: [ModelOption?] { [nil] + (model.catalog?.models ?? []).map { Optional($0) } }
+    @State private var showsOlder = false
+
+    /// nil entry = "Default" (no override). Older versions come last.
+    private var entries: [ModelOption?] {
+        let models = model.catalog?.models ?? []
+        let older = showsOlder ? models.filter { $0.isOlder == true } : []
+        return [nil] + (models.filter { $0.isOlder != true } + older).map { Optional($0) }
+    }
+    private var hasOlder: Bool { model.catalog?.models.contains { $0.isOlder == true } == true }
+    /// The "Older versions" row follows the models while they are hidden.
+    private var rowCount: Int { entries.count + (hasOlder && !showsOlder ? 1 : 0) }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            list.onChange(of: highlighted) { proxy.scrollTo(highlighted) }
+        }
+    }
+
+    private var list: some View {
         PopoverSurface(width: 320) {
             HStack {
                 SectionLabel(text: "Model")
@@ -16,8 +31,9 @@ struct ModelPicker: View {
                 refreshButton.padding(.trailing, 4.zoomed).padding(.top, 4.zoomed)
             }
             ForEach(Array(entries.enumerated()), id: \.offset) { index, option in
-                row(option, index: index)
+                row(option, index: index).id(index)
             }
+            if rowCount > entries.count { olderRow.id(entries.count) }
             if let missing = unavailableSelection {
                 PickerRowView(title: missing, subtitle: "Not in the current model list",
                               isSelected: true, isEnabled: false) {
@@ -32,14 +48,15 @@ struct ModelPicker: View {
         .focusable()
         .focusEffectDisabled()
         .focused($focused)
-        .listKeyboardNavigation(count: entries.count, highlighted: $highlighted,
-                                onSelect: { choose(entries[$0]) },
+        .listKeyboardNavigation(count: rowCount, highlighted: $highlighted,
+                                onSelect: { $0 < entries.count ? choose(entries[$0]) : showOlder() },
                                 onDigit: { digit in
                                     // 1 = Default, 2… = models, as in Claude Desktop.
                                     if digit <= entries.count { choose(entries[digit - 1]) }
                                 },
                                 onClose: { model.popover = nil })
         .onAppear {
+            showsOlder = model.selectedModel?.isOlder == true
             highlighted = entries.firstIndex { $0?.id == model.model } ?? 0
             focused = true
         }
@@ -67,6 +84,20 @@ struct ModelPicker: View {
         .accessibilityAction { choose(option) }
     }
 
+    private var olderRow: some View {
+        PickerRowView(title: "Older versions", isHighlighted: highlighted == entries.count) {
+            Image(systemName: "chevron.down")
+                .font(Theme.font(10))
+                .foregroundStyle(Theme.Palette.textMuted)
+        }
+        .onHover { if $0 { highlighted = entries.count } }
+        .onTapGesture { showOlder() }
+        .accessibilityAction { showOlder() }
+    }
+
+    /// The first older model takes the place of the row, so the highlight stays.
+    private func showOlder() { showsOlder = true }
+
     private var unavailableSelection: String? {
         guard let id = model.model, model.catalog?.model(id) == nil else { return nil }
         return id
@@ -74,7 +105,7 @@ struct ModelPicker: View {
 
     private var refreshButton: some View {
         Button {
-            model.refreshCatalog(model.agent.provider)
+            model.refreshCatalog(model.agent)
         } label: {
             if model.status == .refreshing || model.status == .loading {
                 ProgressView().controlSize(.mini).zoomedControl()
@@ -119,12 +150,12 @@ struct ModelPicker: View {
             guard let catalog else { return ("clock", Theme.Palette.textMuted, "Discovering models…") }
             switch catalog.source {
             case .live:
-                return ("checkmark.circle", Theme.Palette.success, "Live from Codex\(version) · \(age)")
+                return ("checkmark.circle", Theme.Palette.success, "Live from \(model.agent.provider == .claude ? "Claude Code" : "Codex")\(version) · \(age)")
             case .cached:
                 return ("clock", Theme.Palette.textMuted, "Cached list from \(age) · refreshing")
             case .documented:
                 return ("info.circle", Theme.Palette.textMuted,
-                        "Official Claude Code aliases. Availability for this account isn't verified.")
+                        "Each name runs the latest version. Getting the current list…")
             }
         }
     }

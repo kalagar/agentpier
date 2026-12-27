@@ -40,8 +40,8 @@ final class ComposerModel {
     var promptFocusToken = 0
 
     // Data
-    private(set) var catalogs: [ProviderKind: ModelCatalog] = [:]
-    private(set) var catalogStatus: [ProviderKind: CatalogStatus] = [:]
+    private(set) var catalogs: [AgentID: ModelCatalog] = [:]
+    private(set) var catalogStatus: [AgentID: CatalogStatus] = [:]
     private(set) var projectsVersion = 0
 
     @ObservationIgnored let store = PreferencesStore()
@@ -63,7 +63,7 @@ final class ComposerModel {
             if candidate.exists { project = candidate }
         }
         applyPreferences()
-        for kind in Set([ProviderKind.claude, .codex, self.agent.provider]) { loadCatalog(kind) }
+        loadCatalog(self.agent)
     }
 
     /// A tab from the last run: its own choices win over the project's.
@@ -93,8 +93,8 @@ final class ComposerModel {
     // MARK: Derived
 
     var provider: ModelProvider { Providers.provider(for: agent.provider) }
-    var catalog: ModelCatalog? { catalogs[agent.provider] }
-    var status: CatalogStatus { catalogStatus[agent.provider] ?? .loading }
+    var catalog: ModelCatalog? { catalogs[agent] }
+    var status: CatalogStatus { catalogStatus[agent] ?? .loading }
     var defaults: AgentDefaults { provider.defaults(for: agent, catalog: catalog) }
 
     var selectedModel: ModelOption? { catalog?.model(model) }
@@ -127,6 +127,7 @@ final class ComposerModel {
         }
         let name = catalog?.model(id)?.displayName ?? id
         if agent.isPreview { return name }
+        if !defaults.isConfigured { return "\(name), the account's default" }
         return "\(name), from your \(agent.provider == .claude ? "settings" : "config.toml")"
     }
 
@@ -159,8 +160,9 @@ final class ComposerModel {
         if !agent.isConfigured { return "\(agent.missingText). Choose an account." }
         // A fixed project is checked in `start()`: nothing re-renders this when the folder comes back.
         if !hasFixedProject, !project.exists { return "\(project.abbreviatedPath) no longer exists" }
-        if let model, let catalog, catalog.source != .documented, catalog.model(model) == nil {
-            return "\(model) is not in the current \(agent.provider == .codex ? "Codex" : "Claude") model list"
+        // Claude also runs models that it does not list, by their full name.
+        if let model, let catalog, agent.provider == .codex, catalog.model(model) == nil {
+            return "\(model) is not in the current Codex model list"
         }
         if let effort, catalog != nil, !availableEfforts.isEmpty, !availableEfforts.contains(where: { $0.id == effort }) {
             return "\(modelLabel) does not support \(EffortCopy.option(effort).label) effort"
@@ -237,13 +239,13 @@ final class ComposerModel {
         withMotion { self.agent = agent }
         errorMessage = nil
         applyPreferences()
-        if catalogs[agent.provider] == nil { loadCatalog(agent.provider) }
+        if catalogs[agent] == nil { loadCatalog(agent) }
     }
 
     func selectModel(_ id: String?) {
         model = id
         let efforts = availableEfforts
-        if let effort, !efforts.isEmpty, !efforts.contains(where: { $0.id == effort }) {
+        if let effort, selectedModel != nil || !efforts.isEmpty, !efforts.contains(where: { $0.id == effort }) {
             // Incompatible: fall back to the model's documented default.
             let documented = selectedModel?.defaultEffort
             self.effort = efforts.contains(where: { $0.id == documented }) ? documented : nil
@@ -261,34 +263,33 @@ final class ComposerModel {
 
     // MARK: Catalogs
 
-    func loadCatalog(_ kind: ProviderKind) {
-        if catalogs[kind] == nil {
-            if let cached = CatalogCache.load(kind) {
-                catalogs[kind] = cached
-            } else if let fallback = Providers.provider(for: kind).fallbackCatalog(for: agent) {
-                catalogs[kind] = fallback
+    func loadCatalog(_ agent: AgentID) {
+        if catalogs[agent] == nil {
+            if let cached = CatalogCache.load(agent) {
+                catalogs[agent] = cached
+            } else if let fallback = Providers.provider(for: agent.provider).fallbackCatalog(for: agent) {
+                catalogs[agent] = fallback
             }
         }
-        refreshCatalog(kind)
+        refreshCatalog(agent)
     }
 
-    func refreshCatalog(_ kind: ProviderKind) {
-        if catalogStatus[kind] == .refreshing { return }
-        catalogStatus[kind] = catalogs[kind] == nil ? .loading : .refreshing
-        let provider = Providers.provider(for: kind)
-        let agent = self.agent
+    func refreshCatalog(_ agent: AgentID) {
+        if [.refreshing, .loading].contains(catalogStatus[agent]) { return }
+        catalogStatus[agent] = catalogs[agent] == nil ? .loading : .refreshing
+        let provider = Providers.provider(for: agent.provider)
         Task { [weak self] in
             do {
                 let fresh = try await provider.discover(for: agent)
-                CatalogCache.store(fresh)
+                CatalogCache.store(fresh, for: agent)
                 guard let self else { return }
                 withMotion(Theme.Motion.quick) {
-                    self.catalogs[kind] = fresh
-                    self.catalogStatus[kind] = .ready
+                    self.catalogs[agent] = fresh
+                    self.catalogStatus[agent] = .ready
                 }
             } catch {
                 guard let self else { return }
-                self.catalogStatus[kind] = .failed(error.localizedDescription)
+                self.catalogStatus[agent] = .failed(error.localizedDescription)
             }
         }
     }
