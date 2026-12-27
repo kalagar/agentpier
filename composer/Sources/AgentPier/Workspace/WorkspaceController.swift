@@ -10,6 +10,9 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     private var window: NSWindow?
     /// Closed by the user, not minimized or hidden with the app.
     private var windowClosed = false
+    /// Nothing asks about open cards again: the user agreed to lose them, or the
+    /// app quits by itself behind a closed window.
+    private var cardsGivenUp = false
     private var settingsWindow: NSWindow?
     /// Tabs whose agent from the last run could not be ended.
     private var blocked: Set<UUID>
@@ -55,7 +58,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         NSApp.activate()
     }
 
-    /// Includes agents that wait for an answer.
+    /// Includes subagents. An open Codex card alone does not count; see `openCard`.
     var isWorking: Bool { store.sessions.contains(where: \.busy) }
 
     /// Quits once the last agent finishes behind a closed window, so the hidden
@@ -70,6 +73,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             try? await Task.sleep(for: .seconds(3))
             guard windowClosed, window?.isVisible == false, !isWorking,
                   settingsWindow == nil, signIns.isEmpty, NSApp.modalWindow == nil else { return }
+            cardsGivenUp = true
             NSApp.terminate(nil)
         }
     }
@@ -83,7 +87,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
 
     func showIfClosed() {
         guard let window, !window.isVisible, !window.isMiniaturized else { return }
-        windowClosed = false
+        (windowClosed, cardsGivenUp) = (false, false)
         window.makeKeyAndOrderFront(nil)
     }
 
@@ -92,7 +96,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     func confirmQuit() -> Bool {
         store.save()
         let unsaved = store.unsavedDrafts
-        let lost = [Self.workingText(store.sessions),
+        let lost = [Self.workingText(store.sessions), cardsGivenUp ? nil : Self.cardText(store.sessions),
                     unsaved == 0 ? nil : "AgentPier could not save its tabs. \(Self.draftText(unsaved))"].compactMap { $0 }
         return lost.isEmpty || Self.confirm("Quit AgentPier?", lost.joined(separator: " "), action: "Quit")
     }
@@ -105,6 +109,11 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         let busy = sessions.filter(\.busy).count
         guard busy > 0 else { return nil }
         return busy == 1 ? "1 agent is still working and will stop." : "\(busy) agents are still working and will stop."
+    }
+
+    private static func cardText(_ sessions: [Session], _ result: String = "Open cards will be lost.") -> String? {
+        let cards = sessions.compactMap(\.openCard)
+        return cards.isEmpty ? nil : (cards + [result]).joined(separator: " ")
     }
 
     // MARK: Projects
@@ -133,7 +142,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
 
     private func remove(_ project: Project) {
         let drafts = store.draftCount(in: project)
-        let detail = [Self.workingText(store.tabs(of: project)), drafts == 0 ? nil : Self.draftText(drafts),
+        let tabs = store.tabs(of: project)
+        let detail = [Self.workingText(tabs), Self.cardText(tabs), drafts == 0 ? nil : Self.draftText(drafts),
                       "Its tabs will close. The folder and its conversations stay on disk."]
         guard Self.confirm("Remove \(project.name)?", detail.compactMap { $0 }.joined(separator: " "),
                            action: "Remove Project") else { return }
@@ -161,10 +171,9 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     }
 
     private func close(_ session: Session) {
-        if session.busy {
-            guard Self.confirm("Close this session?", "\(session.agent.label) is still working and will stop.",
-                               action: "Close Session") else { return }
-        }
+        let lost = [session.busy ? "\(session.agent.label) is still working and will stop." : nil,
+                    Self.cardText([session])].compactMap { $0 }
+        guard lost.isEmpty || Self.confirm("Close this session?", lost.joined(separator: " "), action: "Close Session") else { return }
         store.close(session)
     }
 
@@ -350,7 +359,17 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
-        if notification.object as? NSWindow === window { windowClosed = false }
+        if notification.object as? NSWindow === window { (windowClosed, cardsGivenUp) = (false, false) }
+    }
+
+    /// Without a working agent, AgentPier quits after its window. Codex may be
+    /// done while its card is still open.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard sender === window, let cards = Self.cardText(store.sessions, "AgentPier may quit, and open cards are then lost.") else { return true }
+        let confirmed = Self.confirm("Close the window?", cards, action: "Close Window")
+        // While an agent works, the app stays, and quitting it asks as usual.
+        cardsGivenUp = confirmed && !isWorking
+        return confirmed
     }
 
     func windowWillClose(_ notification: Notification) {

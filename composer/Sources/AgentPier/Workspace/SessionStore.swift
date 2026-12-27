@@ -62,6 +62,14 @@ final class Session: Identifiable {
                  ended: chat?.ended ?? false, front: front, seen: seen)
     }
 
+    /// An open Codex card, which is lost with the tab. Claude counts as working
+    /// while it asks; Codex may not.
+    var openCard: String? {
+        guard agent.provider == .codex, let cards = chat?.approvals, let card = cards.first else { return nil }
+        let name = title.count > 60 ? title.prefix(60) + "…" : title[...]
+        return "\(agent.label) is waiting for \(card.isQuestion ? "an answer to its question" : "your approval") in “\(name)”\(cards.count > 1 ? ", with \(cards.count - 1) more behind it" : "")."
+    }
+
     /// What is needed to reopen this tab, without its unsent text.
     var saved: SavedTab {
         SavedTab(id: id, project: project.path, agent: isTerminal ? nil : agent,
@@ -485,7 +493,22 @@ final class DeferredChat: AgentChat {
 
     func interrupt() { inner?.interrupt() }
     func stop() { inner?.stop() }
+
+    /// How long a card must have been on screen, unchanged, before it can be allowed.
+    private static let allowPause: Duration = .seconds(1)
+    @ObservationIgnored private var shown: (card: String, since: ContinuousClock.Instant)?
+
+    /// The view calls this once a card, or its new content, is on screen. Nil:
+    /// what was there may be covered or gone.
+    func cardShown(_ request: ApprovalRequest?, at time: ContinuousClock.Instant = .now) {
+        shown = request.map { ($0.shownID, time) }
+    }
+
+    /// Does nothing for an approval that could not be read yet.
     func allow(_ request: ApprovalRequest, always: Bool, answers: [String: String]?) {
+        if !request.isQuestion {
+            guard let shown, shown.card == request.shownID, shown.since.duration(to: .now) >= Self.allowPause else { return }
+        }
         inner?.allow(request, always: always, answers: answers)
     }
     func deny(_ request: ApprovalRequest) { inner?.deny(request) }

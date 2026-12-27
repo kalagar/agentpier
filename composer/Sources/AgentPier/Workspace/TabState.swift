@@ -6,7 +6,7 @@ struct TurnState {
             if !busy && oldValue && !stopped { finished += 1 }
         }
     }
-    /// The user pressed Stop in the current or last turn, or its process died.
+    /// The user pressed Stop in the current or last turn, or it failed, or its process died.
     var stopped = false
     private(set) var finished = 0
 }
