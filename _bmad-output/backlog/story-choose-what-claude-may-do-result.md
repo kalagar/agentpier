@@ -1,7 +1,7 @@
 ---
 title: "Choose what Claude may do without asking"
 ticket: 9
-status: built
+status: done
 interactive: true
 review: "low"
 baseline_revision: "cb09bcff9f3fed15cdb97cbe5faf91709270e921"

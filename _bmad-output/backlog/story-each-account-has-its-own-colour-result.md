@@ -1,7 +1,7 @@
 ---
 title: "Each account has its own colour"
-ticket: 9
-status: built
+ticket: 11
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "6b79cd8bee5eb5504a50c2f02119ce68c1b35317"

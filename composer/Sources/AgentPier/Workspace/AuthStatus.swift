@@ -11,10 +11,19 @@ struct AuthStatus: Equatable {
 /// with that account's own config home. Read-only; never touches tokens.
 enum AuthChecker {
     /// Removes this account's stored credentials via the CLI's own logout command.
-    static func signOut(_ agent: AgentID) async {
-        guard let path = ExecutableLocator.find(agent.provider == .claude ? "claude" : "codex") else { return }
-        _ = try? await ProcessRunner.run(path, agent.provider == .claude ? ["auth", "logout"] : ["logout"],
-                                         environment: environment(agent), timeout: 15)
+    /// Returns why that failed, or nil.
+    static func signOut(_ agent: AgentID) async -> String? {
+        let binary = agent.provider == .claude ? "claude" : "codex"
+        do {
+            guard let path = ExecutableLocator.find(binary) else { throw ProcessError.notFound(binary) }
+            let out = try await ProcessRunner.run(path, agent.provider == .claude ? ["auth", "logout"] : ["logout"],
+                                                  environment: environment(agent), timeout: 15)
+            guard out.status != 0 else { return nil }
+            let text = [out.stderr, out.stdout].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }
+            return text ?? "`\(binary)` ended with error \(out.status)."
+        } catch {
+            return error.localizedDescription
+        }
     }
 
     private static func environment(_ agent: AgentID) -> [String: String] {
@@ -58,27 +67,46 @@ enum AuthChecker {
 @MainActor
 @Observable
 final class AuthModel {
-    var statuses: [AgentID: AuthStatus] = [:]
-    var checking = false
+    struct Failure: Equatable {
+        var title: String
+        var reason: String
+    }
+
+    private(set) var statuses: [AgentID: AuthStatus] = [:]
+    /// Why the last sign-in or sign-out failed, until the user has read it.
+    var failure: Failure?
+    var checking: Bool { running > 0 }
+    private var running = 0
+    /// Counts the checks of each account: only the newest answer is shown.
+    @ObservationIgnored private var newest: [AgentID: Int] = [:]
+    @ObservationIgnored private var signingOut: Set<AgentID> = []
 
     func signOut(_ agent: AgentID) {
+        guard signingOut.insert(agent).inserted else { return }
+        newest[agent, default: 0] += 1 // A check that already runs may still say "signed in".
         statuses[agent] = nil
         Task {
-            await AuthChecker.signOut(agent)
-            checking = false
-            refresh()
+            var reason = await AuthChecker.signOut(agent)
+            signingOut.remove(agent)
+            await check(agent).value
+            if reason == nil, statuses[agent]?.loggedIn == true { reason = "The account is still signed in." }
+            if let reason { failure = Failure(title: "Could not sign out of \(agent.label)", reason: reason) }
         }
     }
 
     func refresh() {
-        guard !checking else { return }
-        checking = true
-        Task {
-            await withTaskGroup(of: (AgentID, AuthStatus).self) { group in
-                for agent in AgentID.allCases { group.addTask { (agent, await AuthChecker.check(agent)) } }
-                for await (agent, status) in group { statuses[agent] = status }
-            }
-            checking = false
+        for agent in AgentID.allCases where !signingOut.contains(agent) { check(agent) }
+    }
+
+    @discardableResult
+    private func check(_ agent: AgentID) -> Task<Void, Never> {
+        newest[agent, default: 0] += 1
+        let number = newest[agent]
+        running += 1
+        return Task {
+            let status = await AuthChecker.check(agent)
+            running -= 1
+            if newest[agent] == number { statuses[agent] = status }
         }
     }
 }

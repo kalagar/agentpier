@@ -1,5 +1,5 @@
 ---
-id: 9
+id: 11
 type: story
 title: "Each account has its own colour"
 invariants: ["INV-2", "INV-3", "INV-5", "INV-6"]

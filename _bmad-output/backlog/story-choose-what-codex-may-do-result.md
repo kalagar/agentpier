@@ -1,7 +1,7 @@
 ---
 title: "Choose what Codex may do without asking"
 ticket: 10
-status: built
+status: done
 interactive: true
 review: "low"
 baseline_revision: "c3a3c988f77a624982cb64337ab5602bfd25df9c"

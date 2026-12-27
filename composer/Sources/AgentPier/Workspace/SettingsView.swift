@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Figma's frame 08d: the accounts, their colours and who is signed in.
 struct SettingsView: View {
-    @State private var auth = AuthModel()
+    @Bindable var auth: AuthModel
     /// Opens a window that runs the account's login command.
     let onSignIn: (AgentID) -> Void
     @State private var confirmSignOut: AgentID?
@@ -49,6 +49,10 @@ struct SettingsView: View {
             Button("Sign out", role: .destructive) { if let a = confirmSignOut { auth.signOut(a) } }
         } message: {
             Text("Running sessions on this account may stop working. You can sign in again later.")
+        }
+        .alert(auth.failure?.title ?? "", isPresented: Binding(get: { auth.failure != nil }, set: { if !$0 { auth.failure = nil } })) {
+        } message: {
+            Text(auth.failure?.reason ?? "")
         }
         .background(Theme.Palette.windowBackground)
         .zoomedDefaults()

@@ -22,6 +22,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     /// Short, because the composer shows one line.
     static let blockedText = "An agent from the last run still works here and could not be ended. "
         + "Reopen AgentPier to try again."
+    private let auth = AuthModel()
     private var signIns: [AgentID: (window: NSWindow, terminal: TerminalProcess)] = [:]
 
     /// The self-check passes its own values.
@@ -456,7 +457,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         w.title = "Accounts"
         w.backgroundColor = Theme.Palette.nsWindowBackground
         w.isReleasedWhenClosed = false
-        w.contentView = NSHostingView(rootView: SettingsView { [weak self] agent in self?.signIn(agent) })
+        w.contentView = NSHostingView(rootView: SettingsView(auth: auth) { [weak self] agent in self?.signIn(agent) })
         w.delegate = self
         w.center()
         w.makeKeyAndOrderFront(nil)
@@ -465,8 +466,15 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
 
     /// Runs the login command in its own window, one per account.
     private func signIn(_ agent: AgentID) {
-        if let open = signIns[agent] { open.window.makeKeyAndOrderFront(nil); return }
-        guard let script = try? SessionLauncher.stageLogin(agent) else { return }
+        if let open = signIns[agent] {
+            guard open.terminal.ended else { open.window.makeKeyAndOrderFront(nil); return }
+            open.window.close() // It only shows why the last try failed.
+        }
+        let script: URL
+        do { script = try SessionLauncher.stageLogin(agent) } catch {
+            auth.failure = .init(title: "Could not sign in to \(agent.label)", reason: error.localizedDescription)
+            return
+        }
         // `-l` loads the login profile so Homebrew/npm paths are found when the
         // app was started from Finder.
         let terminal = TerminalProcess(executable: "/bin/zsh", args: ["-l", script.path], directory: NSHomeDirectory())
@@ -479,7 +487,9 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         w.center()
         signIns[agent] = (w, terminal)
         // After an error the window stays, so the message can be read.
-        terminal.onExit = { [weak w] code in if code == 0 { w?.close() } }
+        terminal.onExit = { [weak self, weak w] code in
+            if code == 0 { w?.close() } else { self?.auth.refresh() }
+        }
         w.makeKeyAndOrderFront(nil)
         w.makeFirstResponder(terminal.view)
     }
@@ -510,6 +520,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         if closing === settingsWindow { settingsWindow = nil }
         if let agent = signIns.first(where: { $0.value.window === closing })?.key {
             signIns.removeValue(forKey: agent)?.terminal.stop()
+            auth.refresh()
         }
     }
 

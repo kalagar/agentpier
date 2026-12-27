@@ -424,6 +424,7 @@ extension SessionHistory {
         checkSuggestions(in: folder, stub: { stub("claude", $0) }, wait: wait)
         checkClaudeImages(in: folder, stub: { stub("claude", $0) }, wait: wait)
         checkPermissions(in: folder, stub: { stub("claude", $0) }, wait: wait)
+        checkSignOut(in: folder, stub: { stub("claude", $0) }, wait: wait)
         checkCodex(in: folder, stub: { stub("codex", $0) }, wait: wait, running: { !recorded().isEmpty })
     }
 
