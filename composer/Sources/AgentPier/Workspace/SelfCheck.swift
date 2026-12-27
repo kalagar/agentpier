@@ -2,10 +2,15 @@ import AppKit
 import os
 import SwiftUI
 
+/// Short messages in the checks.
+extension Draft: ExpressibleByStringLiteral {
+    init(stringLiteral text: String) { self.init(text: text) }
+}
+
 extension SessionHistory {
     /// `AgentPier --self-check`: both parsers against made-up conversations, then
     /// the rows of the message box, tab states, project and tab selection, the saved state, stopped chats, failed
-    /// resumes, both agents with stubs, cards in a tab, provider looks, leftover agents, past
+    /// resumes, both agents with stubs, images and files, mentions, cards in a tab, provider looks, leftover agents, past
     /// conversations, the search, the arrow keys in a chat, the days log and the zoom.
     static func selfCheck() {
         // Controls move to a new line before one is cut; the last stays at the right edge.
@@ -65,6 +70,8 @@ extension SessionHistory {
             checkSearch()
             checkProviders()
             checkRecall()
+            checkAttachments()
+            checkMentions()
         }
         checkLeftovers()
         print("Self-check passed.")
@@ -222,9 +229,9 @@ extension SessionHistory {
         var items: [ChatItem] = [], approvals: [ApprovalRequest] = [], turn = TurnState()
         var ended = false, sessionID: String?, answered = false
         var onResumeFailed: ((ResumeFailure) -> Void)?
-        var onReturned: ((_ texts: [String], _ accepted: Bool) -> Void)?
-        var undelivered: [String] = []
-        func send(_ text: String) -> Bool { true }
+        var onReturned: ((_ drafts: [Draft], _ accepted: Bool) -> Void)?
+        var undelivered: [Draft] = []
+        func send(_ draft: Draft) -> Bool { true }
         func interrupt() {}
         func stop() {}
         var allowed = 0
@@ -408,6 +415,7 @@ extension SessionHistory {
         precondition(offline.failure == nil && offline.items.first?.text == "first")
 
         checkSuggestions(in: folder, stub: { stub("claude", $0) }, wait: wait)
+        checkClaudeImages(in: folder, stub: { stub("claude", $0) }, wait: wait)
         checkCodex(in: folder, stub: { stub("codex", $0) }, wait: wait, running: { !recorded().isEmpty })
     }
 
@@ -443,7 +451,7 @@ extension SessionHistory {
         var (tab, go) = start([[begin, end, idea("a")], [idea("b")], []])
         go(); wait { tab.suggestion == "a" }
         precondition(tab.chatDraft.isEmpty && !tab.hasDraft && tab.unsent == "one")
-        precondition(!tab.chat!.send(tab.chatDraft) && tab.suggestion == "a")
+        precondition(!tab.chat!.send(Draft(text: tab.chatDraft)) && tab.suggestion == "a")
         tab.chatDraft = "x"
         tab.chatDraft = ""
         precondition(tab.suggestion == nil)
@@ -533,11 +541,11 @@ extension SessionHistory {
             """#)
         }
         var returned: [String] = [], accepted: Bool?, failure: ResumeFailure?
-        func start(_ prompt: String = "one", resuming id: String? = "c1") -> CodexChat {
+        func start(_ prompt: Draft = "one", resuming id: String? = "c1") -> CodexChat {
             (returned, accepted, failure) = ([], nil, nil)
             let chat = CodexChat(agent: AgentID(rawValue: "codex"), directory: folder.path, model: "m", effort: "high",
                                  prompt: prompt, tab: UUID(), resuming: id)
-            chat.onReturned = { returned += $0; accepted = $1 }
+            chat.onReturned = { returned += $0.map(\.text); accepted = $1 }
             chat.onResumeFailed = { failure = $0 }
             return chat
         }
@@ -595,6 +603,40 @@ extension SessionHistory {
         let resumed = parameters("thread/resume")[0]
         precondition(resumed["threadId"] as? String == "c1" && resumed["cwd"] as? String == folder.path
                      && limits.allSatisfy { resumed[$0.key] as? String == $0.value })
+        end(chat)
+
+        // An image alone, then with text and a file. Kept until Codex answers.
+        let image = Attachment(path: testImage(in: folder, "one.png")), file = Attachment(path: testFile(in: folder, "a b.txt"))
+        codex("""
+        open; turn t1; text a A; finish t1; turn t2; ask 'turn??interrupt'
+        """)
+        chat = start(Draft(text: "", attachments: [image]))
+        precondition(chat.undelivered.map(\.attachments) == [[image]])
+        wait { !chat.busy }
+        precondition(chat.undelivered.isEmpty && chat.items[0].attachments == ["one.png"] && chat.items[0].text.isEmpty)
+        precondition(parameters("turn/start")[0]["input"] as! [NSDictionary] == [["type": "localImage", "path": image.path]])
+        precondition(chat.send(Draft(text: " go ", attachments: [file, image])))
+        wait { parameters("turn/start").count == 2 }
+        precondition(parameters("turn/start")[1]["input"] as! [NSDictionary]
+                     == [["type": "text", "text": "go\n\nAttached files:\n- \(file.path)"], ["type": "localImage", "path": image.path]])
+        end(chat)
+        // Refused at once, and by the turn. The image comes back with its text.
+        for refusal in ["ask 'turn??start'; refuse 'bad image'", #"turn t1; finish t1 failed '{"message":"bad image"}'"#] {
+            codex("open; \(refusal); ask never")
+            chat = start(Draft(text: "look", attachments: [image]))
+            var back: [Draft] = []
+            chat.onReturned = { drafts, _ in back = drafts }
+            wait { !chat.busy }
+            precondition(back == [Draft(text: "look", attachments: [image])] && texts(chat) == ["bad image"] && chat.undelivered.isEmpty)
+            end(chat)
+        }
+        // Gone between Return and the start of Codex, which would not mind.
+        let late = Attachment(path: testImage(in: folder, "late.png"))
+        codex("open; ask never")
+        chat = start(Draft(text: "look", attachments: [late]))
+        try! FileManager.default.removeItem(atPath: late.path)
+        wait { !chat.busy }
+        precondition(returned == ["look"] && texts(chat) == ["“late.png” can't be found."] && parameters("turn/start").isEmpty)
         end(chat)
 
         // The turn ends just before the second message arrives. The third one's
@@ -795,7 +837,7 @@ extension SessionHistory {
         precondition(texts(chat) == ["one", "AB", "Codex did not answer."] && returned == ["two"] && !chat.ended)
         let nowhere = CodexChat(agent: AgentID(rawValue: "codex"), directory: "/nonexistent/a", model: nil, effort: nil,
                                 prompt: "one", tab: UUID())
-        nowhere.onReturned = { returned = $0; accepted = $1 }
+        nowhere.onReturned = { returned = $0.map(\.text); accepted = $1 }
         returned = []
         wait { !nowhere.busy }
         precondition(returned == ["one"] && nowhere.items.count == 1 && nowhere.items[0].text.hasPrefix("Could not start Codex"))
@@ -809,7 +851,7 @@ extension SessionHistory {
         chat = start()
         for message in ["two", "three"] {
             wait { !chat.busy }
-            precondition(chat.send(message))
+            precondition(chat.send(Draft(text: message)))
         }
         wait { !chat.busy }
         precondition(texts(chat) == ["one", "offline", "two", "signed out", "three"] && accepted == nil)
@@ -1095,7 +1137,7 @@ extension SessionHistory {
         let project = Project(path: folder.path, lastOpened: nil, isFavorite: false)
         let store = SessionStore(folder: folder), controller = WorkspaceController(store: store)
         store.open(project)
-        func start(_ provider: String = "codex", _ make: ((String) -> any AgentChat)? = nil) -> (tab: Session, chat: DeferredChat) {
+        func start(_ provider: String = "codex", _ make: ((Draft) -> any AgentChat)? = nil) -> (tab: Session, chat: DeferredChat) {
             let agent = AgentID(rawValue: provider)
             let chat = DeferredChat(project: project) {
                 make?($0) ?? CodexChat(agent: agent, directory: folder.path, model: nil, effort: nil, prompt: $0, tab: UUID())
@@ -2001,7 +2043,8 @@ extension SessionHistory {
             let session: Session
             var body: some View {
                 ChatView(chat: session.chat!, agent: session.agent, directory: "/nonexistent", draft: Bindable(session).chatDraft,
-                         suggestion: Bindable(session).suggestion, recalled: session.recalled != nil, onArrow: session.recall, onNewChat: {})
+                         attachments: Bindable(session).chatAttachments, suggestion: Bindable(session).suggestion, recalled: session.recalled != nil, onArrow: session.recall,
+                         onAttach: session.attach, onNewChat: {})
             }
         }
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 500), styleMask: .titled, backing: .buffered, defer: false)

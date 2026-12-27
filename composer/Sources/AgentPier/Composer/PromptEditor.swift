@@ -18,6 +18,14 @@ struct PromptEditor: NSViewRepresentable {
         @Binding var composing: Bool
     }
 
+    /// In the workspace, a message takes files and mentions.
+    struct Files {
+        var add: @MainActor ([Attachment.Source]) -> Void
+        /// Files are over the text.
+        @Binding var targeted: Bool
+        let link: EditorLink
+    }
+
     @Binding var text: String
     @Binding var height: CGFloat
     @Binding var isFocused: Bool
@@ -27,6 +35,7 @@ struct PromptEditor: NSViewRepresentable {
     var onSubmit: () -> Void
     var onCancel: () -> Void
     var chat: Chat?
+    var files: Files?
 
     private var font: NSFont { chat == nil ? Theme.Typeface.prompt : Theme.Typeface.message }
     private var lineSpacing: CGFloat { chat == nil ? 3 * scale : 0 }
@@ -63,6 +72,12 @@ struct PromptEditor: NSViewRepresentable {
             textView.setAccessibilityLabel("Prompt")
             textView.setAccessibilityHelp("Optional initial prompt. Command-Return starts the session.")
             textView.onSubmit = { context.coordinator.parent.onSubmit() }
+        }
+        if let files {
+            files.link.textView = textView
+            textView.onFiles = { context.coordinator.parent.files?.add($0) }
+            textView.updateDragTypeRegistration()
+            textView.onTarget = { targeted in context.coordinator.parent.files?.targeted = targeted }
         }
         textView.onCancel = { context.coordinator.parent.onCancel() }
         textView.onFocusChange = { focused in
@@ -103,6 +118,11 @@ struct PromptEditor: NSViewRepresentable {
         }
         // A hidden tab must not take keys, nor a chat that has ended.
         if chat != nil { textView.isEditable = context.environment.isEnabled; textView.isSelectable = textView.isEditable }
+        let enabled = context.environment.isEnabled
+        if files != nil, textView.takesDrops != enabled {
+            textView.takesDrops = enabled
+            textView.updateDragTypeRegistration()
+        }
         if context.coordinator.scale != scale {
             context.coordinator.applyScale(to: textView)
             context.coordinator.recalculateHeight()
@@ -111,7 +131,7 @@ struct PromptEditor: NSViewRepresentable {
         if context.coordinator.lastFocusToken != focusToken {
             context.coordinator.lastFocusToken = focusToken
             DispatchQueue.main.async {
-                if textView.isEditable { textView.window?.makeFirstResponder(textView) }
+                if textView.isEditable, enabled { textView.window?.makeFirstResponder(textView) }
             }
         }
     }
@@ -147,6 +167,16 @@ struct PromptEditor: NSViewRepresentable {
             parent.text = textView.string
             self.textView?.onMark?()
             recalculateHeight()
+        }
+
+        func textViewDidChangeSelection(_ notification: Notification) {
+            guard let link = parent.files?.link else { return }
+            // Later, because this also happens while SwiftUI updates the view.
+            DispatchQueue.main.async { [weak textView] in
+                guard let textView else { return }
+                let range = textView.selectedRange(), cursor = range.length == 0 && !textView.hasMarkedText() ? range.location : nil
+                if link.cursor != cursor { link.cursor = cursor }
+            }
         }
 
         func recalculateHeight() {
@@ -288,6 +318,63 @@ final class PromptTextView: NSTextView {
         return ok
     }
 
-    /// Paste plain text only.
-    override func paste(_ sender: Any?) { pasteAsPlainText(sender) }
+    /// Set where a message takes files.
+    var onFiles: (@MainActor ([Attachment.Source]) -> Void)?
+    var onTarget: ((Bool) -> Void)?
+    /// Off in a hidden tab, which would take them from the one in front.
+    var takesDrops = true
+    /// Changed only by the self-check.
+    var clipboard = NSPasteboard.general
+
+    /// Plain text only, or files and images.
+    override func paste(_ sender: Any?) {
+        guard let onFiles, isEditable, case let found = Attachment.pasted(from: clipboard), !found.isEmpty else { return pasteAsPlainText(sender) }
+        onFiles(found)
+    }
+
+    /// Without text on the clipboard, the text view would turn Paste off.
+    override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        if item.action == #selector(paste(_:)), onFiles != nil, isEditable, Attachment.canTake(clipboard) { return true }
+        return super.validateUserInterfaceItem(item)
+    }
+
+    /// The text view would type the path of a dropped file.
+    private func takesFiles(_ drag: any NSDraggingInfo) -> Bool { onFiles != nil && isEditable && Attachment.canTake(drag.draggingPasteboard) }
+
+    override func updateDragTypeRegistration() {
+        guard takesDrops else { return unregisterDraggedTypes() }
+        super.updateDragTypeRegistration()
+        if onFiles != nil, isEditable { registerForDraggedTypes(acceptableDragTypes + Attachment.dropTypes) }
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        guard takesFiles(sender) else { return super.draggingEntered(sender) }
+        onTarget?(true)
+        return .copy
+    }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        takesFiles(sender) ? .copy : super.draggingUpdated(sender)
+    }
+
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) {
+        onTarget?(false)
+        super.draggingExited(sender)
+    }
+
+    override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        takesFiles(sender) || super.prepareForDragOperation(sender)
+    }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        guard takesFiles(sender), let onFiles else { return super.performDragOperation(sender) }
+        onTarget?(false)
+        return Attachment.dropped(from: sender.draggingPasteboard, onFiles)
+    }
+
+    override func concludeDragOperation(_ sender: (any NSDraggingInfo)?) {
+        onTarget?(false)
+        if let sender, takesFiles(sender) { return }
+        super.concludeDragOperation(sender)
+    }
 }

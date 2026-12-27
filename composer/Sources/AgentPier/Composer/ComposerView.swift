@@ -44,16 +44,28 @@ struct ComposerView: View {
         .overlayPreferenceValue(PopoverAnchorKey.self) { anchors in
             DropdownHost(model: model, anchors: anchors)
         }
-        .onDrop(of: model.hasFixedProject ? [] : [.fileURL], isTargeted: $dropTargeted) { providers in
-            guard let provider = providers.first else { return false }
-            _ = provider.loadObject(ofClass: URL.self) { url, _ in
-                guard let url else { return }
-                Task { @MainActor in model.selectFolder(url) }
-            }
-            return true
-        }
+        .modifier(FolderDrop(model: model, targeted: $dropTargeted))
         .preferredColorScheme(.dark)
         .zoomedDefaults()
+    }
+}
+
+/// Only in the launcher: in a tab, even a drop for no types would refuse files for the tab in front.
+private struct FolderDrop: ViewModifier {
+    let model: ComposerModel
+    @Binding var targeted: Bool
+
+    func body(content: Content) -> some View {
+        if model.hasFixedProject { content } else {
+            content.onDrop(of: [.fileURL], isTargeted: $targeted) { providers in
+                guard let provider = providers.first else { return false }
+                _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                    guard let url else { return }
+                    Task { @MainActor in model.selectFolder(url) }
+                }
+                return true
+            }
+        }
     }
 }
 
@@ -165,7 +177,11 @@ private struct WelcomeHeader: View {
 
 private struct ComposerCard: View {
     @Bindable var model: ComposerModel
+    /// A folder is over the launcher's window.
     let dropTargeted: Bool
+    /// Files are over the message box of a tab.
+    @State private var filesTargeted = false
+    @State private var link = EditorLink()
     @State private var editorHeight: CGFloat = 22
     @State private var focused = false
 
@@ -174,6 +190,11 @@ private struct ComposerCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if !model.attachments.isEmpty {
+                AttachmentList(attachments: $model.attachments)
+                    .padding(.horizontal, 18.zoomed)
+                    .padding(.top, 19.zoomed)
+            }
             ZStack(alignment: .topLeading) {
                 if model.prompt.isEmpty {
                     Text("Describe a task…")
@@ -189,14 +210,15 @@ private struct ComposerCard: View {
                              accent: NSColor(model.agent.accent),
                              focusToken: model.promptFocusToken,
                              onSubmit: { model.start() },
-                             onCancel: { model.cancel() })
+                             onCancel: { model.cancel() },
+                             files: model.hasFixedProject ? .init(add: model.attach, targeted: $filesTargeted, link: link) : nil)
                     .frame(height: min(max(editorHeight, minEditorHeight.zoomed), maxEditorHeight.zoomed))
             }
             .padding(.horizontal, 18.zoomed)
-            .padding(.top, 19.zoomed)
+            .padding(.top, (model.attachments.isEmpty ? 19 : 8).zoomed)
 
             SuggestionMenu(text: $model.prompt, agent: model.agent,
-                           directory: model.project?.path, focused: focused)
+                           directory: model.project?.path, focused: focused, link: model.hasFixedProject ? link : nil)
                 .padding(.horizontal, 10.zoomed)
                 .padding(.top, 8.zoomed)
 
@@ -212,24 +234,23 @@ private struct ComposerCard: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: Theme.Radius.composer, style: .continuous)
-                .strokeBorder(borderColor, lineWidth: dropTargeted ? 1.5 : 1)
+                .strokeBorder(borderColor, lineWidth: dropTargeted || filesTargeted ? 1.5 : 1)
         )
         .overlay {
             if dropTargeted {
-                Label("Drop a folder to select it", systemImage: "folder.badge.plus")
-                    .font(Theme.Typeface.controlMedium)
-                    .foregroundStyle(model.agent.accent)
-                    .padding(.horizontal, 14.zoomed).padding(.vertical, 8.zoomed)
-                    .background(Capsule().fill(Theme.Palette.popoverBackground))
+                DropHint(text: "Drop a folder to select it", icon: "folder.badge.plus", accent: model.agent.accent)
+            } else if filesTargeted {
+                DropHint(text: "Drop files to attach them", icon: "paperclip", accent: model.agent.accent)
             }
         }
+        .dropsFiles(model.hasFixedProject, targeted: $filesTargeted, model.attach)
         .motion(Theme.Motion.standard, value: focused)
         .motion(Theme.Motion.quick, value: dropTargeted)
         .motion(Theme.Motion.quick, value: editorHeight)
     }
 
     private var borderColor: Color {
-        if dropTargeted { return model.agent.accent.opacity(0.8) }
+        if dropTargeted || filesTargeted { return model.agent.accent.opacity(0.8) }
         return model.agent.accent.opacity(Theme.Tint.composerBorder)
     }
 }
@@ -239,6 +260,7 @@ private struct ComposerToolbar: View {
 
     var body: some View {
         WrappingRow(spacing: 9.zoomed) {
+            if model.hasFixedProject { AttachButton(model: model) }
             if !model.hasFixedProject {
                 chip(.project, model.project?.name ?? "Select folder", missing: model.project == nil)
                     .help(model.project?.abbreviatedPath ?? "Choose the project folder (⌘F)")
@@ -289,6 +311,23 @@ private struct ComposerToolbar: View {
         .help("Reasoning effort (⇧⌘E)")
         .accessibilityLabel("Reasoning effort: \(model.effortChipLabel)")
         .popoverAnchor(.effort)
+    }
+}
+
+private struct AttachButton: View {
+    let model: ComposerModel
+
+    var body: some View {
+        Button { Attachment.choose(in: model.project?.path, model.attach) { model.promptFocusToken += 1 } } label: {
+            Image(systemName: "paperclip")
+                .font(Theme.font(16))
+                .foregroundStyle(Theme.Palette.textSecondary)
+                .frame(width: 28.zoomed, height: 36.zoomed)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressScaleStyle())
+        .help("Attach files")
+        .accessibilityLabel("Attach files")
     }
 }
 

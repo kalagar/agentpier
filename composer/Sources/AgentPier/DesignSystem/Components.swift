@@ -175,10 +175,11 @@ extension PickerRowView where Leading == EmptyView {
     }
 }
 
-/// Puts views side by side and starts a new line before one is cut. The last
-/// view stays at the right edge of the last line.
+/// Puts views side by side and starts a new line before one is cut.
 struct WrappingRow: Layout {
     var spacing: CGFloat = 9
+    /// The last view stays at the right edge of the last line.
+    var lastAtEdge = true
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
@@ -215,7 +216,7 @@ struct WrappingRow: Layout {
             let height = line.map { sizes[$0].height }.max() ?? 0
             x = 0
             for index in line {
-                let atEdge = index == sizes.count - 1 && width.isFinite
+                let atEdge = lastAtEdge && index == sizes.count - 1 && width.isFinite
                 frames[index] = CGRect(origin: CGPoint(x: atEdge ? width - sizes[index].width : x,
                                                        y: y + (height - sizes[index].height) / 2), size: sizes[index])
                 x += sizes[index].width + spacing

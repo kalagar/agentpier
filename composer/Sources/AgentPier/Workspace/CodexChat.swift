@@ -7,8 +7,11 @@ struct ResumeFailure {
     var reason: String
     /// The messages that did not reach the conversation.
     var unsent: String
+    var attachments: [Attachment] = []
     /// The conversation took an earlier message from the same chat.
     var acceptedBefore = false
+    /// The agent's program did not run at all, so the next message can start it.
+    var notStarted = false
 
     /// The line that says so, if there is one. Other errors do not count,
     /// because the conversation still exists after them.
@@ -35,13 +38,13 @@ protocol AgentChat: AnyObject {
     var onResumeFailed: ((ResumeFailure) -> Void)? { get set }
     /// Called with messages that did not reach the conversation, which goes on.
     /// The flag is false when it took none of this chat's messages so far.
-    var onReturned: ((_ texts: [String], _ accepted: Bool) -> Void)? { get set }
+    var onReturned: ((_ drafts: [Draft], _ accepted: Bool) -> Void)? { get set }
     /// Called with a suggested next message, and with nil when it is outdated.
     var onSuggestion: ((String?) -> Void)? { get set }
     /// Messages in `items` that the conversation does not have yet.
-    var undelivered: [String] { get }
+    var undelivered: [Draft] { get }
     /// False when the message was not accepted, so the caller keeps the draft.
-    func send(_ text: String) -> Bool
+    func send(_ draft: Draft) -> Bool
     func interrupt()
     func stop()
     func allow(_ request: ApprovalRequest, always: Bool, answers: [String: String]?)
@@ -50,9 +53,6 @@ protocol AgentChat: AnyObject {
 
 extension AgentChat {
     var busy: Bool { turn.busy }
-    // Claude takes every message, or ends.
-    var onReturned: ((_ texts: [String], _ accepted: Bool) -> Void)? { get { nil } set {} }
-    var undelivered: [String] { [] }
     // Codex makes no suggestions.
     var onSuggestion: ((String?) -> Void)? { get { nil } set {} }
 }
@@ -79,7 +79,7 @@ final class CodexChat: AgentChat {
     private(set) var ended = false
     private(set) var answered = false
     @ObservationIgnored var onResumeFailed: ((ResumeFailure) -> Void)?
-    @ObservationIgnored var onReturned: ((_ texts: [String], _ accepted: Bool) -> Void)?
+    @ObservationIgnored var onReturned: ((_ drafts: [Draft], _ accepted: Bool) -> Void)?
 
     @ObservationIgnored private let agent: AgentID
     @ObservationIgnored private let directory: String
@@ -91,16 +91,18 @@ final class CodexChat: AgentChat {
 
     /// A message that Codex has not confirmed as part of the conversation.
     private struct Message {
-        enum State { case waiting, sent, accepted }
+        /// `taken`: part of the conversation, but not answered. Only a message with
+        /// attachments stays until then, because Codex may still refuse an image.
+        enum State { case waiting, sent, accepted, taken }
         /// Of its `ChatItem`; Codex repeats it when it saves the message.
         let id: UUID
-        let text: String
+        let draft: Draft
         /// Skip's "No answer": not typed, so it never returns to the message box.
         var skip = false
         var state = State.waiting
     }
     private var outbox: [Message] = []
-    var undelivered: [String] { outbox.filter { !$0.skip }.map(\.text) }
+    var undelivered: [Draft] { outbox.filter { !$0.skip }.map(\.draft) }
 
     /// An open card.
     private struct Ask {
@@ -127,7 +129,7 @@ final class CodexChat: AgentChat {
     /// Codex has the conversation on disk, so if it is missing, it is gone.
     @ObservationIgnored private var saved: Bool
 
-    init(agent: AgentID, directory: String, model: String?, effort: String?, prompt: String, tab: UUID, resuming id: String? = nil) {
+    init(agent: AgentID, directory: String, model: String?, effort: String?, prompt: Draft, tab: UUID, resuming id: String? = nil) {
         threadID = id
         saved = id != nil
         self.agent = agent
@@ -139,20 +141,19 @@ final class CodexChat: AgentChat {
     }
 
     @discardableResult
-    func send(_ text: String) -> Bool {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !ended else { return false }
+    func send(_ draft: Draft) -> Bool {
+        guard !draft.isEmpty, !ended else { return false }
         for ask in asks where ask.card.isQuestion {
             close { $0.card.id == ask.card.id }
             if let number = ask.number { respond(number, ask.request.deny) }
         }
-        return deliver(text)
+        return deliver(Draft(text: draft.text.trimmingCharacters(in: .whitespacesAndNewlines), attachments: draft.attachments))
     }
 
-    private func deliver(_ text: String, skip: Bool = false, isAnswer: Bool = false) -> Bool {
-        let item = ChatItem(kind: .user, text: text, isAnswer: isAnswer)
+    private func deliver(_ draft: Draft, skip: Bool = false, isAnswer: Bool = false) -> Bool {
+        let item = ChatItem(kind: .user, text: draft.text, isAnswer: isAnswer, attachments: draft.attachments.map(\.name))
         items.append(item)
-        outbox.append(Message(id: item.id, text: text, skip: skip))
+        outbox.append(Message(id: item.id, draft: draft, skip: skip))
         updateBusy()
         if connection == nil { connect() } else { sendNext() }
         return true
@@ -214,7 +215,7 @@ final class CodexChat: AgentChat {
             items.append(ChatItem(kind: .user, text: text, isAnswer: true))
             respond(number, result)
         } else {
-            _ = deliver(text, skip: skip, isAnswer: true)
+            _ = deliver(Draft(text: text), skip: skip, isAnswer: true)
         }
     }
 
@@ -241,7 +242,7 @@ final class CodexChat: AgentChat {
     // MARK: State
 
     private func updateBusy() {
-        let working = currentTurn != nil || subagentsWork || outbox.contains { $0.state != .accepted }
+        let working = currentTurn != nil || subagentsWork || outbox.contains { $0.state == .waiting || $0.state == .sent }
         if turn.busy != working { turn.busy = working }
     }
 
@@ -257,19 +258,19 @@ final class CodexChat: AgentChat {
     }
 
     /// A skipped question's "No answer" stays in the chat instead.
-    private func take(_ which: (Message) -> Bool) -> [String] {
+    private func take(_ which: (Message) -> Bool) -> [Draft] {
         let taken = outbox.filter { which($0) && !$0.skip }
         outbox.removeAll(where: which)
         guard !taken.isEmpty else { return [] }
         items.removeAll { item in taken.contains { $0.id == item.id } }
-        return taken.map(\.text)
+        return taken.map(\.draft)
     }
 
     /// Moves messages from the chat back to the input.
     private func giveBack(_ which: (Message) -> Bool = { _ in true }) {
-        let texts = take(which)
+        let drafts = take(which)
         // A message that still waits may be accepted.
-        if !texts.isEmpty { onReturned?(texts, accepted || !outbox.isEmpty) }
+        if !drafts.isEmpty { onReturned?(drafts, accepted || !outbox.isEmpty) }
     }
 
     /// The turn ended early, by Stop or because Codex is gone.
@@ -286,6 +287,7 @@ final class CodexChat: AgentChat {
         close()
         endTurn()
         // Messages sent after Stop wait for the next process.
+        outbox.removeAll { $0.state == .taken }
         giveBack { $0.state != .waiting }
         turn.busy = false
         updateBusy()
@@ -484,10 +486,19 @@ final class CodexChat: AgentChat {
         guard let connection, connection.ready, !connection.stopping, !connection.closing, let threadID,
               !outbox.contains(where: { $0.state == .sent }),
               let index = outbox.firstIndex(where: { $0.state == .waiting }) else { return }
+        let message = outbox[index], text = message.draft.message
+        // Codex would go on without a missing image.
+        if let problem = message.draft.problem {
+            giveBack { $0.id == message.id }
+            notice(problem)
+            if currentTurn == nil, outbox.isEmpty { turn.stopped = true }
+            updateBusy()
+            return sendNext()
+        }
         outbox[index].state = .sent
-        let message = outbox[index]
-        var params: [String: Any] = ["threadId": threadID, "clientUserMessageId": message.id.uuidString,
-                                     "input": [["type": "text", "text": message.text]]]
+        let input: [[String: Any]] = (text.isEmpty ? [] : [["type": "text", "text": text]])
+            + message.draft.images.map { ["type": "localImage", "path": $0.path] }
+        var params: [String: Any] = ["threadId": threadID, "clientUserMessageId": message.id.uuidString, "input": input]
         params["model"] = model
         params["effort"] = effort
         request(.turn(message.id), "turn/start", params)
@@ -607,7 +618,8 @@ final class CodexChat: AgentChat {
                 let unsent = take { _ in true }
                 turn.stopped = true
                 updateBusy()
-                onResumeFailed?(ResumeFailure(reason: error, unsent: unsent.joined(separator: "\n\n"), acceptedBefore: accepted))
+                onResumeFailed?(ResumeFailure(reason: error, unsent: unsent.map(\.text).filter { !$0.isEmpty }.joined(separator: "\n\n"),
+                                              attachments: unsent.flatMap(\.attachments), acceptedBefore: accepted))
                 return
             }
             guard let id = (result["thread"] as? [String: Any])?["id"] as? String else {
@@ -628,7 +640,7 @@ final class CodexChat: AgentChat {
                 if let index = outbox.firstIndex(where: { $0.id == message }) {
                     // The reply can come after the end of its turn.
                     if id != lastTurn {
-                        outbox[index].state = .accepted
+                        if outbox[index].state == .sent { outbox[index].state = .accepted }
                     } else if lastTurnCompleted {
                         outbox.remove(at: index)
                     } else {
@@ -672,9 +684,12 @@ final class CodexChat: AgentChat {
             guard let item = params["item"] as? [String: Any] else { return }
             if item["type"] as? String == "userMessage" {
                 let id = item["clientId"] as? String
-                outbox.removeAll { $0.id.uuidString == id }
+                if let index = outbox.firstIndex(where: { $0.id.uuidString == id }) {
+                    if outbox[index].draft.attachments.isEmpty { outbox.remove(at: index) } else { outbox[index].state = .taken }
+                }
                 return
             }
+            outbox.removeAll { $0.state == .taken }
             // Codex has saved the message before it begins to answer.
             saved = true
             if !answered { answered = true }
@@ -711,12 +726,13 @@ final class CodexChat: AgentChat {
             if status == "failed" { explain(ended["error"], turn: id) }
             if status == "completed" {
                 currentTurn = nil
-                outbox.removeAll { $0.state == .accepted }
+                outbox.removeAll { $0.state == .accepted || $0.state == .taken }
             } else {
                 turn.stopped = true
                 endTurn()
                 // Codex forgets messages that the turn did not get to.
-                giveBack { $0.state == .accepted }
+                giveBack { $0.state == .accepted || $0.state == .taken && status == "failed" }
+                outbox.removeAll { $0.state == .taken }
             }
             // While stopping, a message on its way may still start a turn.
             if connection.stopping, !outbox.contains(where: { $0.state == .sent }) { return finishStop(connection) }

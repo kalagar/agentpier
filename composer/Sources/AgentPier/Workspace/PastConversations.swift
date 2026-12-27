@@ -221,8 +221,8 @@ enum PastReader {
             func conversation(_ thread: [String: Any]) throws -> PastConversation? {
                 guard let id = thread["id"] as? String, thread["parentThreadId"] as? String == nil,
                       let time = (thread["recencyAt"] ?? thread["updatedAt"]) as? Double ?? thread["updatedAt"] as? Double,
-                      let preview = (thread["preview"] as? String)?.firstLine, try isAnswered(id) else { return nil }
-                return PastConversation(id: id, agent: agent, title: (thread["name"] as? String)?.firstLine ?? preview,
+                      let preview = thread["preview"] as? String, try isAnswered(id) else { return nil }
+                return PastConversation(id: id, agent: agent, title: (thread["name"] as? String)?.firstLine ?? Draft.title(of: preview).firstLine ?? SessionHistory.image,
                                         last: Date(timeIntervalSince1970: time),
                                         model: thread["model"] as? String, effort: thread["reasoningEffort"] as? String)
             }

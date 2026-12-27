@@ -87,7 +87,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     }
 
     func stopAll() {
-        store.save()
+        store.saveForQuit()
         store.sessions.forEach { $0.stop() }
         panel.stopAll()
         signIns.values.forEach { $0.terminal.stop() }
@@ -269,7 +269,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             tab.model = ClaudeProvider.withContext(model, default: ClaudeProvider().defaults(for: conversation.agent, catalog: nil).modelID)
         }
         tab.effort = conversation.effort ?? tab.effort
-        let session = session(for: tab, in: project, text: closed?.text ?? "")
+        let session = session(for: tab, in: project, text: closed?.text ?? "", attachments: closed?.attachments ?? [])
         // Not selected first: a tab that is only passed must not take the keyboard or count as seen.
         if !newTab, let front = store.front(in: project), front.isNew, !front.hasDraft, front.setup?.isLaunching != true {
             store.replace(front, with: session)
@@ -283,7 +283,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     @objc func reopenTab() {
         guard let last = store.takeLastClosed() else { return }
         let project = store.open(Project(path: last.tab.project, lastOpened: nil, isFavorite: false))
-        let session = session(for: last.tab, in: project, text: last.text)
+        let session = session(for: last.tab, in: project, text: last.text, attachments: last.attachments ?? [])
         store.add(session)
         loadConversation(of: session)
         comeForward()
@@ -319,10 +319,9 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             return Self.startChat(setup.agent, project, LaunchPreference(model: setup.model, effort: setup.effort), prompt, tab: id)
         }
         setup.onLaunch = { [weak chat] request in
-            guard !request.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw SetupError(message: "Write a first message")
-            }
-            try chat?.start(request.prompt)
+            let draft = Draft(text: request.prompt, attachments: request.attachments)
+            guard !draft.isEmpty else { throw SetupError(message: "Write a first message") }
+            try chat?.start(draft)
         }
         let session = Session(id: id, setup: setup, project: project, chat: chat)
         // Esc closes a session that never started, unless it holds a draft.
@@ -337,13 +336,14 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     func newChat(from old: Session) {
         let choice = LaunchPreference(model: old.saved.model, effort: old.saved.effort)
         let session = unstartedSession(agent: old.agent, in: old.project)
-        session.setup?.restore(choice, prompt: old.chatDraft)
+        session.setup?.restore(choice, prompt: old.chatDraft, attachments: old.chatAttachments)
         old.chatDraft = ""
+        old.chatAttachments = []
         store.add(session)
     }
 
     private static func startChat(_ agent: AgentID, _ project: Project, _ preference: LaunchPreference,
-                                  _ prompt: String, tab: UUID, resuming id: String? = nil) -> any AgentChat {
+                                  _ prompt: Draft, tab: UUID, resuming id: String? = nil) -> any AgentChat {
         guard agent.provider == .claude else {
             return CodexChat(agent: agent, directory: project.path, model: preference.model, effort: preference.effort,
                              prompt: prompt, tab: tab, resuming: id)
@@ -354,12 +354,12 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     }
 
     /// A saved or closed tab. No agent starts until the user sends a message.
-    func session(for tab: SavedTab, in project: Project, text: String) -> Session {
+    func session(for tab: SavedTab, in project: Project, text: String, attachments: [Attachment] = []) -> Session {
         guard let agent = tab.agent else { return Session(id: tab.id, terminalIn: project) }
         let preference = LaunchPreference(model: tab.model, effort: tab.effort)
         guard let conversation = tab.conversation else {
             let session = unstartedSession(id: tab.id, agent: agent, in: project)
-            session.setup?.restore(preference, prompt: text)
+            session.setup?.restore(preference, prompt: text, attachments: attachments)
             return session
         }
         // A removed account must not fall back to another one.
@@ -370,6 +370,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         }
         let session = Session(id: tab.id, agent: agent, project: project, preference: preference, chat: chat)
         session.chatDraft = text
+        session.chatAttachments = attachments
         return session
     }
 
@@ -391,10 +392,10 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         aside.forEach { RestoreLog.record("saved state could not be read, kept as \($0)") }
 
         func listed(_ path: String) -> Project { store.open(Project(path: path, lastOpened: nil, isFavorite: false)) }
-        let texts = Dictionary(drafts.map { ($0.tab.id, $0.text) }) { $1 }
+        let unsent = Dictionary(drafts.map { ($0.tab.id, $0) }) { $1 }
         saved.projects?.forEach { _ = listed($0.path) }
         for tab in saved.tabs(with: drafts) {
-            store.add(session(for: tab, in: listed(tab.project), text: texts[tab.id] ?? ""))
+            store.add(session(for: tab, in: listed(tab.project), text: unsent[tab.id]?.text ?? "", attachments: unsent[tab.id]?.attachments ?? []))
         }
         for front in saved.projects?.compactMap(\.front) ?? [] {
             if let tab = store.sessions.first(where: { $0.id == front }) { store.select(tab) }

@@ -22,6 +22,7 @@ final class Session: Identifiable {
             if !chatDraft.isEmpty { suggestion = nil }
         }
     }
+    var chatAttachments: [Attachment] = []
     /// The earlier message that the arrow keys put in the chat field, until the
     /// text changes in any way.
     private(set) var recalled: UUID?
@@ -38,7 +39,7 @@ final class Session: Identifiable {
     /// The first line of the first message, so sessions in one project differ.
     var title: String {
         guard let chat else { return "Terminal" }
-        return (chat.name ?? chat.firstMessage)?.firstLine ?? agent.label
+        return (chat.name ?? chat.firstMessage?.title)?.firstLine ?? agent.label
     }
     /// Model and effort, as the composer names them.
     var choices: String {
@@ -52,12 +53,18 @@ final class Session: Identifiable {
     var busy: Bool { chat?.busy ?? false }
     /// Text in the composer or the chat field.
     private var typed: String { locked || setup == nil ? chatDraft : setup?.prompt ?? "" }
-    var hasDraft: Bool { !typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var attached: [Attachment] { locked || setup == nil ? chatAttachments : setup?.attachments ?? [] }
+    var hasDraft: Bool { !Draft(text: typed, attachments: attached).isEmpty }
     /// Everything that would be lost without saving it: messages of a
     /// conversation that cannot be reopened yet, then what is typed.
     var unsent: String {
-        ((chat?.unconfirmed ?? []) + (hasDraft ? [typed] : [])).joined(separator: "\n\n")
+        ((chat?.unconfirmed ?? []).map(\.text) + [typed]).filter { !$0.allSatisfy(\.isWhitespace) }.joined(separator: "\n\n")
     }
+    /// The attachments of the same messages.
+    var unsentAttachments: [Attachment] {
+        ((chat?.unconfirmed ?? []).flatMap(\.attachments) + attached).withoutRepeats
+    }
+    var hasUnsent: Bool { !unsent.isEmpty || !unsentAttachments.isEmpty }
     /// False when the tab came back but cannot continue as it was.
     var usable: Bool {
         project.exists && (chat.map { !$0.ended && $0.unavailable == nil && (agent.isConfigured || agent.isPreview) } ?? true)
@@ -108,9 +115,14 @@ final class Session: Identifiable {
     /// Messages that the agent did not take go before what is typed.
     private func returnTexts() {
         chat?.onResumeFailed = { [weak self] failure in
-            self?.putBack([failure.unsent])
+            guard let self else { return }
+            putBack([Draft(text: failure.unsent, attachments: failure.attachments)])
+            guard failure.notStarted, let setup, !locked else { return }
+            // Also what was typed since.
+            setup.startFailed(failure.reason, Draft(text: chatDraft, attachments: chatAttachments))
+            (chatDraft, chatAttachments) = ("", [])
         }
-        chat?.onReturned = { [weak self] texts, _ in self?.putBack(texts) }
+        chat?.onReturned = { [weak self] drafts, _ in self?.putBack(drafts) }
         chat?.onSuggestion = { [weak self] text in
             guard let self else { return }
             suggestion = chatDraft.isEmpty ? text : nil
@@ -126,7 +138,7 @@ final class Session: Identifiable {
     /// Goes through the messages the user sent in this conversation.
     func recall(earlier: Bool) -> Recall {
         guard recalled != nil || chatDraft.isEmpty else { return .moveCursor }
-        let messages = (chat?.items ?? []).filter { $0.kind == .user && !$0.isAnswer }
+        let messages = (chat?.items ?? []).filter { $0.kind == .user && !$0.isAnswer && !$0.text.isEmpty }
         // Past the newest one, unless a message shows.
         let place = recalled.map { id in messages.firstIndex { $0.id == id } } ?? messages.count
         // The message went back to the user, so the text is theirs now.
@@ -138,8 +150,14 @@ final class Session: Identifiable {
         return .show(chatDraft)
     }
 
-    private func putBack(_ texts: [String]) {
-        let returned = texts.filter { !$0.isEmpty }.joined(separator: "\n\n")
+    /// Adds files and images to the message in the chat field.
+    func attach(_ sources: [Attachment.Source]) {
+        if let issue = Attachment.add(sources, to: &chatAttachments) { chat?.explain(issue) }
+    }
+
+    private func putBack(_ drafts: [Draft]) {
+        chatAttachments = (drafts.flatMap(\.attachments) + chatAttachments).withoutRepeats
+        let returned = drafts.map(\.text).filter { !$0.isEmpty }.joined(separator: "\n\n")
         // The recalled text may be a copy of one of them.
         let copy = recalled != nil && "\n\n\(returned)\n\n".contains("\n\n\(chatDraft)\n\n")
         chatDraft = [returned, copy ? "" : chatDraft].filter { !$0.isEmpty }.joined(separator: "\n\n")
@@ -163,6 +181,13 @@ final class Session: Identifiable {
     }
 }
 
+private extension [Attachment] {
+    var withoutRepeats: [Attachment] {
+        var seen = Set<String>()
+        return filter { seen.insert($0.path).inserted }
+    }
+}
+
 @MainActor
 @Observable
 final class SessionStore {
@@ -180,10 +205,15 @@ final class SessionStore {
     @ObservationIgnored private var closed: [SavedDraft] = []
     @ObservationIgnored private let sessionsFile: StateFile
     @ObservationIgnored private let draftsFile: StateFile
+    /// AgentPier's own copies of images.
+    @ObservationIgnored private let attachments: URL
+    /// A damaged file may still name some of them, so this run deletes none.
+    @ObservationIgnored private var keepsAttachments = false
 
     init(folder: URL = StateFile.folder) {
         sessionsFile = StateFile("sessions.json", in: folder)
         draftsFile = StateFile("drafts.json", in: folder)
+        attachments = folder.appendingPathComponent("attachments")
     }
 
     var selectedProject: Project? { projects.first { $0.path == selectedPath } }
@@ -232,7 +262,17 @@ final class SessionStore {
     }
 
     private func saveDrafts() {
-        draftsFile.save(sessions.filter { !$0.unsent.isEmpty }.map { SavedDraft(tab: $0.saved, text: $0.unsent) })
+        let used = sessions.flatMap(\.unsentAttachments)
+        draftsFile.save(sessions.filter(\.hasUnsent).map { SavedDraft(tab: $0.saved, text: $0.unsent, attachments: $0.unsentAttachments) })
+        // Only once the file no longer names them.
+        guard !draftsFile.failed, !keepsAttachments else { return }
+        Attachment.sweep(attachments, keeping: used + closed.flatMap { $0.attachments ?? [] })
+    }
+
+    /// Closed tabs do not come back after this.
+    func saveForQuit() {
+        closed = []
+        save()
     }
 
     /// The tabs first: a crash in between then repeats a sent message as unsent
@@ -274,6 +314,12 @@ final class SessionStore {
     /// What the last run saved. Damaged files are renamed; `aside` has their
     /// new names. Unsent text goes with damaged tabs, because it belongs to them.
     func load() -> (saved: SavedSessions, drafts: [SavedDraft], aside: [String]) {
+        let loaded = read()
+        keepsAttachments = !loaded.aside.isEmpty || !blockedFiles.isEmpty
+        return loaded
+    }
+
+    private func read() -> (saved: SavedSessions, drafts: [SavedDraft], aside: [String]) {
         do {
             let saved: SavedSessions = try sessionsFile.load() ?? SavedSessions()
             do { return (saved, try draftsFile.load() ?? [], []) }
@@ -285,7 +331,7 @@ final class SessionStore {
 
     /// Tabs whose unsent text did not reach the disk.
     var unsavedDrafts: Int {
-        sessionsFile.failed || draftsFile.failed ? sessions.filter { !$0.unsent.isEmpty }.count : 0
+        sessionsFile.failed || draftsFile.failed ? sessions.filter(\.hasUnsent).count : 0
     }
 
     /// Damaged files that could not be renamed; they are left as they are.
@@ -347,7 +393,7 @@ final class SessionStore {
         var tab = session.saved
         // The user ended this turn, not the app.
         if session.busy { tab.stopped = nil }
-        closed.append(SavedDraft(tab: tab, text: session.unsent))
+        closed.append(SavedDraft(tab: tab, text: session.unsent, attachments: session.unsentAttachments))
         session.stop()
         change {
             sessions.removeAll { $0.id == session.id }
@@ -359,8 +405,8 @@ final class SessionStore {
 
     /// Texts that removing the project deletes, those of its closed tabs too.
     func draftCount(in project: Project) -> Int {
-        (tabs(of: project).map(\.unsent) + closed.filter { $0.tab.project == project.path }.map(\.text))
-            .filter { !$0.isEmpty }.count
+        tabs(of: project).filter(\.hasUnsent).count
+            + closed.filter { $0.tab.project == project.path && !($0.text.isEmpty && $0.attachments == nil) }.count
     }
 
     var canReopen: Bool { !closed.isEmpty }
@@ -393,14 +439,14 @@ final class DeferredChat: AgentChat {
     private var inner: (any AgentChat)?
     /// Why the last message was not sent. Shown last, until one is accepted.
     private var refusal: ChatItem?
-    private(set) var firstMessage: String?
+    private(set) var firstMessage: Draft?
     /// Restored sessions only: the agent's name for the conversation.
     private(set) var name: String?
     private let savedID: String?
     /// Why this session must not run, if so.
     let unavailable: String?
     /// Messages sent while the conversation could not be reopened yet.
-    private var sent: [String] = []
+    private var sent: [Draft] = []
     private var history: [ChatItem] = []
     private var loading = false
     /// Why the conversation cannot continue; offers a new chat.
@@ -413,12 +459,12 @@ final class DeferredChat: AgentChat {
         kind: .info, text: "This conversation is ready to continue. Nothing runs until you send a message.")
     private let agentName: String
     @ObservationIgnored var onResumeFailed: ((ResumeFailure) -> Void)?
-    @ObservationIgnored var onReturned: ((_ texts: [String], _ accepted: Bool) -> Void)?
+    @ObservationIgnored var onReturned: ((_ drafts: [Draft], _ accepted: Bool) -> Void)?
     @ObservationIgnored var onSuggestion: ((String?) -> Void)?
     private let project: Project
-    @ObservationIgnored private let make: (String) throws -> any AgentChat
+    @ObservationIgnored private let make: (Draft) throws -> any AgentChat
 
-    init(project: Project, unavailable: String? = nil, make: @escaping (String) throws -> any AgentChat) {
+    init(project: Project, unavailable: String? = nil, make: @escaping (Draft) throws -> any AgentChat) {
         self.project = project
         self.make = make
         savedID = nil
@@ -428,7 +474,7 @@ final class DeferredChat: AgentChat {
 
     /// A session from before a restart. `make` must resume `id`.
     init(restoring id: String, agent: AgentID, project: Project, stopped: Date? = nil, unavailable: String? = nil,
-         make: @escaping (String) throws -> any AgentChat) {
+         make: @escaping (Draft) throws -> any AgentChat) {
         self.project = project
         self.make = make
         savedID = id
@@ -467,14 +513,16 @@ final class DeferredChat: AgentChat {
     }
 
     private func note(_ text: String) { history.append(ChatItem(kind: .notice, text: text)) }
+    /// Why something cannot be attached. Shown like a refused message.
+    func explain(_ issue: String) { refuse(issue) }
     private func refuse(_ text: String) { refusal = ChatItem(kind: .notice, text: text) }
 
     var sessionID: String? { inner?.sessionID ?? savedID }
     var answered: Bool { savedID != nil || inner?.answered ?? false }
     /// Set once a restart can continue the conversation.
     var resumableID: String? { answered ? sessionID : nil }
-    var unconfirmed: [String] { resumableID == nil ? sent : undelivered }
-    var undelivered: [String] { inner?.undelivered ?? [] }
+    var unconfirmed: [Draft] { resumableID == nil ? sent : undelivered }
+    var undelivered: [Draft] { inner?.undelivered ?? [] }
 
     var started: Bool { inner != nil }
     var items: [ChatItem] {
@@ -494,27 +542,29 @@ final class DeferredChat: AgentChat {
     var savedStop: Date? { busy && resumableID != nil ? Date() : stopped }
 
     /// Starts the agent with the first message; throws if it cannot start.
-    func start(_ text: String) throws {
-        let chat = try make(text)
+    func start(_ draft: Draft) throws {
+        if let problem = draft.problem { throw Attachment.Issue(text: problem) }
+        let chat = try make(draft)
         chat.onResumeFailed = { [weak self] in self?.resumeFailed($0) }
         chat.onReturned = { [weak self] in self?.returned($0, accepted: $1) }
         chat.onSuggestion = { [weak self] in self?.onSuggestion?($0) }
         inner = chat
-        firstMessage = text
-        if resumableID == nil { sent.append(text) }
+        firstMessage = draft
+        if resumableID == nil { sent.append(draft) }
         DaysLog.record()
     }
 
-    func send(_ text: String) -> Bool {
-        guard !loading, !ended, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+    func send(_ draft: Draft) -> Bool {
+        guard !loading, !ended, !draft.isEmpty else { return false }
         if let unavailable { refuse(unavailable); return false }
         guard project.exists else { refuse(project.missingText); return false }
         if let inner {
-            guard inner.send(text) else { return false }
-            if resumableID == nil { sent.append(text) }
+            if let problem = draft.problem { refuse(problem); return false }
+            guard inner.send(draft) else { return false }
+            if resumableID == nil { sent.append(draft) }
             DaysLog.record()
         } else {
-            do { try start(text) } catch { refuse(error.localizedDescription); return false }
+            do { try start(draft) } catch { refuse(error.localizedDescription); return false }
         }
         refusal = nil
         // A second message can come before the first one fails.
@@ -525,16 +575,24 @@ final class DeferredChat: AgentChat {
 
     private func resumeFailed(_ failure: ResumeFailure) {
         if !failure.acceptedBefore { stopped = stoppedBefore }
-        gone = ChatItem(kind: .gone, text: failure.reason)
+        if failure.notStarted {
+            (inner, firstMessage, sent) = (nil, nil, [])
+            refuse(failure.reason)
+        } else {
+            gone = ChatItem(kind: .gone, text: failure.reason)
+        }
         onResumeFailed?(failure)
     }
 
-    private func returned(_ texts: [String], accepted: Bool) {
+    private func returned(_ drafts: [Draft], accepted: Bool) {
         if !accepted { stopped = stoppedBefore }
-        for text in texts {
-            if let index = sent.lastIndex(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines) == text }) { sent.remove(at: index) }
+        func same(_ a: Draft, _ b: Draft) -> Bool {
+            a.attachments == b.attachments && a.text.trimmingCharacters(in: .whitespacesAndNewlines) == b.text.trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        onReturned?(texts, accepted)
+        for draft in drafts {
+            if let index = sent.lastIndex(where: { same($0, draft) }) { sent.remove(at: index) }
+        }
+        onReturned?(drafts, accepted)
     }
 
     func interrupt() { inner?.interrupt() }

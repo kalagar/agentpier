@@ -5,6 +5,8 @@ import AppKit
 struct Suggestion: Identifiable, Equatable {
     let name: String
     let detail: String
+    /// `name` is a path in the project.
+    var isFile = false
     var id: String { name }
 }
 
@@ -102,7 +104,7 @@ enum SuggestionCatalog {
     }
 }
 
-/// The menu for `text`: ↑↓ choose, Return or Tab insert, Esc closes.
+/// The menu for `text`, or for the `@` at the cursor: ↑↓ choose, Return or Tab insert, Esc closes.
 struct SuggestionMenu: View {
     @Binding var text: String
     let agent: AgentID
@@ -110,14 +112,28 @@ struct SuggestionMenu: View {
     let focused: Bool
     /// The most the list may take.
     var maxHeight: CGFloat = .infinity
+    /// Nil where files cannot be mentioned.
+    var link: EditorLink?
 
+    @State private var files: [Suggestion] = []
     @State private var all: [Suggestion] = []
     @State private var selected = 0
     @State private var dismissed: String?
     @State private var monitor: Any?
 
+    private var mention: Mention? {
+        focused ? link?.cursor.flatMap { Mention(in: text, cursor: $0) } : nil
+    }
+
     private var matches: [Suggestion] {
-        focused && text != dismissed ? SuggestionCatalog.matches(text, in: all) : []
+        guard focused, text != dismissed else { return [] }
+        return mention == nil ? SuggestionCatalog.matches(text, in: all) : files
+    }
+
+    private func findFiles() async {
+        guard let query = mention?.query, let directory else { files = []; return }
+        let found = await ProjectFiles.shared.matches(query, in: directory).map { Suggestion(name: $0, detail: "", isFile: true) }
+        if mention?.query == query, files != found { (files, selected) = (found, 0) }
     }
 
     var body: some View {
@@ -130,6 +146,12 @@ struct SuggestionMenu: View {
             all = await SuggestionCatalog.load(
                 agent: agent, directory: directory ?? FileManager.default.homeDirectoryForCurrentUser.path)
         }
+        .task(id: mention?.query) { await findFiles() }
+        .task(id: mention != nil) {
+            guard mention != nil, let directory else { return }
+            await ProjectFiles.shared.refresh(directory)
+            await findFiles()
+        }
         .onChange(of: text) { selected = 0 }
         .onChange(of: items.isEmpty, initial: true) { _, empty in watchKeys(!empty) }
         .onDisappear { watchKeys(false) }
@@ -141,7 +163,7 @@ struct SuggestionMenu: View {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                         Button { accept(item) } label: {
-                            HStack(spacing: Theme.Space.sm) {
+                            if item.isFile { fileRow(item, selected: index == selected) } else { HStack(spacing: Theme.Space.sm) {
                                 Text(item.name).font(Theme.Typeface.path)
                                     .foregroundStyle(Theme.Palette.textPrimary)
                                     .layoutPriority(1)
@@ -155,25 +177,50 @@ struct SuggestionMenu: View {
                             .background(index == selected ? Theme.Palette.selection : .clear,
                                         in: RoundedRectangle(cornerRadius: Theme.Radius.control))
                             .contentShape(Rectangle())
+                            }
                         }
                         .buttonStyle(.plain)
-                        .help(item.detail)
+                        .help(item.isFile ? item.name : item.detail)
                         .id(item.id)
                     }
                 }
-                .padding(4.zoomed)
+                .padding((items[0].isFile ? 6 : 4).zoomed)
             }
-            .frame(height: min((CGFloat(items.count) * 28 + 8).zoomed, 232.zoomed, maxHeight))
+            .frame(height: min((items[0].isFile ? CGFloat(items.count) * 34 + 10 : CGFloat(items.count) * 28 + 8).zoomed, 232.zoomed, maxHeight))
             .onChange(of: selected) {
                 if items.indices.contains(selected) { proxy.scrollTo(items[selected].id) }
             }
         }
-        .background(Theme.Palette.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.popover))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.popover).stroke(Theme.Palette.border))
+        .background(items[0].isFile ? Theme.Palette.popoverBackground : Theme.Palette.elevated, in: shape(items[0]))
+        .overlay(shape(items[0]).stroke(items[0].isFile ? Theme.Palette.borderStrong : Theme.Palette.border))
+    }
+
+    private func shape(_ item: Suggestion) -> RoundedRectangle {
+        RoundedRectangle(cornerRadius: item.isFile ? Theme.Radius.send : Theme.Radius.popover)
+    }
+
+    /// Figma's list of files.
+    private func fileRow(_ item: Suggestion, selected: Bool) -> some View {
+        HStack(spacing: Theme.Space.xs) {
+            Image(systemName: "doc.text").font(Theme.font(12)).frame(width: 14.zoomed, height: 14.zoomed)
+                .foregroundStyle(Theme.Palette.textSecondary)
+                .accessibilityHidden(true)
+            Text(item.name).font(Theme.Typeface.path)
+                .foregroundStyle(selected ? Theme.Palette.textPrimary : Theme.Palette.textSecondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10.zoomed)
+        .frame(height: 32.zoomed)
+        .background(selected ? Theme.Palette.selection : .clear, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+        .padding(.vertical, 1.zoomed)
+        .contentShape(Rectangle())
     }
 
     private func accept(_ item: Suggestion) {
-        text = item.name + " "
+        guard item.isFile else { text = item.name + " "; return }
+        if let mention { link?.insert(mention, path: item.name) }
     }
 
     /// A local monitor sees the keys before the text field does, so one
@@ -184,6 +231,8 @@ struct SuggestionMenu: View {
         guard on else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             let items = matches
+            // The list can stay open while another field has the keys.
+            if let link, event.window?.firstResponder !== link.textView { return event }
             // Leave modified keys alone (⌘↩ still starts the session).
             guard !items.isEmpty, !(event.window is PalettePanel),
                   event.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift])

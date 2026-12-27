@@ -197,8 +197,8 @@ struct WorkspaceView: View {
                         NewSessionView(setup: setup, past: pastList(in: session.project, compact: false))
                     } else if let chat = session.chat {
                         ChatView(chat: chat, agent: session.agent, directory: session.project.path,
-                                 draft: Bindable(session).chatDraft, suggestion: Bindable(session).suggestion,
-                                 recalled: session.recalled != nil, onArrow: session.recall,
+                                 draft: Bindable(session).chatDraft, attachments: Bindable(session).chatAttachments, suggestion: Bindable(session).suggestion,
+                                 recalled: session.recalled != nil, onArrow: session.recall, onAttach: session.attach,
                                  onNewChat: { onNewChat(session) })
                     }
                 }

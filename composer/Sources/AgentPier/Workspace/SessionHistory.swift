@@ -12,6 +12,8 @@ enum SessionHistory {
     }
 
     private static let limit = 200
+    /// The name of an image whose own name is not saved.
+    static let image = "Image"
     /// The output of a tool that ran when its turn ended.
     static let unfinished = "Stopped before finishing."
 
@@ -66,7 +68,7 @@ enum SessionHistory {
         let turns = thread["turns"] as? [[String: Any]] ?? []
         let items = turns.flatMap { $0["items"] as? [[String: Any]] ?? [] }
             .compactMap { codexItem($0, done: $0["status"] as? String != "inProgress") }
-        let name = [thread["name"], thread["preview"]].compactMap { $0 as? String }.first { !$0.isEmpty }
+        let name = [thread["name"], thread["preview"]].compactMap { $0 as? String }.first { !$0.isEmpty }.map(Draft.title)
         return Loaded(items: items, name: name)
     }
 
@@ -85,10 +87,17 @@ enum SessionHistory {
         case "userMessage":
             let parts = item["content"] as? [[String: Any]] ?? []
             let typed = parts.compactMap { $0["text"] as? String }.joined(separator: "\n")
-            var message = text(.user, typed)
+            let (own, files) = Draft.read(typed)
+            let images = parts.compactMap { part -> String? in
+                switch part["type"] as? String {
+                case "localImage": (part["path"] as? String).map { ($0 as NSString).lastPathComponent }
+                case "image": image
+                default: nil
+                }
+            }
+            guard !own.isEmpty || !files.isEmpty || !images.isEmpty else { return nil }
             // Codex does not say which messages were answers on a card.
-            message?.isAnswer = typed == CodexChat.noAnswer
-            return message
+            return ChatItem(kind: .user, text: own, toolID: id, isAnswer: typed == CodexChat.noAnswer, attachments: images + files)
         case "agentMessage":
             return text(.assistant, item["text"] as? String)
         case "commandExecution":
@@ -140,11 +149,11 @@ enum SessionHistory {
             case "assistant": ClaudeChat.appendAssistant(body, text: true, to: &items)
             case "user":
                 ClaudeChat.applyToolResults(body, to: &items)
-                for text in typedTexts(body) { items.append(ChatItem(kind: .user, text: text)) }
+                items += userItems(body)
             default: break
             }
         }
-        return Loaded(items: items, name: customTitle ?? aiTitle ?? items.first { $0.kind == .user }?.text,
+        return Loaded(items: items, name: customTitle ?? aiTitle ?? items.first { $0.kind == .user }?.title,
                       unreadable: items.isEmpty)
     }
 
@@ -153,12 +162,24 @@ enum SessionHistory {
         ["isSidechain", "isMeta", "isCompactSummary"].contains { entry[$0] as? Bool == true }
     }
 
-    /// What the user typed in a message.
-    static func typedTexts(_ body: [String: Any]?) -> [String] {
+    /// What the user wrote and attached. Claude does not save the names of images.
+    private static func userItems(_ body: [String: Any]?) -> [ChatItem] {
         let blocks = body?["content"] as? [[String: Any]] ?? []
         let texts = (body?["content"] as? String).map { [$0] } ?? blocks.compactMap { $0["text"] as? String }
-        return texts.compactMap(typed)
+        var items = texts.compactMap(typed).map { text in
+            let (own, files) = Draft.read(text)
+            return ChatItem(kind: .user, text: own, attachments: files)
+        }
+        let images = blocks.filter { $0["type"] as? String == "image" }.map { _ in image }
+        if !images.isEmpty {
+            if items.isEmpty { items.append(ChatItem(kind: .user, text: "")) }
+            items[items.count - 1].attachments.insert(contentsOf: images, at: 0)
+        }
+        return items
     }
+
+    /// What the user typed in a message, or the names of what it held instead.
+    static func typedTexts(_ body: [String: Any]?) -> [String] { userItems(body).map(\.title) }
 
     /// What the user typed, or nil for text Claude Code added itself.
     private static func typed(_ text: String) -> String? {
@@ -171,7 +192,7 @@ enum SessionHistory {
         if text.hasPrefix("<command-") {
             return tag("command-name").map { "\($0) \(tag("command-args") ?? "")".trimmingCharacters(in: .whitespaces) }
         }
-        let added = ["<local-command", "<system-reminder", "<task-notification", "<bash-", "[Request interrupted",
+        let added = ["<local-command", "<system-reminder", "[Image: source:", "<task-notification", "<bash-", "[Request interrupted",
                      // From the VS Code extension and the desktop app.
                      "<ide_opened_file", "<ide_selection", "<browser_instruction", "<ci-monitor-event", "<create-pr-command", "<scheduled-task"]
         return text.isEmpty || added.contains(where: text.hasPrefix) ? nil : text

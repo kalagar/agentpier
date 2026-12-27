@@ -60,10 +60,18 @@ struct SavedTab: Codable, Equatable {
     var stopped: Date?
 }
 
-/// A tab with its unsent text.
+/// A tab with its unsent text and attachments.
 struct SavedDraft: Codable, Equatable {
     var tab: SavedTab
     var text: String
+    /// Nil also in files of older versions.
+    var attachments: [Attachment]?
+
+    init(tab: SavedTab, text: String, attachments: [Attachment] = []) {
+        self.tab = tab
+        self.text = text
+        self.attachments = attachments.isEmpty ? nil : attachments
+    }
 }
 
 /// A JSON file that is never overwritten while it holds something unreadable.

@@ -7,16 +7,21 @@ struct ChatView: View {
     let agent: AgentID
     let directory: String
     @Binding var draft: String
+    @Binding var attachments: [Attachment]
     @Binding var suggestion: String?
     /// The draft is an earlier message, unchanged.
     let recalled: Bool
     let onArrow: (_ up: Bool) -> Session.Recall
+    let onAttach: @MainActor ([Attachment.Source]) -> Void
     /// Opens a new chat when this conversation cannot continue.
     let onNewChat: () -> Void
     /// Raised to put the cursor in the message box.
     @State private var focusToken = 0
     @State private var draftHeight: CGFloat = 17
     @State private var composing = false
+    @State private var link = EditorLink()
+    /// Files are over the message box.
+    @State private var dropTargeted = false
     /// How often the window came back, perhaps with a card.
     @State private var returns = 0
     /// False for sessions hidden behind the selected one.
@@ -94,7 +99,7 @@ struct ChatView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .id(request.shownID)
                 }
-                SuggestionMenu(text: $draft, agent: agent, directory: directory, focused: active && !chat.ended && !recalled, maxHeight: listRoom)
+                SuggestionMenu(text: $draft, agent: agent, directory: directory, focused: active && !chat.ended && !recalled, maxHeight: listRoom, link: link)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
                 VStack(spacing: Theme.Space.xs) {
                     inputBar
@@ -181,8 +186,12 @@ struct ChatView: View {
     private func row(_ item: ChatItem) -> some View {
         switch item.kind {
         case .user:
-            Text(item.text)
-                .textSelection(.enabled)
+            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                if !item.text.isEmpty { Text(item.text).textSelection(.enabled) }
+                if !item.attachments.isEmpty {
+                    ForEach(Array(item.attachments.enumerated()), id: \.offset) { _, name in AttachmentChip(label: name) }
+                }
+            }
                 .padding(Theme.Space.sm)
                 .background(Palette.selection, in: RoundedRectangle(cornerRadius: Theme.Radius.popover))
                 .frame(maxWidth: .infinity, alignment: .trailing)
@@ -215,13 +224,33 @@ struct ChatView: View {
         }
     }
 
+    private var empty: Bool { draft.isEmpty && attachments.isEmpty }
+
     private var inputBar: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            AttachmentList(attachments: $attachments)
+            messageLine
+        }
+        .padding(Theme.Space.sm)
+        .background(Palette.composerBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.composer))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.composer)
+            .stroke(agent.accent.opacity(dropTargeted ? 0.8 : Theme.Tint.composerBorder), lineWidth: dropTargeted ? 1.5 : 1))
+        .overlay { if dropTargeted { DropHint(text: "Drop files to attach them", icon: "paperclip", accent: agent.accent) } }
+        .dropsFiles(active && !chat.ended, targeted: $dropTargeted, onAttach)
+    }
+
+    private var messageLine: some View {
         HStack(alignment: .bottom, spacing: Theme.Space.xs) {
+            Button("Attach files", systemImage: "paperclip") { Attachment.choose(in: directory, onAttach, done: takeFocus) }
+                .foregroundStyle(Palette.textSecondary)
+                .disabled(chat.ended)
+                .help("Attach files")
             PromptEditor(text: $draft, height: $draftHeight, isFocused: .constant(false),
                          scale: Zoom.shared.scale, accent: NSColor(agent.accent), focusToken: focusToken,
                          onSubmit: {}, onCancel: {},
                          chat: .init(label: "Message \(agent.label)", onReturn: pressReturn, onEscape: { _ = answerCard(allow: false) },
-                                     completion: { suggestion }, onArrow: onArrow, composing: $composing))
+                                     completion: { suggestion }, onArrow: onArrow, composing: $composing),
+                         files: .init(add: onAttach, targeted: $dropTargeted, link: link))
                 .frame(height: min(draftHeight, maxDraftHeight))
                 .disabled(chat.ended)
                 .overlay(alignment: .leading) {
@@ -249,17 +278,14 @@ struct ChatView: View {
                     .foregroundStyle(agent.accent)
             } else {
                 Button("Send", systemImage: "arrow.up.circle.fill", action: send)
-                    .foregroundStyle(chat.ended || draft.isEmpty ? Palette.textMuted : agent.accent)
-                    .disabled(chat.ended || draft.isEmpty)
+                    .foregroundStyle(chat.ended || empty ? Palette.textMuted : agent.accent)
+                    .disabled(chat.ended || empty)
             }
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.borderless)
         .imageScale(.large)
         .tint(agent.accent)
-        .padding(Theme.Space.sm)
-        .background(Palette.composerBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.composer))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.composer).stroke(agent.accent.opacity(Theme.Tint.composerBorder)))
     }
 
     private func dropWhileComposing() {
@@ -273,7 +299,7 @@ struct ChatView: View {
     /// Return allows and Esc denies, but only from the empty message box. A held
     /// key repeats, which does not count.
     private func answerCard(allow: Bool) -> Bool {
-        guard active, draft.isEmpty, let request = chat.approvals.first, !request.isQuestion,
+        guard active, empty, let request = chat.approvals.first, !request.isQuestion,
               let key = NSApp.currentEvent, key.type == .keyDown, !key.isARepeat, [36, 53].contains(key.keyCode),
               key.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift]) else { return false }
         if allow { chat.allow(request, always: false, answers: nil) } else { chat.deny(request) }
@@ -282,7 +308,10 @@ struct ChatView: View {
 
     private func send() {
         // Not taken while the chat loads or cannot run; keep the text for later.
-        if chat.send(draft) { draft = "" } else if !draft.isEmpty { NSSound.beep() }
+        if chat.send(Draft(text: draft, attachments: attachments)) {
+            draft = ""
+            attachments = []
+        } else if !empty { NSSound.beep() }
     }
 }
 

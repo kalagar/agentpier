@@ -20,6 +20,9 @@ final class ComposerModel {
     private(set) var model: String?
     private(set) var effort: String?
     var prompt: String = ""
+    /// Workspace only.
+    var attachments: [Attachment] = []
+    @ObservationIgnored private var attachIssue: String?
 
     /// Mic: hands off to macOS system dictation (same as Fn-Fn) in the focused prompt.
     func toggleDictation() {
@@ -64,10 +67,27 @@ final class ComposerModel {
     }
 
     /// A tab from the last run: its own choices win over the project's.
-    func restore(_ choice: LaunchPreference, prompt: String) {
+    func restore(_ choice: LaunchPreference, prompt: String, attachments: [Attachment]) {
         model = choice.model
         effort = choice.effort
         self.prompt = prompt
+        self.attachments = attachments
+    }
+
+    func attach(_ sources: [Attachment.Source]) {
+        let issue = Attachment.add(sources, to: &attachments)
+        // Another message stays.
+        if issue != nil || errorMessage == attachIssue { errorMessage = issue }
+        attachIssue = issue
+        promptFocusToken += 1
+    }
+
+    /// The agent's program did not run, so the tab is a new chat again.
+    func startFailed(_ reason: String, _ draft: Draft) {
+        isLaunching = false
+        errorMessage = reason
+        prompt = draft.text
+        attachments = draft.attachments
     }
 
     // MARK: Derived
@@ -157,7 +177,7 @@ final class ComposerModel {
     var canStart: Bool { blockingIssue == nil && !isLaunching }
 
     /// A tab needs a first message; the launcher also starts without one.
-    var needsMessage: Bool { hasFixedProject && prompt.allSatisfy(\.isWhitespace) }
+    var needsMessage: Bool { hasFixedProject && attachments.isEmpty && prompt.allSatisfy(\.isWhitespace) }
 
     /// The accounts of the menu: only the workspace has the Copilot preview.
     var agentChoices: [AgentID] { AgentID.allCases + (hasFixedProject ? [.copilotPreview] : []) }
@@ -283,7 +303,7 @@ final class ComposerModel {
         guard canStart, let project else { return }
         isLaunching = true
         errorMessage = nil
-        let request = LaunchRequest(agent: agent, project: project, model: model, effort: effort, prompt: prompt)
+        let request = LaunchRequest(agent: agent, project: project, model: model, effort: effort, prompt: prompt, attachments: attachments)
         let preference = LaunchPreference(model: model, effort: effort)
         Task { [weak self] in
             do {
@@ -292,6 +312,7 @@ final class ComposerModel {
                 guard let self else { return }
                 self.store.recordLaunch(agent: request.agent, project: request.project.path, preference: preference)
                 self.prompt = ""
+                self.attachments = []
                 self.onFinished?(true)
             } catch {
                 guard let self else { return }

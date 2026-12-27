@@ -6,6 +6,8 @@ struct LaunchRequest: Sendable {
     var model: String?
     var effort: String?
     var prompt: String
+    /// Only from the workspace.
+    var attachments: [Attachment] = []
 }
 
 enum LaunchError: LocalizedError {

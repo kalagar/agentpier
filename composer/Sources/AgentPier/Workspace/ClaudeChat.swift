@@ -19,6 +19,10 @@ struct ChatItem: Identifiable {
     var failed = false
     /// The answer on a card, which was not written in the message box.
     var isAnswer = false
+    /// The names of the files and images of the user's message.
+    var attachments: [String] = []
+    /// The text, or else what was attached.
+    var title: String { text.isEmpty ? attachments.joined(separator: ", ") : text }
 }
 
 /// A tool call (or a question) waiting for the user's answer.
@@ -96,7 +100,24 @@ final class ClaudeChat: AgentChat {
     private(set) var sessionID: String?
     private(set) var answered = false
     @ObservationIgnored var onResumeFailed: ((ResumeFailure) -> Void)?
+    @ObservationIgnored var onReturned: ((_ drafts: [Draft], _ accepted: Bool) -> Void)?
     @ObservationIgnored var onSuggestion: ((String?) -> Void)?
+
+    /// A message with attachments that Claude has not begun to answer. Text alone
+    /// needs no such care: Claude takes it, or ends.
+    private struct InFlight {
+        /// Of its `ChatItem`.
+        let id: UUID
+        let draft: Draft
+        /// Sent during a turn, so it may belong to the next one.
+        var queued: Bool
+        /// Its images were read.
+        var written = false
+    }
+    private var inFlight: [InFlight] = []
+    var undelivered: [Draft] { inFlight.map(\.draft) }
+    /// Keeps the order. A large image takes a while to read, and Claude to take it.
+    @ObservationIgnored private let writer = DispatchQueue(label: "net.kalagar.agentpier.claude-input", qos: .userInitiated)
 
     @ObservationIgnored private let process = Process()
     @ObservationIgnored private let input = Pipe()
@@ -112,7 +133,7 @@ final class ClaudeChat: AgentChat {
     @ObservationIgnored private var openPipes = 2
     @ObservationIgnored private var outputClosed = false
 
-    init(agent: AgentID, directory: String, arguments: [String], prompt: String, tab: UUID, resuming id: String? = nil) {
+    init(agent: AgentID, directory: String, arguments: [String], prompt: Draft, tab: UUID, resuming id: String? = nil) {
         sessionID = id
         resuming = id != nil
         let binary = ExecutableLocator.find("claude") ?? "claude"
@@ -160,19 +181,72 @@ final class ClaudeChat: AgentChat {
             send(prompt)
         } catch {
             ended = true
-            notice("Could not start Claude: \(error.localizedDescription)")
+            let item = ChatItem(kind: .user, text: prompt.text)
+            items.append(item)
+            inFlight.append(InFlight(id: item.id, draft: prompt, queued: false))
+            let reason = "Could not start Claude: \(error.localizedDescription)"
+            // Later, when somebody listens.
+            DispatchQueue.main.async { MainActor.assumeIsolated { self.returnAll(reason, notStarted: true) } }
         }
     }
 
     @discardableResult
-    func send(_ text: String) -> Bool {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !ended, !outputClosed else { return false }
-        items.append(ChatItem(kind: .user, text: text))
+    func send(_ draft: Draft) -> Bool {
+        guard !draft.isEmpty, !ended, !outputClosed else { return false }
+        let item = ChatItem(kind: .user, text: draft.text.trimmingCharacters(in: .whitespacesAndNewlines), attachments: draft.attachments.map(\.name))
+        items.append(item)
+        if !draft.attachments.isEmpty { inFlight.append(InFlight(id: item.id, draft: draft, queued: turn.busy)) }
         queued = turn.busy
         turn.busy = true
-        write(["type": "user", "message": ["role": "user", "content": text]])
+        let text = draft.message, images = draft.images
+        if images.isEmpty {
+            write(["type": "user", "message": ["role": "user", "content": text]])
+            wrote(item.id, nil)
+            return true
+        }
+        writer.async { [weak self, input] in
+            var issue: String?
+            do {
+                let content = (text.isEmpty ? [] : [["type": "text", "text": text]]) + (try images.map { try $0.claudeBlock() })
+                Self.write(["type": "user", "message": ["role": "user", "content": content]], to: input)
+            } catch { issue = error.localizedDescription }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.wrote(item.id, issue) } }
+        }
         return true
+    }
+
+    /// `issue`: an image could not be read any more, so nothing was sent.
+    private func wrote(_ id: UUID, _ issue: String?) {
+        guard let index = inFlight.firstIndex(where: { $0.id == id }) else { return }
+        inFlight[index].written = true
+        guard let issue, !ended else { return }
+        let alone = !inFlight[index].queued
+        giveBack { $0.id == id }
+        notice(issue)
+        if alone { turn.stopped = true; turn.busy = false }
+    }
+
+    /// Moves messages from the chat back to the message box.
+    private func giveBack(_ which: (InFlight) -> Bool) {
+        let back = inFlight.filter(which)
+        guard !back.isEmpty else { return }
+        inFlight.removeAll(where: which)
+        items.removeAll { item in back.contains { $0.id == item.id } }
+        onReturned?(back.map(\.draft), answered)
+    }
+
+    /// The turn ended. A message sent meanwhile opens the next turn at once, or
+    /// was already part of this one and failed with it.
+    private func settleInFlight(failed: Bool) {
+        let failed = failed && !turn.stopped
+        if failed { giveBack { !$0.queued } }
+        inFlight.removeAll { !$0.queued && $0.written }
+        guard !inFlight.isEmpty else { return }
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard let self, !turn.busy, !ended else { return }
+            if failed { giveBack(\.written) } else { inFlight.removeAll(where: \.written) }
+        }
     }
 
     func interrupt() {
@@ -204,6 +278,10 @@ final class ClaudeChat: AgentChat {
     }
 
     private func write(_ object: [String: Any]) {
+        writer.async { [input] in Self.write(object, to: input) }
+    }
+
+    private nonisolated static func write(_ object: [String: Any], to input: Pipe) {
         guard var data = try? JSONSerialization.data(withJSONObject: object) else { return }
         data.append(0x0A)
         try? input.fileHandleForWriting.write(contentsOf: data)
@@ -240,22 +318,41 @@ final class ClaudeChat: AgentChat {
         if openPipes == 0 { finish() }
     }
 
-    private func finish() {
+    private func finish(checks: Int = 0) {
         guard !ended else { return }
-        ended = true
-        if resuming, !answered, let reason = resumeError ?? ResumeFailure.reason(in: errorTail) {
-            turn.stopped = true
-            turn.busy = false
-            approvals = []
-            let unsent = items.filter { $0.kind == .user }.map(\.text)
-            items.removeAll { $0.kind == .user }
-            onResumeFailed?(ResumeFailure(reason: reason, unsent: unsent.joined(separator: "\n\n")))
+        // The output can close a moment before the process is gone.
+        if !answered, process.isRunning, checks < 20 {
+            Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(50))
+                self?.finish(checks: checks + 1)
+            }
             return
+        }
+        ended = true
+        // The shell's code for a program that is not there.
+        if !answered, process.processIdentifier > 0, !process.isRunning, process.terminationStatus == 127 {
+            let detail = errorTail.trimmingCharacters(in: .whitespacesAndNewlines)
+            return returnAll(detail.isEmpty ? "Claude could not be started." : detail, notStarted: true)
+        }
+        if resuming, !answered, let reason = resumeError ?? ResumeFailure.reason(in: errorTail) {
+            return returnAll(reason)
         }
         turn.busy = false
         approvals = []
         let detail = errorTail.trimmingCharacters(in: .whitespacesAndNewlines)
         notice(detail.isEmpty ? "Session ended." : "Session ended.\n\(detail)")
+    }
+
+    /// No message reached the conversation.
+    private func returnAll(_ reason: String, notStarted: Bool = false) {
+        turn.stopped = true
+        turn.busy = false
+        approvals = []
+        let unsent = items.filter { $0.kind == .user }.map(\.text).filter { !$0.isEmpty }
+        let attachments = inFlight.flatMap(\.draft.attachments)
+        inFlight = []
+        items.removeAll { $0.kind == .user }
+        onResumeFailed?(ResumeFailure(reason: reason, unsent: unsent.joined(separator: "\n\n"), attachments: attachments, notStarted: notStarted))
     }
 
     /// Shared by the live stream and saved transcripts.
@@ -297,6 +394,7 @@ final class ClaudeChat: AgentChat {
         case "system" where message["subtype"] as? String == "init":
             sessionID = message["session_id"] as? String ?? sessionID
             if !turn.busy { queued = false }
+            for index in inFlight.indices { inFlight[index].queued = false }
             onSuggestion?(nil)
             turn.busy = true // Opens every turn; a queued one follows a `result` at once.
 
@@ -307,6 +405,7 @@ final class ClaudeChat: AgentChat {
                 streamedMessages.insert(id)
                 turn.busy = true
                 if !answered { answered = true }
+                inFlight.removeAll { !$0.queued && $0.written }
             } else if event["type"] as? String == "content_block_start",
                       (event["content_block"] as? [String: Any])?["type"] as? String == "text" {
                 items.append(ChatItem(kind: .assistant, text: ""))
@@ -343,6 +442,7 @@ final class ClaudeChat: AgentChat {
                 resumeError = reason // The process ends now; `finish` reports it.
                 return
             }
+            settleInFlight(failed: failed)
             turn.busy = false
             approvals = []
             if failed {
