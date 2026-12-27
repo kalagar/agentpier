@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// The provider logos of the Figma file's "New Session" frames. Rendered as
-/// template images, so they take the provider's accent colour.
+/// template images, so they take the account's colour.
 enum BrandMark {
     case claude, codex, copilot
 

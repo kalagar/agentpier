@@ -3,8 +3,8 @@
     {
       "id": "claude-personal",
       "provider": "claude",
-      "label": "Claude 5X",
-      "badge": "5X",
+      "label": "Claude Personal",
+      "badge": "Personal",
       "descriptor": "Personal account",
       "title": "Claude Personal",
       "accent": "#D97757",
@@ -16,8 +16,8 @@
     {
       "id": "claude-work",
       "provider": "claude",
-      "label": "Claude 10X",
-      "badge": "10X",
+      "label": "Claude Work",
+      "badge": "Work",
       "descriptor": "Work account",
       "title": "Claude Work",
       "accent": "#CBA6F7",

@@ -36,21 +36,26 @@ enum Theme {
         /// Other colours in code are `success`, `warning` and `focus`.
         static let codeKeyword = Color(hex: 0xCBA6F7)
 
-        static let claudeAccent = Color(hex: 0xE88952)
-        static let codexAccent = Color(hex: 0x10B981)
-        static let copilotAccent = Color(hex: 0x9B7BFF)
-        /// Text and icons on a provider-coloured fill.
+        /// Named and ordered by `AccountColour`.
+        static let accountOrange = Color(hex: 0xE88952)
+        static let accountYellow = Color(hex: 0xE0B83F)
+        static let accountGreen = Color(hex: 0x10B981)
+        static let accountBlue = Color(hex: 0x38BDF8)
+        static let accountPurple = Color(hex: 0x9B7BFF)
+        static let accountPink = Color(hex: 0xF07AB8)
+        static let accountSilver = Color(hex: 0xC3C9D4)
+        /// Text and icons on a fill in an account's colour.
         static let onAccent = Color(hex: 0x111318)
 
         static let nsWindowBackground = NSColor(windowBackground)
     }
 
-    /// How strongly the provider's accent shows on neutral surfaces.
+    /// How strongly the account's colour shows on neutral surfaces.
     enum Tint {
         static let glow = 0.105
         static let activeTab = 0.11
         static let composerBorder = 0.58
-        /// Figma has 0.12, where Copilot's effort text has a contrast below 4.5.
+        /// Figma has 0.12, where purple effort text has a contrast below 4.5.
         static let effort = 0.09
         static let effortActive = 0.18
     }

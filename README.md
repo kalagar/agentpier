@@ -60,12 +60,12 @@ Press Enter to accept the defaults or choose your own account labels. Quit and r
 
 ### Keep work and personal accounts separate
 
-The installer offers one or two Claude accounts and up to two Codex accounts. The default setup uses the first three rows below. Labels such as “5X” are names you can change.
+The installer offers one or two Claude accounts and up to two Codex accounts. The default setup uses the first three rows below. You can change these names during setup, and each account's colour later in AgentPier under **Settings** (⌘,).
 
 | Default label | Settings folder | Launch in cmux |
 | --- | --- | --- |
-| Claude 5X | `~/.claude` | ⌥⌘1 |
-| Claude 10X | `~/.claude-work` | ⌥⌘2 |
+| Claude Personal | `~/.claude` | ⌥⌘1 |
+| Claude Work | `~/.claude-work` | ⌥⌘2 |
 | Codex | `~/.codex` | ⌃⌥⌘X |
 | Codex Work | `~/.codex-work` | ⌃⌥⌘Z |
 

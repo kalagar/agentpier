@@ -63,8 +63,8 @@ if [ -f "$accounts_file" ]; then
       | [(.badge // .label // ""), (.accent // ""), (.badgeBackground // "")] | @tsv) // empty' "$accounts_file" 2>/dev/null)
 else
   case ${profile%/} in
-    "$HOME/.claude") acct=5X acct_fg="#D97757" acct_bg="#3E2F2E" ;;
-    "$HOME/.claude-work") acct=10X acct_fg="#CBA6F7" acct_bg="#38314A" ;;
+    "$HOME/.claude") acct=Personal acct_fg="#D97757" acct_bg="#3E2F2E" ;;
+    "$HOME/.claude-work") acct=Work acct_fg="#CBA6F7" acct_bg="#38314A" ;;
   esac
 fi
 

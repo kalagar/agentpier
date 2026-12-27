@@ -245,7 +245,7 @@ struct WorkspaceView: View {
 }
 
 extension Session {
-    /// The provider's colour; a terminal has no provider and stays neutral.
+    /// The account's colour; a terminal has no account and stays neutral.
     var accent: Color { isTerminal ? Theme.Palette.textSecondary : agent.accent }
     /// Terminal tabs only.
     var shellState: String? { isTerminal ? shell.map { $0.ended ? "Ended" : "Running" } ?? "Not started" : nil }

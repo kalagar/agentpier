@@ -392,7 +392,7 @@ struct NoticeBox<Action: View>: View {
 }
 
 /// Figma's "Account" button, the main action in a session, and its "Secondary".
-private struct AccountButtonStyle: ButtonStyle {
+struct AccountButtonStyle: ButtonStyle {
     let agent: AgentID
     var secondary = false
     /// The key that does the same.

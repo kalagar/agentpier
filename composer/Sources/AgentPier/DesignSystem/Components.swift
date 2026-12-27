@@ -3,7 +3,7 @@ import SwiftUI
 /// Control in the message box: filled, a little brighter on hover/press.
 struct ChipButtonStyle: ButtonStyle {
     var isActive = false
-    /// Tints the control with the provider's colour.
+    /// Tints the control with the account's colour.
     var accent: Color?
     @State private var hovering = false
 
@@ -267,6 +267,7 @@ struct Divider1: View {
 /// border and soft shadow. Scrolls only when the content doesn't fit.
 struct PopoverSurface<Content: View>: View {
     var width: CGFloat = 300
+    var border = Theme.Palette.border
     @ViewBuilder var content: () -> Content
 
     private var stack: some View {
@@ -282,7 +283,7 @@ struct PopoverSurface<Content: View>: View {
         .background(RoundedRectangle(cornerRadius: Theme.Radius.popover, style: .continuous)
             .fill(Theme.Palette.popoverBackground))
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.popover, style: .continuous)
-            .strokeBorder(Theme.Palette.border, lineWidth: 1))
+            .strokeBorder(border, lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.popover, style: .continuous))
         .shadow(color: .black.opacity(0.45), radius: 24, y: 12)
         .environment(\.colorScheme, .dark)

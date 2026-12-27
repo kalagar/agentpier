@@ -3,12 +3,11 @@ import SwiftUI
 enum ProviderKind: String, Codable, Sendable {
     case claude, codex, copilot
 
-    /// The one place that pairs a provider's logo with its colour.
-    var look: (mark: BrandMark, accent: Color) {
+    var mark: BrandMark {
         switch self {
-        case .claude: (.claude, Theme.Palette.claudeAccent)
-        case .codex: (.codex, Theme.Palette.codexAccent)
-        case .copilot: (.copilot, Theme.Palette.copilotAccent)
+        case .claude: .claude
+        case .codex: .codex
+        case .copilot: .copilot
         }
     }
 }
@@ -21,7 +20,7 @@ struct AccountConfig: Codable, Sendable, Equatable {
     var label: String?
     var descriptor: String?
     var title: String?
-    /// "#RRGGBB", for the cmux toolbar only. The app shows the provider's colour.
+    /// "#RRGGBB", for the cmux toolbar only. The app shows its `AccountColour`.
     var accent: String?
     /// Config home: CLAUDE_CONFIG_DIR for Claude, CODEX_HOME for Codex.
     /// "~/" is allowed. Missing means the CLI's own default.
@@ -56,9 +55,9 @@ enum AccountRegistry {
     nonisolated(unsafe) static var remembered: [AccountConfig] = []
 
     static let builtIn: [AccountConfig] = [
-        AccountConfig(id: "claude-personal", provider: .claude, label: "Claude 5X", descriptor: "Personal account",
+        AccountConfig(id: "claude-personal", provider: .claude, label: "Claude Personal", descriptor: "Personal account",
                       title: "Claude Personal", accent: "#D97757", home: "~/.claude"),
-        AccountConfig(id: "claude-work", provider: .claude, label: "Claude 10X", descriptor: "Work account",
+        AccountConfig(id: "claude-work", provider: .claude, label: "Claude Work", descriptor: "Work account",
                       title: "Claude Work", accent: "#CBA6F7", home: "~/.claude-work"),
         AccountConfig(id: "codex", provider: .codex, label: "Codex", descriptor: "OpenAI · signed-in account",
                       title: "Codex", accent: "#E5E7EB", home: "~/.codex"),
@@ -124,8 +123,10 @@ struct AgentID: Hashable, Codable, Identifiable, Sendable {
     /// Name used in ZenTerm pane names, e.g. "acme-api · Claude Work".
     var workspaceTitle: String { config.title ?? label }
 
-    var mark: BrandMark { provider.look.mark }
-    var accent: Color { provider.look.accent }
+    var mark: BrandMark { provider.mark }
+    /// The account's colour, everywhere in the app.
+    var colour: AccountColour { AccountColours.shared.colour(of: self) }
+    var accent: Color { colour.color }
 
     /// Foreground for content drawn on top of the accent (send button arrow).
     var onAccent: Color { Theme.Palette.onAccent }

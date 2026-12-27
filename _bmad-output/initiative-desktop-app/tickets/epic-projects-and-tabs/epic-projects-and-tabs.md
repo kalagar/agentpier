@@ -132,3 +132,4 @@ Mansour works in several projects with several tabs each, and closing the app lo
 - Parked: E01-REQ-09, E01-REQ-11, E01-REQ-29 — already built on `main` at 169be51, so no story builds them. S3 checks that they still work.
 - Decision: 2026-12-26 — Earlier Codex messages come from `codex app-server` (`thread/read`). This answers E01-OQ-1.
 - Decision: 2026-12-26 — E01-REQ-10 has one exception: a first message that was never answered comes back as unsent text in an unstarted tab, without the stopped mark. Confirmed by Mansour in S3.
+- Decision: 2026-12-27 — Each account gets its own colour, which Mansour can change in Settings. Once "Each account has its own colour" (backlog) is built, it replaces the provider colours of E01-REQ-35, E01-REQ-37 and E01-REQ-38. The pairing of provider and logo stays.

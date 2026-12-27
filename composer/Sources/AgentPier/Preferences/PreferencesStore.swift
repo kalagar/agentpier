@@ -25,6 +25,8 @@ struct PreferencesData: Codable {
     var projectAgents: [String: AgentID]?
     /// Size of the whole app. Optional, so files from before it still decode.
     var zoom: SavedZoom?
+    /// Colours chosen in Settings. Optional, so files from before it still decode.
+    var accountColours: SavedColours?
 
     // MARK: Model and effort of a new chat
 
@@ -59,6 +61,26 @@ struct SavedZoom: Codable {
     func encode(to encoder: Encoder) throws {
         var container = encoder.singleValueContainer()
         try container.encode(percent)
+    }
+}
+
+/// Colour names by account id. Anything but a name is left out instead of
+/// failing, which would lose the rest of the file.
+struct SavedColours: Codable {
+    private struct Name: Decodable {
+        let value: String?
+        init(from decoder: Decoder) { value = try? decoder.singleValueContainer().decode(String.self) }
+    }
+
+    var names: [String: String]
+
+    init(names: [String: String] = [:]) { self.names = names }
+    init(from decoder: Decoder) {
+        names = ((try? decoder.singleValueContainer().decode([String: Name].self)) ?? [:]).compactMapValues(\.value)
+    }
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(names)
     }
 }
 
@@ -126,6 +148,14 @@ final class PreferencesStore {
 
     func recordZoom(_ percent: Int) {
         update { $0.zoom = SavedZoom(percent: Double(percent)) }
+    }
+
+    func recordColour(_ colour: AccountColour, for agent: AgentID) {
+        update { data in
+            var colours = data.accountColours ?? SavedColours()
+            colours.names[agent.rawValue] = colour.rawValue
+            data.accountColours = colours
+        }
     }
 
     // MARK: Projects

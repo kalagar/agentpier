@@ -1,38 +1,46 @@
 import SwiftUI
 
+/// Figma's frame 08d: the accounts, their colours and who is signed in.
 struct SettingsView: View {
     @State private var auth = AuthModel()
     /// Opens a window that runs the account's login command.
     let onSignIn: (AgentID) -> Void
     @State private var confirmSignOut: AgentID?
+    /// The account whose colour menu is open.
+    @State private var choosing: AgentID?
+    @FocusState private var focused: AgentID?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("Accounts").font(Theme.font(17, .bold))
-                Spacer()
-                if auth.checking { ProgressView().controlSize(.small).zoomedControl() }
-                PushButton(title: "Refresh", icon: "arrow.clockwise") { auth.refresh() }
-                    .disabled(auth.checking)
-            }
-            .padding(.all, Zoom.shared.percent == 100 ? nil : 16.zoomed)
-            Divider()
-            List(AgentID.allCases) { agent in
-                Group {
-                    if Zoom.shared.percent > 100 {
-                        // The state moves below the name where one line would be cut.
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 12.zoomed) { name(agent); Spacer(); state(agent) }
-                            VStack(alignment: .leading, spacing: 8.zoomed) {
-                                HStack(spacing: 12.zoomed) { name(agent) }
-                                HStack(spacing: 12.zoomed) { state(agent, leading: true) }
-                            }
-                        }
-                    } else {
-                        HStack(spacing: 12.zoomed) { name(agent); Spacer(); state(agent) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: Theme.Space.sm) {
+                    Text("Each account keeps its own sign-in and settings.")
+                        .font(Theme.Typeface.control)
+                        .foregroundStyle(Theme.Palette.textSecondary)
+                    Spacer(minLength: 0)
+                    if auth.checking { ProgressView().controlSize(.small).zoomedControl() }
+                    Button { auth.refresh() } label: {
+                        HStack(spacing: 6.zoomed) { Image(systemName: "arrow.clockwise").accessibilityHidden(true); Text("Refresh") }
                     }
+                    .buttonStyle(AccountButtonStyle(agent: .fallback, secondary: true, height: 32))
+                    .disabled(auth.checking)
                 }
-                .padding(.vertical, 4.zoomed)
+                .padding(.bottom, 20.zoomed)
+                accounts
+                HStack(spacing: 6.zoomed) {
+                    Image(systemName: "paintpalette").accessibilityHidden(true)
+                    Text("The colour marks the account in menus, tabs and chats. Changes show at once.")
+                }
+                .font(Theme.Typeface.secondary)
+                .foregroundStyle(Theme.Palette.textMuted)
+                .padding(.top, Theme.Space.md)
+            }
+            .padding(.horizontal, Theme.Space.xl)
+            .padding(.vertical, Theme.Space.lg)
+        }
+        .overlayPreferenceValue(ColourAnchorKey.self) { anchor in
+            GeometryReader { geo in
+                if let choosing, let anchor { menu(for: choosing, at: geo[anchor], in: geo.size) }
             }
         }
         .confirmationDialog("Sign out of \(confirmSignOut?.label ?? "")?",
@@ -42,6 +50,7 @@ struct SettingsView: View {
         } message: {
             Text("Running sessions on this account may stop working. You can sign in again later.")
         }
+        .background(Theme.Palette.windowBackground)
         .zoomedDefaults()
         .frame(minWidth: 520, minHeight: 320)
         .onAppear { auth.refresh() }
@@ -50,35 +59,179 @@ struct SettingsView: View {
         }
     }
 
+    private var accounts: some View {
+        let shape = RoundedRectangle(cornerRadius: 10.zoomed, style: .continuous)
+        return VStack(spacing: 0) {
+            ForEach(AgentID.allCases) { agent in
+                if agent != AgentID.allCases.first { Theme.Palette.border.frame(height: 1) }
+                // The controls move below the name where one line would be cut.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 14.zoomed) {
+                        name(agent)
+                        HStack(spacing: Theme.Space.md) { controls(agent) }.fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                        HStack(spacing: 14.zoomed) { name(agent) }
+                        WrappingRow(spacing: Theme.Space.md, lastAtEdge: false) { controls(agent) }
+                    }
+                    .padding(.vertical, Theme.Space.sm)
+                }
+                .padding(.horizontal, Theme.Space.md)
+                .frame(maxWidth: .infinity, minHeight: 72.zoomed, alignment: .leading)
+            }
+        }
+        .background(Theme.Palette.elevated, in: shape)
+        .overlay(shape.strokeBorder(Theme.Palette.border))
+    }
+
     @ViewBuilder private func name(_ agent: AgentID) -> some View {
+        // Who is signed in, or why that is unknown. "Not signed in" is said beside it.
+        let detail = auth.statuses[agent].map(\.detail).flatMap { $0.isEmpty || $0 == "Not signed in" ? nil : $0 }
+        let text = [agent.descriptor, detail].compactMap { $0 }.joined(separator: " · ")
         AgentTile(agent: agent, size: 32)
         VStack(alignment: .leading, spacing: 2.zoomed) {
-            Text(agent.label).font(Theme.font(13, .bold))
-            Text(agent.descriptor).font(Theme.font(10)).foregroundStyle(.secondary)
+            Text(agent.label).font(Theme.font(13, .semibold)).foregroundStyle(Theme.Palette.textPrimary)
+            Text(text).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textSecondary).help(text)
+        }
+        .lineLimit(1)
+        .frame(minWidth: 150.zoomed, idealWidth: 150.zoomed, maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func controls(_ agent: AgentID) -> some View {
+        colourButton(agent)
+        if let status = auth.statuses[agent] {
+            HStack(spacing: 6.zoomed) {
+                Image(systemName: status.loggedIn ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(status.loggedIn ? Theme.Palette.success : Theme.Palette.textMuted)
+                    .accessibilityHidden(true)
+                Text(status.loggedIn ? "Signed in" : "Signed out")
+                    .foregroundStyle(status.loggedIn ? Theme.Palette.textPrimary : Theme.Palette.textMuted)
+            }
+            .font(Theme.Typeface.secondary.weight(.medium))
+            .frame(minWidth: 86.zoomed, alignment: .trailing)
+            Button { if status.loggedIn { confirmSignOut = agent } else { onSignIn(agent) } } label: {
+                Text(status.loggedIn ? "Sign Out" : "Sign In").frame(minWidth: 52.zoomed)
+            }
+            .buttonStyle(AccountButtonStyle(agent: agent, secondary: true))
+        } else {
+            ProgressView().controlSize(.small).zoomedControl().frame(width: 178.zoomed)
         }
     }
 
-    @ViewBuilder private func state(_ agent: AgentID, leading: Bool = false) -> some View {
-        if let status = auth.statuses[agent] {
-            VStack(alignment: leading ? .leading : .trailing, spacing: 2.zoomed) {
-                let text = status.loggedIn ? "Signed in" : "Signed out"
-                let icon = status.loggedIn ? "checkmark.circle.fill" : "xmark.circle"
-                Group {
-                    // In a list, a label's icon has a fixed width.
-                    if Zoom.shared.percent == 100 {
-                        Label(text, systemImage: icon)
-                    } else {
-                        HStack(spacing: 6.zoomed) { Image(systemName: icon).accessibilityHidden(true); Text(text) }
-                    }
-                }
-                    .font(Theme.Typeface.standard)
-                    .foregroundStyle(status.loggedIn ? Theme.Palette.success : .secondary)
-                Text(status.detail).font(Theme.font(10)).foregroundStyle(.secondary)
-            }
-            if status.loggedIn { PushButton(title: "Sign out") { confirmSignOut = agent } }
-            else { PushButton(title: "Sign in") { onSignIn(agent) } }
-        } else {
-            ProgressView().controlSize(.small).zoomedControl()
+    // MARK: Colour
+
+    private func colourButton(_ agent: AgentID) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+        let active = choosing == agent || focused == agent
+        return HStack(spacing: 6.zoomed) {
+            Circle().fill(agent.accent).frame(width: 12.zoomed, height: 12.zoomed)
+            Text(agent.colour.name).foregroundStyle(Theme.Palette.textPrimary)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.up.chevron.down").font(Theme.font(9, .medium)).foregroundStyle(Theme.Palette.textSecondary)
         }
+        .font(Theme.Typeface.secondary.weight(.medium))
+        .padding(.horizontal, 10.zoomed)
+        .frame(width: 104.zoomed, height: 28.zoomed)
+        .background(Theme.Palette.popoverBackground, in: shape)
+        .overlay(shape.strokeBorder(active ? Theme.Palette.focus : Theme.Palette.borderStrong, lineWidth: active ? 2 : 1))
+        .contentShape(shape)
+        .onTapGesture { choosing = agent }
+        // Not a `Button`: that is a second stop for Tab, or none, by the Mac's settings.
+        .focusable()
+        .focusEffectDisabled()
+        .focused($focused, equals: agent)
+        .onKeyPress(keys: [.space, .return, .downArrow]) { _ in choosing = agent; return .handled }
+        .anchorPreference(key: ColourAnchorKey.self, value: .bounds) { choosing == agent ? $0 : nil }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("Colour of \(agent.label)")
+        .accessibilityValue(agent.colour.name)
+        .accessibilityAction { choosing = agent }
+    }
+
+    /// Below the button when there is room, otherwise above.
+    @ViewBuilder private func menu(for agent: AgentID, at button: CGRect, in size: CGSize) -> some View {
+        let margin: CGFloat = 10, gap = 6.zoomed
+        let height = min(ColourMenu.height, size.height - 2 * margin)
+        let fits = button.maxY + gap + height + margin <= size.height
+        Color.black.opacity(0.001)
+            .contentShape(Rectangle())
+            .onTapGesture { close(agent) }
+            .accessibilityHidden(true)
+        ColourMenu(agent: agent) { close(agent) }
+            .frame(width: ColourMenu.width, height: height)
+            .offset(x: max(min(button.minX, size.width - ColourMenu.width - margin), margin),
+                    y: fits ? max(button.maxY + gap, margin) : min(max(button.minY - gap - height, margin), size.height - height - margin))
+    }
+
+    private func close(_ agent: AgentID) {
+        choosing = nil
+        focused = agent
+    }
+}
+
+/// The bounds of the button whose menu is open.
+private struct ColourAnchorKey: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}
+
+private struct ColourMenu: View {
+    static var width: CGFloat { 200.zoomed }
+    static var height: CGFloat { (CGFloat(AccountColour.allCases.count) * 28 + 12).zoomed }
+
+    let agent: AgentID
+    let onClose: () -> Void
+    @State private var highlighted = 0
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            list.onChange(of: highlighted) { proxy.scrollTo(AccountColour.allCases[highlighted]) }
+        }
+    }
+
+    private var list: some View {
+        PopoverSurface(width: 200, border: Theme.Palette.borderStrong) {
+            ForEach(Array(AccountColour.allCases.enumerated()), id: \.element) { index, colour in
+                Button { choose(colour) } label: {
+                    HStack(spacing: 10.zoomed) {
+                        Circle().fill(colour.color).frame(width: 14.zoomed, height: 14.zoomed)
+                        Text(colour.name).font(Theme.Typeface.secondary)
+                        Spacer(minLength: 0)
+                        if colour == agent.colour { Image(systemName: "checkmark").font(Theme.font(11, .medium)) }
+                    }
+                    .foregroundStyle(Theme.Palette.textPrimary)
+                    .padding(.horizontal, 10.zoomed)
+                    .frame(height: 28.zoomed)
+                    .background(index == highlighted ? Theme.Palette.selection : .clear,
+                                in: RoundedRectangle(cornerRadius: 6.zoomed, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .focusable(false)
+                .onHover { if $0 { highlighted = index } }
+                .accessibilityLabel(colour.name)
+                .accessibilityAddTraits(colour == agent.colour ? .isSelected : [])
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Colour of \(agent.label)")
+        .focusable()
+        .focusEffectDisabled()
+        .focused($focused)
+        .listKeyboardNavigation(count: AccountColour.allCases.count, highlighted: $highlighted,
+                                onSelect: { choose(AccountColour.allCases[$0]) }, onClose: onClose)
+        .onKeyPress(.space) { choose(AccountColour.allCases[highlighted]); return .handled }
+        .onKeyPress(.tab) { onClose(); return .handled }
+        .onAppear {
+            highlighted = AccountColour.allCases.firstIndex(of: agent.colour) ?? 0
+            focused = true
+        }
+    }
+
+    private func choose(_ colour: AccountColour) {
+        AccountColours.shared.choose(colour, for: agent)
+        onClose()
     }
 }

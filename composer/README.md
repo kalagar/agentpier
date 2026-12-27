@@ -94,8 +94,8 @@ action used. The agents launched are:
 
 | Account label | Command (unchanged from your original cmux actions) |
 | --- | --- |
-| Claude 5X (personal) | `env -u CLAUDE_CONFIG_DIR claude [--model M] [--effort E] [-- prompt]` |
-| Claude 10X (work) | `env CLAUDE_CONFIG_DIR="$HOME/.claude-work" claude …` |
+| Claude Personal | `env -u CLAUDE_CONFIG_DIR claude [--model M] [--effort E] [-- prompt]` |
+| Claude Work | `env CLAUDE_CONFIG_DIR="$HOME/.claude-work" claude …` |
 | Codex | `codex [--model M] [-c model_reasoning_effort="E"] [prompt]` |
 
 Choosing **Default** for the model or effort passes no flag, so the agent's
@@ -119,6 +119,7 @@ own configuration applies. The launcher never writes to agent settings.
 - the model picked last per agent, for all new chats in every project
 - the last effort per agent, and per project+agent
 - the zoom of the whole app, in percent
+- the colour chosen per account in Settings
 
 It never holds prompt text. Unsent text of the desktop app is in `drafts.json`.
 
@@ -141,7 +142,7 @@ This installs `~/Applications/AgentPier.app` and
 | Esc | Close dropdown, then cancel (no workspace is created) |
 | ⌘O | Browse for folder |
 | ⌘F | Search projects |
-| ⌘1 / ⌘2 / ⌘3 | Claude 5X / Claude 10X / Codex |
+| ⌘1 / ⌘2 / ⌘3 | Claude Personal / Claude Work / Codex |
 | ⇧⌘M · ⇧⌘E · ⇧⌘A | Model · effort · agent dropdowns |
 | ⌘+ · ⌘− · ⌘0 | Zoom in · out · back to 100%, also in the desktop app |
 | ↑ ↓ ↩ 1–9 | Navigate and choose in dropdowns |
@@ -152,8 +153,8 @@ You can also drop a folder onto the window to select it.
 ## Accounts
 
 Accounts come from `~/.config/cmux-kit/accounts.json`, which AgentPier's installer
-writes. Without that file the composer falls back to Claude 5X, Claude 10X and
-Codex. ⌘1…⌘N follow the order of the file.
+writes. Without that file the composer falls back to Claude Personal, Claude
+Work and Codex. ⌘1…⌘N follow the order of the file.
 
 ## Uninstall
 
