@@ -85,9 +85,9 @@ Verify: In a Claude and a Codex chat with worktrees on, change a file, and see t
 - Decision: 2026-12-27 — The switch is per chat and off at first, as in the Claude desktop app. Mansour asked for the recommendation and the default of the current desktop app.
 - Open question: How do the branch and the switch look? Recommended place: the row under the message box, as in the Claude desktop app. Not yet drawn for this ticket. Owner: Mansour, in Figma.
 - Decision: 2026-12-27 — Closing a worktree chat offers to remove its worktree. Stated by Mansour.
-- Assumption: The offer shows only when no work would be lost. Quitting AgentPier makes no offer, because the chat comes back.
+- Decision: 2026-12-27 — The offer shows only when no work would be lost. Quitting AgentPier makes no offer, because the chat comes back. Confirmed by Mansour.
 - Decision: 2026-12-27 — Past conversations of worktree chats show under their main project. For worktrees this replaces the decision of 2026-12-26 in epic-history-and-resume, that a conversation belongs only to its exact folder. Subfolders stay as they are. Stated by Mansour.
-- Assumption: After its worktree is removed, a past conversation can be read but not continued (REQ-10).
+- Decision: 2026-12-27 — After its worktree is removed, a past conversation can be read but not continued (REQ-10). Confirmed by Mansour.
 - Assumption: A running chat keeps its folder. The switch counts only for new chats.
 - Known from the documentation, not tried: `claude --worktree` creates the worktree in `.claude/worktrees/` with a branch `worktree-<name>`, from the default branch of the remote and not from the current one. With `-p`, which AgentPier uses, it is never cleaned up.
 - Checked, not tried: codex-cli 0.180.0 has `--worktree` in its terminal command, but the connection AgentPier uses shows no worktree request. AgentPier may have to create the worktree itself with Git and start both providers there.
