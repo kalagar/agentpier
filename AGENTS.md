@@ -27,7 +27,10 @@ macOS 15+ launcher and workspace for Claude Code and Codex. A Swift 6 package in
 ## Running and verifying
 
 - Compile check: `cd composer && swift build`.
-- Saved-conversation parser check: `cd composer && swift run AgentPier --self-check`.
+- Self-check of parsers, tabs, search and approvals (about 30 s):
+  `cd composer && swift run AgentPier --self-check`.
+- Run the code beside the installed app, with its own home folder:
+  `./composer/scripts/scratch-app.sh`.
 - App bundle without installing: `./composer/scripts/build.sh --no-install`.
 - Installer check: `./install.sh --yes --home "$(mktemp -d)"`.
 - There is no test target or CI; say what you checked by hand.

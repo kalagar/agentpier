@@ -19,3 +19,9 @@
 - source_plan: `_bmad-output/initiative-desktop-app/tickets/epic-codex-parity/tickets/story-codex-cards-are-safe-to-answer-result.md`
   summary: Closing a Claude tab might lose an open card without naming it, if Claude ever asks while idle.
   evidence: Unverified. `Session.openCard` covers Codex only. To settle: let a background agent in Claude ask for approval after the main turn has ended.
+- source_plan: `_bmad-output/initiative-desktop-app/tickets/epic-history-and-resume/epic-history-and-resume-retrospective.md`
+  summary: The epic History and resume was closed with four checks open.
+  evidence: Not verified as of 2026-12-27. To settle: continue a real Claude and a real Codex conversation started in a terminal; close one of these tabs, restart, reopen it and send a message; type in a chat and switch tabs while the lists load; start a session from the launcher in cmux.
+- source_plan: `_bmad-output/initiative-desktop-app/tickets/epic-history-and-resume/epic-history-and-resume-retrospective.md`
+  summary: A Codex older than 0.180.0 may reject the sort order, and arrow keys under "Continue in" with several new tabs are not settled.
+  evidence: Open points in the result of "Past conversations in each project", section Review.
