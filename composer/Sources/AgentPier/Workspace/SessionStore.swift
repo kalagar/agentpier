@@ -139,7 +139,10 @@ final class Session: Identifiable {
     }
 
     private func putBack(_ texts: [String]) {
-        chatDraft = (texts + [chatDraft]).filter { !$0.isEmpty }.joined(separator: "\n\n")
+        let returned = texts.filter { !$0.isEmpty }.joined(separator: "\n\n")
+        // The recalled text may be a copy of one of them.
+        let copy = recalled != nil && "\n\n\(returned)\n\n".contains("\n\n\(chatDraft)\n\n")
+        chatDraft = [returned, copy ? "" : chatDraft].filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
     init(id: UUID = UUID(), terminalIn project: Project) {

@@ -68,6 +68,8 @@ final class CodexChat: AgentChat {
     static let permissionNote = "Codex can edit files in this project without asking"
     /// The reviewer is named, because Codex may otherwise approve its own requests.
     private static let permissions: [String: Any] = ["approvalPolicy": "on-request", "approvalsReviewer": "user", "sandbox": "workspace-write"]
+    /// What Codex gets for a question that was skipped.
+    nonisolated static let noAnswer = "No answer"
     /// Changed only by the self-check.
     static var replyTimeout: Duration = .seconds(20)
 
@@ -200,7 +202,7 @@ final class CodexChat: AgentChat {
 
     func deny(_ request: ApprovalRequest) {
         guard let ask = asks.first(where: { $0.card.id == request.id }) else { return }
-        if ask.card.isQuestion { return reply(to: ask, "No answer", skip: true, result: ask.request.deny) }
+        if ask.card.isQuestion { return reply(to: ask, Self.noAnswer, skip: true, result: ask.request.deny) }
         close { $0.card.id == request.id }
         if let number = ask.number { respond(number, ask.request.deny) }
     }

@@ -84,7 +84,11 @@ enum SessionHistory {
         switch item["type"] as? String {
         case "userMessage":
             let parts = item["content"] as? [[String: Any]] ?? []
-            return text(.user, parts.compactMap { $0["text"] as? String }.joined(separator: "\n"))
+            let typed = parts.compactMap { $0["text"] as? String }.joined(separator: "\n")
+            var message = text(.user, typed)
+            // Codex does not say which messages were answers on a card.
+            message?.isAnswer = typed == CodexChat.noAnswer
+            return message
         case "agentMessage":
             return text(.assistant, item["text"] as? String)
         case "commandExecution":
