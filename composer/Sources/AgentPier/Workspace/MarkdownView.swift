@@ -556,7 +556,10 @@ enum TableStyle {
     static func text(_ cells: [[NSAttributedString]], _ columns: [Markdown.Table.Alignment], width: CGFloat) -> NSAttributedString {
         let padding = NSSize(width: padding.width.zoomed, height: padding.height.zoomed)
         let natural = columns.indices.map { column in cells.map { ceil($0[column].size().width) + 1 }.max() ?? 0 }
-        let widths = widths(natural, room: width - 2 * padding.width * CGFloat(columns.count), least: 160.zoomed)
+        let room = width - 2 * padding.width * CGFloat(columns.count)
+        // Figma's columns are at least 112 points wide with their padding, where there is room.
+        let wide = natural.map { max($0, 80.zoomed) }
+        let widths = widths(wide.reduce(0, +) <= room ? wide : natural, room: room, least: 160.zoomed)
         let grid = NSTextTable(), result = NSMutableAttributedString()
         grid.numberOfColumns = columns.count
         grid.layoutAlgorithm = .fixedLayoutAlgorithm

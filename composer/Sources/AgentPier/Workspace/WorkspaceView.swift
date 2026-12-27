@@ -34,7 +34,8 @@ struct WorkspaceView: View {
                             .contextMenu { Button("Remove Project…") { onRemoveProject(project) } }
                             .listRowBackground(RoundedRectangle(cornerRadius: Theme.Radius.row)
                                 .fill(project.path == store.selectedPath ? Theme.Palette.selection : .clear)
-                                .padding(.horizontal, 10))
+                                .padding(.horizontal, 10)
+                                .background(NoSystemSelection()))
                         if project.path == store.selectedPath {
                             pastList(in: project, compact: true).selectionDisabled()
                         }
@@ -254,6 +255,22 @@ extension Session {
     var accent: Color { agent.accent }
 }
 
+/// In a list row: the list no longer draws the system's grey selection, which
+/// would show around the app's own.
+private struct NoSystemSelection: NSViewRepresentable {
+    final class Finder: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            var view = superview
+            while let current = view, !(current is NSTableView) { view = current.superview }
+            (view as? NSTableView)?.selectionHighlightStyle = .none
+        }
+    }
+
+    func makeNSView(context: Context) -> Finder { Finder() }
+    func updateNSView(_ view: Finder, context: Context) {}
+}
+
 /// A project in the sidebar, with what its tabs need from the user.
 private struct ProjectItem: View {
     let project: Project
@@ -274,6 +291,8 @@ private struct ProjectItem: View {
                 .font(Theme.Typeface.caption)
             }
         }
+        // Rows of 32 points; the list adds 8 of them, at every zoom.
+        .frame(minHeight: 32.zoomed - 8)
         .help(missing ? project.missingText : project.abbreviatedPath)
         .accessibilityElement(children: .combine)
     }
