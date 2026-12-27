@@ -99,7 +99,7 @@ Shapes, checked on 2026-12-27 (Claude Code 2.1.358, codex-cli 0.180.0):
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] scratch folder only -- record, with made-up files, one refused edit, one stopped command and one normal edit for each agent, live and saved -- the ticket asks for it before the refused case is built; correct the Code Map if a shape differs
+- [ ] (partly done: Codex's refused edit and stopped command are missing) scratch folder only -- record, with made-up files, one refused edit, one stopped command and one normal edit for each agent, live and saved -- the ticket asks for it before the refused case is built; correct the Code Map if a shape differs
 - [x] `Workspace/ToolActivity.swift` (new) -- plain types and pure functions: file edits with diff lines, parsing of both diff formats, command state, classification of reads and searches, grouping, time format -- one place for both agents
 - [x] `Workspace/ClaudeChat.swift`, `Workspace/SessionHistory.swift`, `Workspace/CodexChat.swift` -- fill these types from live and saved events; replace the `unfinished` text by a stopped state; add the time taken -- E05-REQ-16, 19, 20
 - [x] `DesignSystem/Theme.swift` -- add the two tints -- no raw colours in views
@@ -122,6 +122,7 @@ Shapes, checked on 2026-12-27 (Claude Code 2.1.358, codex-cli 0.180.0):
 - An edit that still runs, or was stopped, shows "Running" or "Stopped" in place of its counts.
 - A stopped read has its own card, like a failed one.
 - Accepted: 2026-12-27 — Mansour tried recorded Claude and Codex chats in the scratch app, said "it works" and asked to ship it. That was before the four review fixes. NOT VERIFIED: live chats with either agent (Running, Stop, "Finished in"), a force-quit, typing in the real message box with a long diff open, Codex's refused edit and stopped command, the search for a made-up word after a live chat (INV-1), and the checksums of the agents' settings (INV-3).
+- Observed on 2026-12-27, after the four review fixes and with `main` merged in (the code of `0d7cf9b`): `swift build` complete, `AgentPier --self-check` passed with exit 0, `./install.sh --yes --home <temporary folder>` exit 0, `./composer/scripts/build.sh --no-install` exit 0, and the bundle with `--agent claude` opened a window of 880 by 680 points. A start from cmux: NOT VERIFIED.
 
 ## Plan Change Log
 
