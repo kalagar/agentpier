@@ -63,9 +63,10 @@ enum Theme {
     enum Typeface {
         // Sizes and weights follow Figma's text styles; the fonts are the
         // system's, where Figma has Inter and JetBrains Mono.
-        static let welcome = Font.system(size: 26, weight: .semibold)
-        static let prompt = NSFont.systemFont(ofSize: 14, weight: .regular)
+        static let welcome = Font.system(size: 32, weight: .semibold)
+        static let prompt = NSFont.systemFont(ofSize: 16, weight: .regular)
         static let body = Font.system(size: 14, weight: .regular)
+        static let bodyMedium = Font.system(size: 14, weight: .medium)
         static let heading = Font.system(size: 14, weight: .semibold)
         static let control = Font.system(size: 13, weight: .regular)
         static let controlMedium = Font.system(size: 13, weight: .medium)
@@ -81,7 +82,9 @@ enum Theme {
         static let standard = Animation.easeInOut(duration: 0.18)
     }
 
-    static let contentWidth: CGFloat = 680
+    static let contentWidth: CGFloat = 624
+    /// The launcher also has a folder control in the message box.
+    static let launcherWidth: CGFloat = 680
 }
 
 extension Color {

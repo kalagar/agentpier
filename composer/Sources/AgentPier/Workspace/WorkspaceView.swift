@@ -9,32 +9,35 @@ struct WorkspaceView: View {
     let onNewTerminal: () -> Void
     let onClose: (Session) -> Void
     let onNewChat: (Session) -> Void
+    let onSettings: () -> Void
 
     var body: some View {
         NavigationSplitView {
-            List(selection: Binding(get: { store.selectedPath },
-                                    set: { if let path = $0 { store.select(path: path) } })) {
-                Section("Projects") {
+            VStack(spacing: 0) {
+                newChatButton
+                projectsHeader
+                List(selection: Binding(get: { store.selectedPath },
+                                        set: { if let path = $0 { store.select(path: path) } })) {
                     ForEach(store.projects) { project in
                         ProjectItem(project: project, state: store.urgentState(of: project),
                                     missing: store.isMissing(project))
                             .contextMenu { Button("Remove Project…") { onRemoveProject(project) } }
                     }
                 }
+                .scrollContentBackground(.hidden)
+                settingsButton
             }
-            .scrollContentBackground(.hidden)
             .background(Theme.Palette.sidebarBackground)
-            .navigationSplitViewColumnWidth(min: 180, ideal: 220)
-            .toolbar { Button("Add Project", systemImage: "folder.badge.plus", action: onAddProject).help("Add a project folder (⌘O)") }
+            .navigationSplitViewColumnWidth(min: 200, ideal: 256, max: 360)
         } detail: {
             VStack(spacing: 0) {
                 if let project = store.selectedProject, !store.tabs(of: project).isEmpty {
                     TabRow(store: store, project: project, onNewSession: onNewSession,
                            onNewTerminal: onNewTerminal, onClose: onClose)
-                    Divider()
                 }
                 tabContent
             }
+            .frame(minWidth: 360)
             .inspector(isPresented: $panel.shown) {
                 SidePanelView(panel: panel, project: store.selectedProject,
                               missing: store.selectedProject.map(store.isMissing) ?? false,
@@ -53,6 +56,58 @@ struct WorkspaceView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             store.folderChecks += 1
         }
+        // With less, the sidebar and the terminal panel would run out of the window.
+        .frame(minWidth: panel.shown ? 900 : 640, minHeight: 540)
+    }
+
+    private var newChatButton: some View {
+        Button(action: onNewSession) {
+            HStack(spacing: Theme.Space.sm) {
+                Image(systemName: "plus").foregroundStyle(Theme.Palette.textSecondary)
+                Text("New chat").foregroundStyle(Theme.Palette.textPrimary)
+                Spacer()
+                Text("⌘ N").font(Theme.Typeface.control).foregroundStyle(Theme.Palette.textSecondary)
+                    .accessibilityHidden(true)
+            }
+            .font(Theme.Typeface.body)
+            .padding(.horizontal, Theme.Space.md)
+            .frame(height: 38)
+            .background(Theme.Palette.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(store.selectedProject == nil)
+        .padding(Theme.Space.sm)
+        .help("New chat in the selected project (⌘N)")
+    }
+
+    private var projectsHeader: some View {
+        HStack {
+            Text("Projects")
+                .font(Theme.Typeface.secondary.weight(.medium))
+                .foregroundStyle(Theme.Palette.textMuted)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            Button("Add Project", systemImage: "folder.badge.plus", action: onAddProject)
+                .labelStyle(.iconOnly)
+                .buttonStyle(IconButtonStyle())
+                .help("Add a project folder (⌘O)")
+        }
+        .padding(.horizontal, Theme.Space.md)
+    }
+
+    private var settingsButton: some View {
+        Button(action: onSettings) {
+            Label("Settings", systemImage: "gearshape")
+                .font(Theme.Typeface.body)
+                .foregroundStyle(Theme.Palette.textSecondary)
+                .padding(.horizontal, 20)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.bottom, Theme.Space.xs)
+        .help("Settings (⌘,)")
     }
 
     private var tabContent: some View {
@@ -101,9 +156,9 @@ struct WorkspaceView: View {
             ContentUnavailableView {
                 Label(project.name, systemImage: "folder")
             } description: {
-                Text(store.isMissing(project) ? project.missingText : "Open an agent session or a terminal in this project.")
+                Text(store.isMissing(project) ? project.missingText : "Open a chat or a terminal in this project.")
             } actions: {
-                Button("New Session (⌘N)", action: onNewSession).buttonStyle(.borderedProminent)
+                Button("New Chat (⌘N)", action: onNewSession).buttonStyle(.borderedProminent)
                 Button("New Terminal (⌘T)", action: onNewTerminal)
             }
         } else {
@@ -142,48 +197,57 @@ private struct ProjectItem: View {
     }
 }
 
-/// The selected project's tabs and the menu that opens a new one.
+/// The selected project's tabs, which share the width, and the menu that opens
+/// a new one.
 private struct TabRow: View {
     let store: SessionStore
     let project: Project
     let onNewSession: () -> Void
     let onNewTerminal: () -> Void
     let onClose: (Session) -> Void
+    @State private var width: CGFloat = 0
+    /// Narrower tabs would hide their title; the row scrolls instead.
+    private let minTabWidth: CGFloat = 170
 
     var body: some View {
-        HStack(spacing: Theme.Space.xxs) {
+        let tabs = store.tabs(of: project)
+        HStack(spacing: 0) {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal) {
-                    HStack(spacing: Theme.Space.xxs) {
-                        ForEach(store.tabs(of: project)) { tab($0) }
+                    HStack(spacing: 0) {
+                        ForEach(tabs) { tab($0).frame(width: max(minTabWidth, width / CGFloat(tabs.count))) }
                     }
                 }
                 .scrollIndicators(.never)
-                .onChange(of: store.selected?.id, initial: true) { _, id in
-                    if let id { proxy.scrollTo(id) }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                .onChange(of: [store.selected?.id.uuidString, "\(width)"], initial: true) {
+                    // Once the new tab has its place.
+                    DispatchQueue.main.async { if let id = store.selected?.id { proxy.scrollTo(id) } }
                 }
             }
             Menu("New Tab", systemImage: "plus") {
-                Button("New Session (⌘N)", action: onNewSession)
+                Button("New Chat (⌘N)", action: onNewSession)
                 Button("New Terminal (⌘T)", action: onNewTerminal)
             }
             .labelStyle(.iconOnly)
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("New session or terminal")
+            .padding(.horizontal, Theme.Space.sm)
+            .help("New chat or terminal")
         }
-        .padding(.horizontal, Theme.Space.xs)
-        .padding(.vertical, Theme.Space.xxs)
+        .frame(height: 46)
         .background(Theme.Palette.windowBackground)
     }
 
     private func tab(_ session: Session) -> some View {
         let selected = session.id == store.selected?.id
+        let accent = session.isTerminal ? Theme.Palette.textSecondary : session.agent.accent
         return HStack(spacing: Theme.Space.xxs) {
             Button { store.select(session) } label: {
-                SessionRow(session: session, state: store.state(of: session))
-                    .frame(maxWidth: 200, alignment: .leading)
+                SessionRow(session: session, state: store.state(of: session), selected: selected)
+                    .padding(.leading, 20) // as wide as the close button, so the name is centred
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
             }
             .accessibilityAddTraits(selected ? .isSelected : [])
@@ -191,45 +255,51 @@ private struct TabRow: View {
                 .labelStyle(.iconOnly)
                 .imageScale(.small)
                 .foregroundStyle(Theme.Palette.textSecondary)
+                .frame(width: 16, height: 24)
+                .contentShape(Rectangle())
                 .help(selected ? "Close Tab (⌘W)" : "Close Tab")
         }
         .buttonStyle(.plain)
         .padding(.horizontal, Theme.Space.xs)
-        .padding(.vertical, Theme.Space.xxs)
-        .background(selected ? Theme.Palette.selection : .clear, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+        .background(selected ? accent.opacity(0.11) : .clear)
+        .overlay(alignment: .bottom) { if selected { accent.frame(height: 2) } }
         .contextMenu { Button("Close Tab") { onClose(session) } }
         .id(session.id)
     }
 }
 
-/// One tab: account icon, first message, and what the agent is doing.
+/// One tab: its account, and once started its title and what the agent is doing.
 private struct SessionRow: View {
     let session: Session
     let state: TabState
+    let selected: Bool
 
     var body: some View {
         HStack(spacing: Theme.Space.xs) {
             if session.isTerminal {
                 Image(systemName: "terminal").foregroundStyle(Theme.Palette.textSecondary)
             } else {
-                BrandGlyph(mark: session.agent.mark,
-                           color: state == .stopped ? Theme.Palette.textMuted : session.agent.accent, size: 14)
+                Circle().fill(state == .stopped ? Theme.Palette.textMuted : session.agent.accent)
+                    .frame(width: 8, height: 8)
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(session.title)
+                    .font(Theme.Typeface.bodyMedium)
                     .lineLimit(1)
-                    .foregroundStyle(state == .stopped ? Theme.Palette.textSecondary : Theme.Palette.textPrimary)
-                HStack(spacing: Theme.Space.xxs) {
-                    if session.isTerminal {
-                        Text(session.shell.map { $0.ended ? "Ended" : "Running" } ?? "Not started")
-                    } else {
-                        StateLabel(state: state).layoutPriority(1)
-                        Text("·")
-                        Text(session.agent.label).lineLimit(1)
+                    .foregroundStyle(selected ? Theme.Palette.textPrimary : Theme.Palette.textSecondary)
+                if !session.isNew {
+                    HStack(spacing: Theme.Space.xxs) {
+                        if session.isTerminal {
+                            Text(session.shell.map { $0.ended ? "Ended" : "Running" } ?? "Not started")
+                        } else {
+                            StateLabel(state: state).layoutPriority(1)
+                            Text("·")
+                            Text(session.agent.label).lineLimit(1)
+                        }
                     }
+                    .font(Theme.Typeface.caption)
+                    .foregroundStyle(Theme.Palette.textSecondary)
                 }
-                .font(Theme.Typeface.caption)
-                .foregroundStyle(Theme.Palette.textSecondary)
             }
         }
         .help(session.isTerminal ? session.project.abbreviatedPath
@@ -267,6 +337,8 @@ private struct NewSessionView: View {
             .background {
                 Group {
                     Button("Start") { setup.start() }.keyboardShortcut(.return, modifiers: .command)
+                    Button("Model") { setup.toggle(.model) }.keyboardShortcut("m", modifiers: [.command, .shift])
+                    Button("Effort") { setup.toggle(.effort) }.keyboardShortcut("e", modifiers: [.command, .shift])
                     ForEach(Array(AgentID.allCases.prefix(9).enumerated()), id: \.offset) { index, agent in
                         Button(agent.label) { setup.selectAgent(agent) }
                             .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)

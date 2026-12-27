@@ -37,6 +37,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
         window.title = "AgentPier"
+        window.titlebarAppearsTransparent = true
+        window.backgroundColor = NSColor(Theme.Palette.sidebarBackground)
         window.contentView = NSHostingView(rootView: WorkspaceView(
             store: store, panel: panel,
             onAddProject: { [weak self] in self?.addProject() },
@@ -44,7 +46,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             onNewSession: { [weak self] in self?.newSession() },
             onNewTerminal: { [weak self] in self?.newTerminal() },
             onClose: { [weak self] in self?.close($0) },
-            onNewChat: { [weak self] in self?.newChat(from: $0) }))
+            onNewChat: { [weak self] in self?.newChat(from: $0) },
+            onSettings: { [weak self] in self?.showSettings() }))
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.setFrameAutosaveName("Workspace")
@@ -405,7 +408,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
                           NSMenuItem(title: "Quit AgentPier", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")])
         add("Project", [item("Add Project…", #selector(addProject), "o"),
                         item("Remove Project…", #selector(removeSelectedProject), "")])
-        add("Tab", [item("New Session", #selector(newSession), "n"),
+        add("Tab", [item("New Chat", #selector(newSession), "n"),
                     item("New Terminal", #selector(newTerminal), "t"),
                     .separator(),
                     item("Close Tab", #selector(closeTab), "w"),

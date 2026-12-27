@@ -9,18 +9,24 @@ struct ComposerView: View {
         GeometryReader { geo in
             ScrollView(.vertical) {
                 VStack(spacing: 0) {
-                    Spacer(minLength: Theme.Space.xl)
+                    Color.clear.frame(minHeight: Theme.Space.xl, maxHeight: .infinity)
                     WelcomeHeader(agent: model.agent)
-                    Spacer().frame(height: 28)
+                        .padding(.bottom, 27)
                     ComposerCard(model: model, dropTargeted: dropTargeted)
-                    StatusLine(model: model)
-                    Spacer().frame(height: Theme.Space.xl)
-                    if !model.hasFixedProject { RecentProjectsView(model: model) }
-                    Spacer(minLength: Theme.Space.lg)
+                    // As high as the space above, so a note does not move the message box.
+                    VStack(spacing: 0) {
+                        StatusLine(model: model)
+                        if !model.hasFixedProject {
+                            RecentProjectsView(model: model).padding(.top, Theme.Space.xs)
+                        }
+                        Spacer(minLength: Theme.Space.lg)
+                    }
+                    .frame(maxHeight: .infinity)
                     KeyboardHints(showsProjects: !model.hasFixedProject)
-                        .padding(.bottom, Theme.Space.md)
+                        .padding(.top, Theme.Space.xs)
+                        .padding(.bottom, 21)
                 }
-                .frame(maxWidth: Theme.contentWidth)
+                .frame(maxWidth: model.hasFixedProject ? Theme.contentWidth : Theme.launcherWidth)
                 .padding(.horizontal, geo.size.width < 720 ? Theme.Space.lg : Theme.Space.xxl)
                 .frame(maxWidth: .infinity, minHeight: geo.size.height)
             }
@@ -91,8 +97,7 @@ private struct DropdownHost: View {
     private func panel(_ kind: PopoverKind, rect: CGRect, size: CGSize) -> some View {
         let w = width(kind)
         let margin: CGFloat = 10
-        let preferredX = kind == .project ? rect.minX : rect.maxX - w
-        let x = min(max(preferredX, margin), size.width - w - margin)
+        let x = max(min(rect.minX, size.width - w - margin), margin)
         let below = size.height - rect.maxY - 6 - margin
         let above = rect.minY - 6 - margin
         let placeBelow = below >= 300 || below >= above
@@ -112,14 +117,15 @@ private struct WelcomeHeader: View {
     let agent: AgentID
 
     var body: some View {
-        VStack(spacing: Theme.Space.md) {
-            BrandGlyph(mark: agent.mark, color: agent.accent, size: 34)
+        VStack(spacing: 21) {
+            BrandGlyph(mark: agent.mark, color: agent.accent, size: 40)
                 .id(agent)
                 .transition(.opacity.combined(with: .scale(scale: 0.92)))
             Text("What are we building today?")
                 .font(Theme.Typeface.welcome)
                 .foregroundStyle(Theme.Palette.textPrimary)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
         }
         .motion(Theme.Motion.standard, value: agent)
@@ -134,15 +140,15 @@ private struct ComposerCard: View {
     @State private var editorHeight: CGFloat = 22
     @State private var focused = false
 
-    private let minEditorHeight: CGFloat = 66
+    private let minEditorHeight: CGFloat = 79
     private let maxEditorHeight: CGFloat = 240
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .topLeading) {
                 if model.prompt.isEmpty {
-                    Text("Describe a task, explore an idea, or start building…")
-                        .font(Theme.Typeface.body)
+                    Text("Describe a task…")
+                        .font(Font(Theme.Typeface.prompt))
                         .foregroundStyle(Theme.Palette.textPlaceholder)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
@@ -157,7 +163,7 @@ private struct ComposerCard: View {
                     .frame(height: min(max(editorHeight, minEditorHeight), maxEditorHeight))
             }
             .padding(.horizontal, 18)
-            .padding(.top, 16)
+            .padding(.top, 19)
 
             SuggestionMenu(text: $model.prompt, agent: model.agent,
                            directory: model.project?.path, focused: focused)
@@ -165,9 +171,9 @@ private struct ComposerCard: View {
                 .padding(.top, 8)
 
             ComposerToolbar(model: model)
-                .padding(.horizontal, 10)
-                .padding(.top, 8)
-                .padding(.bottom, 10)
+                .padding(.horizontal, Theme.Space.md)
+                .padding(.top, 4)
+                .padding(.bottom, Theme.Space.md)
         }
         .background(
             RoundedRectangle(cornerRadius: Theme.Radius.composer, style: .continuous)
@@ -202,87 +208,57 @@ private struct ComposerToolbar: View {
     @Bindable var model: ComposerModel
 
     var body: some View {
-        HStack(spacing: 2) {
-            if !model.hasFixedProject { projectChip }
-            Spacer(minLength: Theme.Space.xs)
-            ViewThatFits(in: .horizontal) {
-                trailingControls(compact: false)
-                trailingControls(compact: true)
+        WrappingRow {
+            if !model.hasFixedProject {
+                chip(.project, model.project?.name ?? "Select folder", missing: model.project == nil)
+                    .help(model.project?.abbreviatedPath ?? "Choose the project folder (⌘F)")
+                    .accessibilityLabel(model.project.map { "Project: \($0.name)" } ?? "Select folder")
+            }
+            chip(.agent, model.agent.label)
+                .help("Agent & account (\(AgentID.shortcutRange))")
+                .accessibilityLabel("Agent: \(model.agent.label)")
+            chip(.model, model.modelChipLabel,
+                 warning: model.blockingIssue != nil && model.selectedModel == nil && model.model != nil)
+                .help("Model (⇧⌘M)")
+                .accessibilityLabel("Model: \(model.modelChipLabel)")
+            effortChip
+            HStack(spacing: 6) {
+                MicButton(model: model)
+                SendButton(model: model)
             }
         }
     }
 
-
-    private var projectChip: some View {
-        Button { model.toggle(.project) } label: {
-            HStack(spacing: 6) {
-                Image(systemName: model.project == nil ? "folder.badge.plus" : "folder")
-                    .font(.system(size: 12.5))
-                Text(model.project?.name ?? "Select folder")
+    private func chip(_ kind: PopoverKind, _ label: String, missing: Bool = false, warning: Bool = false) -> some View {
+        Button { model.toggle(kind) } label: {
+            HStack(spacing: Theme.Space.xs) {
+                Text(label)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                    .foregroundStyle(model.project == nil ? model.agent.accent : Theme.Palette.textPrimary)
+                    .foregroundStyle(missing ? model.agent.accent : Theme.Palette.textPrimary)
+                if warning {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 9)).foregroundStyle(Theme.Palette.warning)
+                }
                 Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(Theme.Palette.textMuted)
             }
         }
-        .buttonStyle(ChipButtonStyle(isActive: model.popover == .project))
-        .help(model.project?.abbreviatedPath ?? "Choose the project folder (⌘F)")
-        .accessibilityLabel(model.project.map { "Project: \($0.name)" } ?? "Select folder")
-        .popoverAnchor(.project)
-        .layoutPriority(1)
+        .buttonStyle(ChipButtonStyle(isActive: model.popover == kind))
+        .popoverAnchor(kind)
     }
 
-    private func trailingControls(compact: Bool) -> some View {
-        HStack(spacing: 2) {
-            Button { model.toggle(.agent) } label: {
-                HStack(spacing: 6) {
-                    BrandGlyph(mark: model.agent.mark, color: model.agent.accent, size: 13)
-                    if !compact { Text(model.agent.label).lineLimit(1) }
-                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(Theme.Palette.textMuted)
-                }
+    private var effortChip: some View {
+        Button { model.toggle(.effort) } label: {
+            HStack(spacing: Theme.Space.xs) {
+                Image(systemName: "bolt").font(.system(size: 11))
+                Text(model.effortChipLabel == "Default effort" ? model.effortChipLabel : "\(model.effortChipLabel) effort")
+                    .lineLimit(1)
             }
-            .buttonStyle(ChipButtonStyle(isActive: model.popover == .agent))
-            .help("Agent & account (\(AgentID.shortcutRange))")
-            .accessibilityLabel("Agent: \(model.agent.label)")
-            .popoverAnchor(.agent)
-
-            Button { model.toggle(.model) } label: {
-                HStack(spacing: 5) {
-                    Text(model.modelChipLabel).lineLimit(1)
-                        .foregroundStyle(model.model == nil ? Theme.Palette.textSecondary : Theme.Palette.textPrimary)
-                    if model.blockingIssue != nil, model.selectedModel == nil, model.model != nil {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 9)).foregroundStyle(Theme.Palette.warning)
-                    }
-                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(Theme.Palette.textMuted)
-                }
-            }
-            .buttonStyle(ChipButtonStyle(isActive: model.popover == .model))
-            .help("Model (⇧⌘M)")
-            .accessibilityLabel("Model: \(model.modelChipLabel)")
-            .popoverAnchor(.model)
-
-            Button { model.toggle(.effort) } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "bolt").font(.system(size: 11))
-                    if !compact || model.effort != nil {
-                        Text(model.effortChipLabel).lineLimit(1)
-                            .foregroundStyle(model.effort == nil ? Theme.Palette.textSecondary : Theme.Palette.textPrimary)
-                    }
-                }
-            }
-            .buttonStyle(ChipButtonStyle(isActive: model.popover == .effort))
-            .help("Reasoning effort (⇧⌘E)")
-            .accessibilityLabel("Reasoning effort: \(model.effortChipLabel)")
-            .popoverAnchor(.effort)
-
-            MicButton(model: model).padding(.leading, 6)
-            SendButton(model: model)
         }
-        .fixedSize()
+        .buttonStyle(ChipButtonStyle(isActive: model.popover == .effort))
+        .help("Reasoning effort (⇧⌘E)")
+        .accessibilityLabel("Reasoning effort: \(model.effortChipLabel)")
+        .popoverAnchor(.effort)
     }
 }
 
@@ -292,9 +268,9 @@ private struct MicButton: View {
     var body: some View {
         Button { model.toggleDictation() } label: {
             Image(systemName: "mic")
-                .font(.system(size: 14, weight: .medium))
+                .font(.system(size: 17))
                 .foregroundStyle(Theme.Palette.textSecondary)
-                .frame(width: 32, height: 32)
+                .frame(width: 36, height: 36)
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressScaleStyle())
@@ -318,11 +294,11 @@ private struct SendButton: View {
                     ProgressView().controlSize(.small).tint(model.agent.onAccent)
                 } else {
                     Image(systemName: "arrow.up")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(model.canStart ? model.agent.onAccent : Theme.Palette.textMuted)
                 }
             }
-            .frame(width: 32, height: 32)
+            .frame(width: 36, height: 36)
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.send))
         }
         .buttonStyle(PressScaleStyle())
@@ -344,7 +320,7 @@ private struct PressScaleStyle: ButtonStyle {
     }
 }
 
-/// One quiet line under the composer: launch errors or why Start is disabled.
+/// A quiet note under the composer: launch errors or why Start is disabled.
 private struct StatusLine: View {
     @Bindable var model: ComposerModel
 
@@ -366,7 +342,7 @@ private struct StatusLine: View {
         .foregroundStyle(Theme.Palette.textSecondary)
         .padding(.horizontal, 6)
         .padding(.top, 10)
-        .frame(height: model.errorMessage == nil && model.blockingIssue == nil && model.permissionNote == nil ? 8 : 30)
+        .fixedSize(horizontal: false, vertical: true)
         .textSelection(.enabled)
         .accessibilityElement(children: .combine)
     }
@@ -438,15 +414,14 @@ private struct KeyboardHints: View {
     let showsProjects: Bool
 
     var body: some View {
-        HStack(spacing: Theme.Space.md) {
-            KeyHint(keys: "⌘↩", label: "Start")
+        HStack(spacing: Theme.Space.lg) {
+            KeyHint(keys: "⌘ ↩", label: "Start")
             if showsProjects {
-                KeyHint(keys: "⌘O", label: "Browse")
-                KeyHint(keys: "⌘F", label: "Projects")
+                KeyHint(keys: "⌘ O", label: "Browse")
+                KeyHint(keys: "⌘ F", label: "Projects")
+                KeyHint(keys: AgentID.shortcutRange, label: "Agent")
             }
-            KeyHint(keys: AgentID.shortcutRange, label: "Agent")
             KeyHint(keys: "esc", label: "Close")
         }
-        .opacity(0.85)
     }
 }

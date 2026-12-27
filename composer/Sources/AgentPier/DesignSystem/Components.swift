@@ -1,19 +1,19 @@
 import SwiftUI
 
-/// Compact toolbar control: quiet by default, gentle fill on hover/press.
+/// Control in the message box: filled, a little brighter on hover/press.
 struct ChipButtonStyle: ButtonStyle {
     var isActive = false
     @State private var hovering = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Theme.Typeface.control)
-            .foregroundStyle(hovering || isActive ? Theme.Palette.textPrimary : Theme.Palette.textSecondary)
-            .padding(.horizontal, 8)
-            .frame(height: 28)
+            .font(Theme.Typeface.bodyMedium)
+            .foregroundStyle(Theme.Palette.textPrimary)
+            .padding(.horizontal, 13)
+            .frame(height: 34)
             .background(
                 RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
-                    .fill(isActive ? Theme.Palette.selection : (hovering ? Theme.Palette.hover : .clear))
+                    .fill(isActive ? Theme.Palette.selection : (hovering ? Theme.Palette.hover : Theme.Palette.popoverBackground))
             )
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
@@ -77,18 +77,13 @@ struct KeyHint: View {
     let keys: String
     let label: String
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: Theme.Space.xs) {
             Text(keys)
-                .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                .foregroundStyle(Theme.Palette.textSecondary)
-                .padding(.horizontal, 5)
-                .frame(minWidth: 18, minHeight: 17)
-                .background(RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .strokeBorder(Theme.Palette.border, lineWidth: 1))
             Text(label)
-                .font(Theme.Typeface.caption)
-                .foregroundStyle(Theme.Palette.textMuted)
         }
+        .font(Theme.Typeface.control)
+        .foregroundStyle(Theme.Palette.textSecondary)
+        .lineLimit(1)
         .accessibilityElement(children: .combine)
     }
 }
@@ -168,6 +163,57 @@ extension PickerRowView where Leading == EmptyView {
          isEnabled: Bool = true, @ViewBuilder trailing: @escaping () -> Trailing) {
         self.init(title: title, subtitle: subtitle, tag: tag, tagColor: tagColor, isSelected: isSelected,
                   isHighlighted: isHighlighted, isEnabled: isEnabled, leading: { EmptyView() }, trailing: trailing)
+    }
+}
+
+/// Puts views side by side and starts a new line before one is cut. The last
+/// view stays at the right edge of the last line.
+struct WrappingRow: Layout {
+    var spacing: CGFloat = 9
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        let frames = frames(subviews.map { size($0, width) }, width: width)
+        return CGSize(width: width.isFinite ? width : frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let frames = frames(subviews.map { size($0, bounds.width) }, width: bounds.width)
+        for (view, frame) in zip(subviews, frames) {
+            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                       proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    /// Only a view wider than a whole line gets less than its own width.
+    private func size(_ view: LayoutSubview, _ width: CGFloat) -> CGSize {
+        let ideal = view.sizeThatFits(.unspecified)
+        return ideal.width <= width ? ideal : view.sizeThatFits(ProposedViewSize(width: width, height: nil))
+    }
+
+    /// Views of one line are centred on each other.
+    func frames(_ sizes: [CGSize], width: CGFloat) -> [CGRect] {
+        var lines: [[Int]] = [[]]
+        var x: CGFloat = 0
+        for (index, size) in sizes.enumerated() {
+            if x > 0, x + size.width > width { lines.append([]); x = 0 }
+            lines[lines.count - 1].append(index)
+            x += size.width + spacing
+        }
+        var frames = [CGRect](repeating: .zero, count: sizes.count)
+        var y: CGFloat = 0
+        for line in lines {
+            let height = line.map { sizes[$0].height }.max() ?? 0
+            x = 0
+            for index in line {
+                let atEdge = index == sizes.count - 1 && width.isFinite
+                frames[index] = CGRect(origin: CGPoint(x: atEdge ? width - sizes[index].width : x,
+                                                       y: y + (height - sizes[index].height) / 2), size: sizes[index])
+                x += sizes[index].width + spacing
+            }
+            y += height + spacing
+        }
+        return frames
     }
 }
 
