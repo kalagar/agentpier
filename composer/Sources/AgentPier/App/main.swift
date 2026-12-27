@@ -25,6 +25,8 @@ MainActor.assumeIsolated {
     let app = NSApplication.shared
     let delegate = AppDelegate()
     app.delegate = delegate
-    app.setActivationPolicy(.accessory)
+    // Decided before launch ends: macOS leaves an app that starts as a background app
+    // behind the others. For the same reason Info.plist has no LSUIElement.
+    app.setActivationPolicy(AppDelegate.standalone ? .regular : .accessory)
     app.run()
 }

@@ -24,8 +24,6 @@
         <string>Dictate your session prompt.</string>
         <key>NSSpeechRecognitionUsageDescription</key>
         <string>Transcribe your dictated session prompt.</string>
-        <key>LSUIElement</key>
-        <true />
         <key>NSHighResolutionCapable</key>
         <true />
         <key>NSSupportsAutomaticTermination</key>
