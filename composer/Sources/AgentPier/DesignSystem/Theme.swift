@@ -80,6 +80,8 @@ enum Theme {
         static var prompt: NSFont { .systemFont(ofSize: 16.zoomed, weight: .regular) }
         /// For text without a font of its own. Nil at 100%, so the system's stays.
         static var standard: Font? { Zoom.shared.percent == 100 ? nil : .system(size: 13.zoomed) }
+        /// `body`, for a text view.
+        static var message: NSFont { .systemFont(ofSize: 14.zoomed, weight: .regular) }
         static var body: Font { .system(size: 14.zoomed, weight: .regular) }
         static var bodyMedium: Font { .system(size: 14.zoomed, weight: .medium) }
         static var heading: Font { .system(size: 14.zoomed, weight: .semibold) }

@@ -17,6 +17,8 @@ struct ChatItem: Identifiable {
     var input: [String: Any] = [:]
     var output: String?
     var failed = false
+    /// The answer on a card, which was not written in the message box.
+    var isAnswer = false
 }
 
 /// A tool call (or a question) waiting for the user's answer.

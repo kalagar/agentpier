@@ -3,7 +3,21 @@ import AppKit
 
 /// Multiline prompt input that grows with its content up to `maxHeight`.
 /// Return inserts a newline; ⌘Return submits; Escape cancels; Tab moves focus.
+/// In a running chat, `chat` decides about these keys.
 struct PromptEditor: NSViewRepresentable {
+    /// The message box of a running chat.
+    struct Chat {
+        var label: String
+        /// Return, unless a modifier key or the input method takes it.
+        var onReturn: () -> Void
+        var onEscape: () -> Void
+        /// What Tab types, if anything.
+        var completion: () -> String?
+        var onArrow: (_ up: Bool) -> Session.Recall
+        /// An accent or dictation is in progress. It is not in `text` yet.
+        @Binding var composing: Bool
+    }
+
     @Binding var text: String
     @Binding var height: CGFloat
     @Binding var isFocused: Bool
@@ -12,6 +26,10 @@ struct PromptEditor: NSViewRepresentable {
     var focusToken: Int
     var onSubmit: () -> Void
     var onCancel: () -> Void
+    var chat: Chat?
+
+    private var font: NSFont { chat == nil ? Theme.Typeface.prompt : Theme.Typeface.message }
+    private var lineSpacing: CGFloat { chat == nil ? 3 * scale : 0 }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -34,17 +52,27 @@ struct PromptEditor: NSViewRepresentable {
         textView.isHorizontallyResizable = false
         textView.autoresizingMask = [.width]
         textView.selectedTextAttributes = [.backgroundColor: NSColor(Theme.Palette.selection)]
-        textView.setAccessibilityLabel("Prompt")
-        textView.setAccessibilityHelp("Optional initial prompt. Command-Return starts the session.")
-        textView.onSubmit = { context.coordinator.parent.onSubmit() }
+        if let chat {
+            textView.setAccessibilityLabel(chat.label)
+            textView.onWidthChange = { context.coordinator.recalculateHeight() }
+            textView.onMark = { [weak textView] in
+                guard let textView, let chat = context.coordinator.parent.chat, chat.composing != textView.hasMarkedText() else { return }
+                chat.composing = textView.hasMarkedText()
+            }
+        } else {
+            textView.setAccessibilityLabel("Prompt")
+            textView.setAccessibilityHelp("Optional initial prompt. Command-Return starts the session.")
+            textView.onSubmit = { context.coordinator.parent.onSubmit() }
+        }
         textView.onCancel = { context.coordinator.parent.onCancel() }
         textView.onFocusChange = { focused in
             DispatchQueue.main.async { context.coordinator.parent.isFocused = focused }
         }
         textView.string = text
+        if chat != nil { textView.moveToEndOfDocument(nil) }
         context.coordinator.applyScale(to: textView)
 
-        let scroll = NSScrollView()
+        let scroll = chat == nil ? NSScrollView() : GrowingScrollView()
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
@@ -67,8 +95,14 @@ struct PromptEditor: NSViewRepresentable {
         // An accent in progress is not in `text` yet and must not be reset.
         if textView.string != text, !textView.hasMarkedText() {
             textView.string = text
+            if chat != nil {
+                context.coordinator.undoManager.removeAllActions() // They belong to the old text.
+                textView.moveToEndOfDocument(nil)
+            }
             context.coordinator.recalculateHeight()
         }
+        // A hidden tab must not take keys, nor a chat that has ended.
+        if chat != nil { textView.isEditable = context.environment.isEnabled; textView.isSelectable = textView.isEditable }
         if context.coordinator.scale != scale {
             context.coordinator.applyScale(to: textView)
             context.coordinator.recalculateHeight()
@@ -76,7 +110,9 @@ struct PromptEditor: NSViewRepresentable {
         textView.insertionPointColor = accent
         if context.coordinator.lastFocusToken != focusToken {
             context.coordinator.lastFocusToken = focusToken
-            DispatchQueue.main.async { textView.window?.makeFirstResponder(textView) }
+            DispatchQueue.main.async {
+                if textView.isEditable { textView.window?.makeFirstResponder(textView) }
+            }
         }
     }
 
@@ -85,6 +121,8 @@ struct PromptEditor: NSViewRepresentable {
         weak var textView: PromptTextView?
         var lastFocusToken: Int
         private(set) var scale: CGFloat = 0
+        /// Of a running chat. Other text views share the window's.
+        let undoManager = UndoManager()
 
         init(_ parent: PromptEditor) {
             self.parent = parent
@@ -96,8 +134,8 @@ struct PromptEditor: NSViewRepresentable {
         func applyScale(to textView: NSTextView) {
             scale = parent.scale
             let paragraph = NSMutableParagraphStyle()
-            paragraph.lineSpacing = 3 * scale
-            let style: [NSAttributedString.Key: Any] = [.font: Theme.Typeface.prompt, .paragraphStyle: paragraph]
+            paragraph.lineSpacing = parent.lineSpacing
+            let style: [NSAttributedString.Key: Any] = [.font: parent.font, .paragraphStyle: paragraph]
             textView.defaultParagraphStyle = paragraph
             textView.typingAttributes = style.merging([.foregroundColor: NSColor(Theme.Palette.textPrimary)]) { $1 }
             guard let storage = textView.textStorage else { return }
@@ -107,6 +145,7 @@ struct PromptEditor: NSViewRepresentable {
         func textDidChange(_ notification: Notification) {
             guard let textView else { return }
             parent.text = textView.string
+            self.textView?.onMark?()
             recalculateHeight()
         }
 
@@ -115,14 +154,68 @@ struct PromptEditor: NSViewRepresentable {
                   let layout = textView.layoutManager else { return }
             layout.ensureLayout(for: container)
             let used = layout.usedRect(for: container).height
-            let lineHeight = layout.defaultLineHeight(for: Theme.Typeface.prompt) + 3 * scale
+            let lineHeight = layout.defaultLineHeight(for: parent.font) + parent.lineSpacing
             let measured = max(used, lineHeight).rounded(.up)
             if abs(parent.height - measured) > 0.5 {
                 DispatchQueue.main.async { self.parent.height = measured }
             }
         }
 
+        func undoManager(for view: NSTextView) -> UndoManager? {
+            parent.chat == nil ? view.window?.undoManager : undoManager
+        }
+
+        /// Puts an earlier message in the empty field, or the next one in its
+        /// place. One Undo takes back all of them.
+        private func show(_ text: String, in textView: NSTextView) {
+            if textView.string.isEmpty { registerUndo(to: "", in: textView) }
+            replace(with: text, in: textView)
+        }
+
+        private func registerUndo(to text: String, in textView: NSTextView) {
+            textView.breakUndoCoalescing()
+            undoManager.registerUndo(withTarget: self) { [weak textView] coordinator in
+                guard let textView else { return }
+                coordinator.registerUndo(to: textView.string, in: textView)
+                coordinator.replace(with: text, in: textView)
+                coordinator.parent.text = text
+            }
+        }
+
+        private func replace(with text: String, in textView: NSTextView) {
+            textView.string = text
+            textView.moveToEndOfDocument(nil)
+            recalculateHeight()
+        }
+
+        /// The keys of a running chat; false leaves them to the text view.
+        private func perform(_ selector: Selector, for chat: Chat, in textView: NSTextView) -> Bool {
+            switch selector {
+            case #selector(NSResponder.insertNewline(_:)):
+                chat.onReturn()
+            case #selector(NSResponder.cancelOperation(_:)), #selector(NSResponder.complete(_:)):
+                chat.onEscape()
+            case #selector(NSResponder.insertTab(_:)):
+                guard let text = chat.completion() else { return false }
+                textView.insertText(text, replacementRange: textView.selectedRange())
+            case #selector(NSResponder.moveUp(_:)), #selector(NSResponder.moveDown(_:)):
+                switch chat.onArrow(selector == #selector(NSResponder.moveUp(_:))) {
+                case .moveCursor: return false
+                case .stay: break
+                case .show(let text):
+                    show(text, in: textView)
+                    if NSWorkspace.shared.isVoiceOverEnabled {
+                        AccessibilityNotification.Announcement(text.isEmpty ? chat.label : text).post()
+                    }
+                }
+            default:
+                return false
+            }
+            return true
+        }
+
         func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+            if let chat = parent.chat, !textView.hasMarkedText(), perform(selector, for: chat, in: textView) { return true }
             switch selector {
             case #selector(NSResponder.insertTab(_:)):
                 textView.window?.selectNextKeyView(nil); return true
@@ -137,10 +230,41 @@ struct PromptEditor: NSViewRepresentable {
     }
 }
 
+/// The text scrolls to the cursor before the box has grown to its new height, so
+/// this places it again: from the first line if all fits, else at the cursor.
+private final class GrowingScrollView: NSScrollView {
+    override func setFrameSize(_ size: NSSize) {
+        let changed = size.height != frame.height
+        super.setFrameSize(size)
+        guard changed, let text = documentView as? NSTextView else { return }
+        contentView.scroll(to: contentView.constrainBoundsRect(contentView.bounds).origin)
+        text.scrollRangeToVisible(text.selectedRange())
+        reflectScrolledClipView(contentView)
+    }
+}
+
 final class PromptTextView: NSTextView {
     var onSubmit: (() -> Void)?
     var onCancel: (() -> Void)?
     var onFocusChange: ((Bool) -> Void)?
+    var onMark: (() -> Void)?
+    var onWidthChange: (() -> Void)?
+
+    override func setFrameSize(_ size: NSSize) {
+        let changed = size.width != frame.width
+        super.setFrameSize(size)
+        if changed { onWidthChange?() }
+    }
+
+    override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+        onMark?()
+    }
+
+    override func unmarkText() {
+        super.unmarkText()
+        onMark?()
+    }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         // Every text view in the window gets this call, those of hidden tabs too.
