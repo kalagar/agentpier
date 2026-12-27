@@ -17,8 +17,14 @@ final class Session: Identifiable {
     private(set) var shell: TerminalProcess?
     /// Text in the chat field.
     var chatDraft = "" {
-        didSet { if !chatDraft.isEmpty { suggestion = nil } }
+        didSet {
+            recalled = nil
+            if !chatDraft.isEmpty { suggestion = nil }
+        }
     }
+    /// The earlier message that the arrow keys put in the chat field, until the
+    /// text changes in any way.
+    private(set) var recalled: UUID?
     /// The agent's idea for the next message, while the chat field is empty.
     /// Never saved.
     var suggestion: String?
@@ -109,6 +115,27 @@ final class Session: Identifiable {
             guard let self else { return }
             suggestion = chatDraft.isEmpty ? text : nil
         }
+    }
+
+    /// What ↑ or ↓ does in the chat field.
+    enum Recall: Equatable {
+        case moveCursor, stay
+        case show(String)
+    }
+
+    /// Goes through the messages the user sent in this conversation.
+    func recall(earlier: Bool) -> Recall {
+        guard recalled != nil || chatDraft.isEmpty else { return .moveCursor }
+        let messages = (chat?.items ?? []).filter { $0.kind == .user && !$0.isAnswer }
+        // Past the newest one, unless a message shows.
+        let place = recalled.map { id in messages.firstIndex { $0.id == id } } ?? messages.count
+        // The message went back to the user, so the text is theirs now.
+        guard let place else { recalled = nil; return .moveCursor }
+        let next = earlier ? place - 1 : place + 1
+        guard next >= 0, next <= messages.count else { return .stay }
+        chatDraft = next == messages.count ? "" : messages[next].text
+        recalled = next == messages.count ? nil : messages[next].id
+        return .show(chatDraft)
     }
 
     private func putBack(_ texts: [String]) {

@@ -167,7 +167,9 @@ enum SessionHistory {
         if text.hasPrefix("<command-") {
             return tag("command-name").map { "\($0) \(tag("command-args") ?? "")".trimmingCharacters(in: .whitespaces) }
         }
-        let added = ["<local-command", "<system-reminder", "<task-notification", "<bash-", "[Request interrupted"]
+        let added = ["<local-command", "<system-reminder", "<task-notification", "<bash-", "[Request interrupted",
+                     // From the VS Code extension and the desktop app.
+                     "<ide_opened_file", "<ide_selection", "<browser_instruction", "<ci-monitor-event", "<create-pr-command", "<scheduled-task"]
         return text.isEmpty || added.contains(where: text.hasPrefix) ? nil : text
     }
 }

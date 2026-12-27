@@ -8,9 +8,15 @@ struct ChatView: View {
     let directory: String
     @Binding var draft: String
     @Binding var suggestion: String?
+    /// The draft is an earlier message, unchanged.
+    let recalled: Bool
+    let onArrow: (_ up: Bool) -> Session.Recall
     /// Opens a new chat when this conversation cannot continue.
     let onNewChat: () -> Void
-    @FocusState private var focused: Bool
+    /// Raised to put the cursor in the message box.
+    @State private var focusToken = 0
+    @State private var draftHeight: CGFloat = 17
+    @State private var composing = false
     /// How often the window came back, perhaps with a card.
     @State private var returns = 0
     /// False for sessions hidden behind the selected one.
@@ -29,9 +35,12 @@ struct ChatView: View {
     private var listRoom: CGFloat { max(36.zoomed, room - (chat.approvals.isEmpty ? 0 : 80.zoomed)) }
     private var cardRoom: CGFloat { max(80.zoomed, room - listHeight) }
 
-    /// Lines of the message box before it scrolls: 8, or fewer in a small window
-    /// at a large zoom, where a card still needs room above it.
-    private var draftLines: Int { Int(min(max(height * 0.3 / 17.zoomed, 1), 8)) }
+    /// The message box scrolls after 8 lines, or fewer in a small window at a
+    /// large zoom, where a card still needs room above it.
+    private var maxDraftHeight: CGFloat {
+        let line = NSLayoutManager().defaultLineHeight(for: Theme.Typeface.message)
+        return line * min(max(height * 0.3 / line, 1), 8).rounded(.down)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -85,7 +94,7 @@ struct ChatView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .id(request.shownID)
                 }
-                SuggestionMenu(text: $draft, agent: agent, directory: directory, focused: active && !chat.ended, maxHeight: listRoom)
+                SuggestionMenu(text: $draft, agent: agent, directory: directory, focused: active && !chat.ended && !recalled, maxHeight: listRoom)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
                 VStack(spacing: Theme.Space.xs) {
                     inputBar
@@ -155,23 +164,8 @@ struct ChatView: View {
         returns += 1
     }
 
-    /// Focusing a field selects its text, and the next key would replace an
-    /// unsent draft. So this moves the cursor to the end.
     private func takeFocus() {
-        guard active else { return }
-        focused = true
-        guard !draft.isEmpty else { return }
-        Task {
-            // SwiftUI moves the focus later, on a slow start much later.
-            for _ in 0..<100 where active {
-                try? await Task.sleep(for: .milliseconds(20))
-                for case let editor as NSTextView in NSApp.windows.map(\.firstResponder)
-                where editor.isFieldEditor && editor.string == draft && editor.selectedRange().length == (draft as NSString).length {
-                    editor.moveToEndOfDocument(nil)
-                    return
-                }
-            }
-        }
+        if active { focusToken += 1 }
     }
 
     /// The answer field may have had the cursor and is gone now. Only then, so
@@ -223,23 +217,26 @@ struct ChatView: View {
 
     private var inputBar: some View {
         HStack(alignment: .bottom, spacing: Theme.Space.xs) {
-            TextField("Message \(agent.label)", text: $draft,
-                      prompt: Text(chat.ended ? "Session ended" : suggestion == nil ? "Message \(agent.label)" : ""),
-                      axis: .vertical)
-                .textFieldStyle(.plain)
-                .font(Theme.Typeface.body)
-                .lineLimit(1...draftLines)
-                .focused($focused)
-                // Return sends; Option-Return inserts a new line.
-                .onSubmit(send)
-                .onKeyPress(keys: [.tab], phases: .down, action: acceptSuggestion)
-                // Before `onSubmit`. A held key repeats, which does not count.
-                .onKeyPress(keys: [.return, .escape], phases: .down, action: answerCard)
+            PromptEditor(text: $draft, height: $draftHeight, isFocused: .constant(false),
+                         scale: Zoom.shared.scale, accent: NSColor(agent.accent), focusToken: focusToken,
+                         onSubmit: {}, onCancel: {},
+                         chat: .init(label: "Message \(agent.label)", onReturn: pressReturn, onEscape: { _ = answerCard(allow: false) },
+                                     completion: { suggestion }, onArrow: onArrow, composing: $composing))
+                .frame(height: min(draftHeight, maxDraftHeight))
                 .disabled(chat.ended)
                 .overlay(alignment: .leading) {
-                    if let suggestion { SuggestionHint(text: suggestion) }
+                    if let suggestion {
+                        SuggestionHint(text: suggestion)
+                    } else if draft.isEmpty && !composing {
+                        Text(chat.ended ? "Session ended" : "Message \(agent.label)")
+                            .font(Theme.Typeface.body)
+                            .foregroundStyle(Palette.textPlaceholder)
+                            .lineLimit(1)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
                 }
-                .onReceive(NotificationCenter.default.publisher(for: NSText.didChangeNotification)) { _ in dropWhileComposing() }
+                .onChange(of: composing, dropWhileComposing)
                 .onChange(of: suggestion, dropWhileComposing)
             Button("Dictate", systemImage: "mic") {
                 NSApp.sendAction(Selector(("startDictation:")), to: nil, from: nil)
@@ -265,28 +262,22 @@ struct ChatView: View {
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.composer).stroke(agent.accent.opacity(Theme.Tint.composerBorder)))
     }
 
-    /// An accent or dictation in progress is not in `draft` yet.
     private func dropWhileComposing() {
-        if focused, suggestion != nil, let editor = NSApp.keyWindow?.firstResponder as? NSTextView,
-           editor.isFieldEditor, editor.hasMarkedText() { suggestion = nil }
+        if composing { suggestion = nil }
     }
 
-    /// Types the suggestion, so the cursor is at its end and Undo works.
-    private func acceptSuggestion(_ key: KeyPress) -> KeyPress.Result {
-        guard key.modifiers.isDisjoint(with: [.command, .option, .control, .shift]), let suggestion,
-              let editor = NSApp.keyWindow?.firstResponder as? NSTextView, editor.isFieldEditor else { return .ignored }
-        editor.insertText(suggestion, replacementRange: editor.selectedRange())
-        return .handled
+    private func pressReturn() {
+        if !answerCard(allow: true) { send() }
     }
 
-    /// Return allows and Esc denies, but only from the empty message box.
-    private func answerCard(_ key: KeyPress) -> KeyPress.Result {
-        guard active, draft.isEmpty, key.modifiers.isDisjoint(with: [.command, .option, .control, .shift]),
-              let request = chat.approvals.first, !request.isQuestion,
-              let editor = NSApp.keyWindow?.firstResponder as? NSTextView, editor.isFieldEditor,
-              editor.string.isEmpty, !editor.hasMarkedText() else { return .ignored }
-        if key.key == .return { chat.allow(request, always: false, answers: nil) } else { chat.deny(request) }
-        return .handled
+    /// Return allows and Esc denies, but only from the empty message box. A held
+    /// key repeats, which does not count.
+    private func answerCard(allow: Bool) -> Bool {
+        guard active, draft.isEmpty, let request = chat.approvals.first, !request.isQuestion,
+              let key = NSApp.currentEvent, key.type == .keyDown, !key.isARepeat, [36, 53].contains(key.keyCode),
+              key.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift]) else { return false }
+        if allow { chat.allow(request, always: false, answers: nil) } else { chat.deny(request) }
+        return true
     }
 
     private func send() {

@@ -147,8 +147,8 @@ final class CodexChat: AgentChat {
         return deliver(text)
     }
 
-    private func deliver(_ text: String, skip: Bool = false) -> Bool {
-        let item = ChatItem(kind: .user, text: text)
+    private func deliver(_ text: String, skip: Bool = false, isAnswer: Bool = false) -> Bool {
+        let item = ChatItem(kind: .user, text: text, isAnswer: isAnswer)
         items.append(item)
         outbox.append(Message(id: item.id, text: text, skip: skip))
         updateBusy()
@@ -209,10 +209,10 @@ final class CodexChat: AgentChat {
     private func reply(to ask: Ask, _ text: String, skip: Bool = false, result: [String: Any]?) {
         close { $0.card.id == ask.card.id }
         if let number = ask.number {
-            items.append(ChatItem(kind: .user, text: text))
+            items.append(ChatItem(kind: .user, text: text, isAnswer: true))
             respond(number, result)
         } else {
-            _ = deliver(text, skip: skip)
+            _ = deliver(text, skip: skip, isAnswer: true)
         }
     }
 
