@@ -244,6 +244,11 @@ final class ComposerModel {
 
     func selectModel(_ id: String?) {
         model = id
+        if !agent.isPreview { store.recordModel(id, for: agent) }
+        dropUnsupportedEffort()
+    }
+
+    private func dropUnsupportedEffort() {
         let efforts = availableEfforts
         if let effort, selectedModel != nil || !efforts.isEmpty, !efforts.contains(where: { $0.id == effort }) {
             // Incompatible: fall back to the model's documented default.
@@ -254,11 +259,18 @@ final class ComposerModel {
 
     func selectEffort(_ id: String?) { effort = id }
 
-    /// project-specific → last-used for agent → agent's own default.
+    /// The model picked last for the account, and the effort last used here.
     private func applyPreferences() {
         let pref = store.preference(for: agent, project: project?.path)
-        model = pref?.model
-        effort = pref?.effort
+        model = pref.model
+        effort = pref.effort
+        dropLeftoverEffort()
+    }
+
+    /// The model belongs to the account and the effort to the project, so they
+    /// may not fit. The built-in list does not know the real efforts.
+    private func dropLeftoverEffort() {
+        if let catalog, catalog.source != .documented { dropUnsupportedEffort() }
     }
 
     // MARK: Catalogs
@@ -267,6 +279,7 @@ final class ComposerModel {
         if catalogs[agent] == nil {
             if let cached = CatalogCache.load(agent) {
                 catalogs[agent] = cached
+                if agent == self.agent { dropLeftoverEffort() }
             } else if let fallback = Providers.provider(for: agent.provider).fallbackCatalog(for: agent) {
                 catalogs[agent] = fallback
             }
@@ -283,9 +296,13 @@ final class ComposerModel {
                 let fresh = try await provider.discover(for: agent)
                 CatalogCache.store(fresh, for: agent)
                 guard let self else { return }
+                self.store.pinModel(for: agent, in: fresh)
                 withMotion(Theme.Motion.quick) {
                     self.catalogs[agent] = fresh
                     self.catalogStatus[agent] = .ready
+                    guard agent == self.agent, !agent.isPreview else { return }
+                    self.model = self.model.map(fresh.exactID)
+                    self.dropLeftoverEffort()
                 }
             } catch {
                 guard let self else { return }

@@ -116,7 +116,8 @@ own configuration applies. The launcher never writes to agent settings.
 - recent projects (up to 10)
 - favorites
 - last agent, overall and per project
-- the last model and effort per agent, and per project+agent
+- the model picked last per agent, for all new chats in every project
+- the last effort per agent, and per project+agent
 - the zoom of the whole app, in percent
 
 It never holds prompt text. Unsent text of the desktop app is in `drafts.json`.

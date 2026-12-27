@@ -32,9 +32,9 @@ enum TerminalComposer {
         project = options.project ?? defaultProject()
         applyPreferences()
         if let m = options.model { model = m }
-        if let e = options.effort { effort = e }
         if let p = options.prompt { prompt = p }
         await loadCatalog()
+        if let e = options.effort { effort = e }
 
         if options.yes { await start(newTab: options.tab) }
         guard isatty(0) == 1 else { fail("agentpier needs an interactive terminal (or pass --yes with --agent/--project).") }
@@ -102,23 +102,36 @@ enum TerminalComposer {
 
     private static func applyPreferences() {
         let pref = store.preference(for: agent, project: project)
-        model = pref?.model
-        effort = pref?.effort
+        model = pref.model
+        effort = pref.effort
     }
 
     private static func loadCatalog() async {
-        guard catalogs[agent] == nil else { return }
+        guard catalogs[agent] == nil else { return dropUnsupportedEffort() }
         if let known = CatalogCache.load(agent) ?? Providers.provider(for: agent.provider).fallbackCatalog(for: agent) {
             catalogs[agent] = known
+            dropUnsupportedEffort()
         } else {
             await refreshCatalog()
         }
+    }
+
+    /// The model belongs to the account and the effort to the project, so they may not fit.
+    private static func dropUnsupportedEffort() {
+        guard let effort, let catalog, catalog.source != .documented,
+              catalog.model(model) != nil || !availableEfforts.isEmpty,
+              !availableEfforts.contains(where: { $0.id == effort }) else { return }
+        self.effort = nil
+        print(dim("Effort reset: not supported by this model."))
     }
 
     private static func refreshCatalog() async {
         guard let live = try? await Providers.provider(for: agent.provider).discover(for: agent) else { return }
         CatalogCache.store(live, for: agent)
         catalogs[agent] = live
+        store.pinModel(for: agent, in: live)
+        model = model.map(live.exactID)
+        dropUnsupportedEffort()
     }
 
     private static var catalog: ModelCatalog? { catalogs[agent] }
@@ -204,23 +217,27 @@ enum TerminalComposer {
         project = chosen
         store.addRecent(chosen)
         applyPreferences()
+        dropUnsupportedEffort()
     }
 
     private static func chooseModel() async {
         if catalog?.source != .live {
             print(dim("Getting the current models…"))
             await refreshCatalog()
+            switch catalog?.source {
+            case .cached: print(warn("Couldn't refresh. This list may be outdated."))
+            case .documented: print(warn("Couldn't get the model list, so each name runs the latest version."))
+            default: break
+            }
         }
         guard let catalog else { print(warn("No model list available; using the agent's default.")); return }
         var rows = [("Default", "the account's own setting")]
         rows += catalog.models.map { ($0.displayName, $0.detail) }
-        let current = model.flatMap { id in catalog.models.firstIndex { $0.id == id }.map { $0 + 1 } } ?? 0
+        let current = catalog.model(model).flatMap { chosen in catalog.models.firstIndex { $0.id == chosen.id }.map { $0 + 1 } } ?? 0
         guard let i = menu("Model", rows, current: current) else { return }
         model = i == 0 ? nil : catalog.models[i - 1].id
-        if let effort, catalog.model(model) != nil || !availableEfforts.isEmpty, !availableEfforts.contains(where: { $0.id == effort }) {
-            self.effort = nil
-            print(dim("Effort reset: not supported by this model."))
-        }
+        store.recordModel(model, for: agent)
+        dropUnsupportedEffort()
     }
 
     private static func chooseEffort() async {

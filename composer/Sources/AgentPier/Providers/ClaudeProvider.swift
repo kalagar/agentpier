@@ -7,8 +7,9 @@ struct ClaudeProvider: ModelProvider {
     let kind: ProviderKind = .claude
 
     /// Shown only until the first reply. Each alias runs the latest model of
-    /// its family, so no version is named.
-    static let aliases = [("opus", "Opus"), ("fable", "Fable"), ("sonnet", "Sonnet"), ("haiku", "Haiku")]
+    /// its family, so no version is named. In the order of the reply, so that no
+    /// row moves under the pointer.
+    static let aliases = [("opus", "Opus"), ("sonnet", "Sonnet"), ("fable", "Fable"), ("haiku", "Haiku")]
     static let documentedEfforts = ["low", "medium", "high", "xhigh", "max"]
 
     func discover(for agent: AgentID) async throws -> ModelCatalog {
@@ -45,15 +46,17 @@ struct ClaudeProvider: ModelProvider {
         let standard = entries.first { $0["value"] as? String == "default" }
         let standardID = standard?["resolvedModel"] as? String
         var models = entries.compactMap { entry -> ModelOption? in
-            guard let id = entry["value"] as? String, id != "default" else { return nil }
+            guard let value = entry["value"] as? String, value != "default" else { return nil }
+            var id = entry["resolvedModel"] as? String ?? value
+            if value.hasSuffix("[1m]"), !id.hasSuffix("[1m]") { id += "[1m]" }
             return ModelOption(id: id, displayName: entry["displayName"] as? String ?? id,
                                detail: entry["description"] as? String ?? "", efforts: efforts(entry),
                                defaultEffort: nil, isProviderDefault: false,
-                               resolvedID: entry["resolvedModel"] as? String,
+                               alias: value == id ? nil : value,
                                isOlder: entry["overflow"] as? Bool)
         }
         guard !models.isEmpty else { return nil }
-        if let standardID, let index = models.firstIndex(where: { $0.resolvedID == standardID }) {
+        if let standardID, let index = models.firstIndex(where: { $0.id == standardID }) {
             models[index].isProviderDefault = true
         }
         return ModelCatalog(provider: .claude, models: models, fetchedAt: Date(), source: .live,

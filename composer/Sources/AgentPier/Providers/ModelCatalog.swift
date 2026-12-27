@@ -16,8 +16,9 @@ struct ModelOption: Codable, Hashable, Identifiable, Sendable {
     var efforts: [EffortOption]
     var defaultEffort: String?
     var isProviderDefault: Bool
-    /// The full name an alias stands for right now, e.g. "claude-opus-5-6".
-    var resolvedID: String? = nil
+    /// The family name that runs this version right now, e.g. "opus". It moves
+    /// on with each release, so a choice is saved as `id`.
+    var alias: String? = nil
     /// A previous version, listed apart from the current ones.
     var isOlder: Bool? = nil
 }
@@ -42,11 +43,21 @@ struct ModelCatalog: Codable, Sendable {
 
     func model(_ id: String?) -> ModelOption? {
         guard let id else { return nil }
-        if let match = models.first(where: { $0.id == id }) ?? models.first(where: { $0.resolvedID == id }) { return match }
+        if let match = models.first(where: { $0.id == id }) ?? models.first(where: { $0.alias == id }) { return match }
         // Claude's long context is a suffix on any model: `opus[1m]`.
         guard id.hasSuffix("[1m]"), var match = model(String(id.dropLast(4))) else { return nil }
         match.displayName += " (1M)"
         return match
+    }
+
+    /// The exact version behind a family name; any other name stays.
+    func exactID(_ id: String) -> String {
+        let suffix = id.hasSuffix("[1m]") ? "[1m]" : ""
+        let name = String(id.dropLast(suffix.count))
+        guard let match = models.first(where: { $0.alias == id }) else {
+            return models.first { $0.alias == name }.map { $0.id + suffix } ?? id
+        }
+        return match.id
     }
 }
 

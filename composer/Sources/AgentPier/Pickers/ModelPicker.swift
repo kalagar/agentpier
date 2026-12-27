@@ -13,6 +13,7 @@ struct ModelPicker: View {
         let older = showsOlder ? models.filter { $0.isOlder == true } : []
         return [nil] + (models.filter { $0.isOlder != true } + older).map { Optional($0) }
     }
+    private var selectedID: String? { model.selectedModel?.id ?? model.model }
     private var hasOlder: Bool { model.catalog?.models.contains { $0.isOlder == true } == true }
     /// The "Older versions" row follows the models while they are hidden.
     private var rowCount: Int { entries.count + (hasOlder && !showsOlder ? 1 : 0) }
@@ -20,6 +21,11 @@ struct ModelPicker: View {
     var body: some View {
         ScrollViewReader { proxy in
             list.onChange(of: highlighted) { proxy.scrollTo(highlighted) }
+                // A new list may have another order: the highlight stays on its model.
+                .onChange(of: entries.map { $0?.id }) { old, new in
+                    guard old.indices.contains(highlighted), let id = old[highlighted] else { return }
+                    highlighted = new.firstIndex(of: model.catalog?.model(id)?.id ?? id) ?? 0
+                }
         }
     }
 
@@ -57,7 +63,7 @@ struct ModelPicker: View {
                                 onClose: { model.popover = nil })
         .onAppear {
             showsOlder = model.selectedModel?.isOlder == true
-            highlighted = entries.firstIndex { $0?.id == model.model } ?? 0
+            highlighted = entries.firstIndex { $0?.id == selectedID } ?? 0
             focused = true
         }
     }
@@ -71,7 +77,7 @@ struct ModelPicker: View {
         return PickerRowView(title: title, subtitle: subtitle,
                              tag: option?.isProviderDefault == true ? "Recommended" : nil,
                              tagColor: Theme.Palette.success.opacity(0.85),
-                             isSelected: option?.id == model.model,
+                             isSelected: option?.id == selectedID,
                              isHighlighted: index == highlighted) {
             if index < 9 {
                 Text("\(index + 1)")
@@ -138,6 +144,10 @@ struct ModelPicker: View {
         if model.agent.isPreview { return ("info.circle", Theme.Palette.textMuted, CopilotProvider.notConnected) }
         switch model.status {
         case .failed(let reason):
+            if catalog?.source == .documented {
+                return ("exclamationmark.triangle", Theme.Palette.warning,
+                        "Couldn't get the model list, so each name runs the latest version. \(reason)")
+            }
             if catalog != nil {
                 return ("exclamationmark.triangle", Theme.Palette.warning,
                         "Couldn't refresh — list from \(age) may be outdated. \(reason)")
