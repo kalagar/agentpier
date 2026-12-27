@@ -23,6 +23,21 @@ struct PreferencesData: Codable {
     var projectPreferences: [String: LaunchPreference] = [:]
     /// Last account used per project. Optional, so files from before it still decode.
     var projectAgents: [String: AgentID]?
+    /// Size of the whole app. Optional, so files from before it still decode.
+    var zoom: SavedZoom?
+}
+
+/// Percent. Anything but a number is read as nil instead of failing, which
+/// would lose the rest of the file.
+struct SavedZoom: Codable {
+    var percent: Double?
+
+    init(percent: Double) { self.percent = percent }
+    init(from decoder: Decoder) { percent = try? decoder.singleValueContainer().decode(Double.self) }
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(percent)
+    }
 }
 
 /// Launcher-only state, stored in its own file. Never touches agent settings
@@ -78,6 +93,10 @@ final class PreferencesStore {
             data.lastProjectPath = project
             Self.touchRecent(project, in: &data)
         }
+    }
+
+    func recordZoom(_ percent: Int) {
+        update { $0.zoom = SavedZoom(percent: Double(percent)) }
     }
 
     // MARK: Projects

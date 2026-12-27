@@ -327,9 +327,15 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
 
     @objc func toggleSidePanel() { panel.shown.toggle() }
 
+    /// For a new window: as large as its content at the current zoom, if the screen has the room.
+    private static func rect(width: CGFloat, height: CGFloat) -> NSRect {
+        let scale = max(1, Zoom.shared.scale), screen = NSScreen.main?.visibleFrame.size ?? NSSize(width: width, height: height)
+        return NSRect(x: 0, y: 0, width: min(width * scale, screen.width), height: min(height * scale, screen.height - 40))
+    }
+
     @objc func showSettings() {
         if let settingsWindow { settingsWindow.makeKeyAndOrderFront(nil); return }
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 360),
+        let w = NSWindow(contentRect: Self.rect(width: 560, height: 360),
                          styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         w.title = "Settings"
         w.isReleasedWhenClosed = false
@@ -347,7 +353,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         // `-l` loads the login profile so Homebrew/npm paths are found when the
         // app was started from Finder.
         let terminal = TerminalProcess(executable: "/bin/zsh", args: ["-l", script.path], directory: NSHomeDirectory())
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 440),
+        let w = NSWindow(contentRect: Self.rect(width: 720, height: 440),
                          styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         w.title = "Sign in to \(agent.label)"
         w.isReleasedWhenClosed = false
@@ -422,7 +428,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v"),
             NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"),
         ])
-        add("View", [item("Toggle Terminal Panel", #selector(toggleSidePanel), "j")])
+        add("View", [item("Toggle Terminal Panel", #selector(toggleSidePanel), "j"), .separator()] + ZoomMenu.shared.items)
         add("Window", [NSMenuItem(title: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "W")])
         return main
     }

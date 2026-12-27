@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.appearance = NSAppearance(named: .darkAqua)
+        Zoom.watchKeys()
         if Self.standalone {
             workspace = WorkspaceController()
             workspace?.start()
@@ -120,6 +121,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editItem.submenu = edit
         main.addItem(editItem)
+
+        let viewItem = NSMenuItem()
+        let view = NSMenu(title: "View")
+        ZoomMenu.shared.items.forEach(view.addItem)
+        viewItem.submenu = view
+        main.addItem(viewItem)
 
         let windowItem = NSMenuItem()
         let windowMenu = NSMenu(title: "Window")

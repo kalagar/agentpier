@@ -32,7 +32,7 @@ struct ProjectPicker: View {
                 Text(model.projectSearch.isEmpty ? "No recent projects yet." : "No matching projects.")
                     .font(Theme.Typeface.caption)
                     .foregroundStyle(Theme.Palette.textMuted)
-                    .padding(10)
+                    .padding(10.zoomed)
             }
             VStack(spacing: 0) {
                 ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
@@ -54,9 +54,9 @@ struct ProjectPicker: View {
             Button { model.browse() } label: {
                 PickerRowView(title: "Browse for folder…") {
                     Image(systemName: "folder.badge.plus")
-                        .font(.system(size: 12))
+                        .font(Theme.font(12))
                         .foregroundStyle(Theme.Palette.textSecondary)
-                        .frame(width: 16)
+                        .frame(width: 16.zoomed)
                 } trailing: {
                     Text("⌘O").font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textMuted)
                 }
@@ -68,9 +68,9 @@ struct ProjectPicker: View {
     }
 
     private var searchField: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 8.zoomed) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 12))
+                .font(Theme.font(12))
                 .foregroundStyle(Theme.Palette.textMuted)
             TextField("Search projects", text: $model.projectSearch)
                 .textFieldStyle(.plain)
@@ -82,8 +82,8 @@ struct ProjectPicker: View {
                                         onSelect: { if $0 < entries.count { choose(entries[$0].project) } },
                                         onClose: { model.popover = nil })
         }
-        .padding(.horizontal, 10)
-        .frame(height: 32)
+        .padding(.horizontal, 10.zoomed)
+        .frame(height: 32.zoomed)
     }
 
     private func choose(_ project: Project) {
@@ -104,21 +104,21 @@ struct ProjectRow: View {
     @State private var hovering = false
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 10.zoomed) {
             Image(systemName: isSelected ? "folder.fill" : "folder")
-                .font(.system(size: 13))
+                .font(Theme.font(13))
                 .foregroundStyle(isSelected ? Theme.Palette.textPrimary : Theme.Palette.textMuted)
-                .frame(width: 18)
+                .frame(width: 18.zoomed)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 2.zoomed) {
+                HStack(spacing: 6.zoomed) {
                     Text(project.name)
                         .font(compact ? Theme.Typeface.control : Theme.Typeface.body)
                         .foregroundStyle(project.exists ? Theme.Palette.textPrimary : Theme.Palette.textMuted)
                         .lineLimit(1)
                     if project.isGitRepository {
                         Image(systemName: "arrow.triangle.branch")
-                            .font(.system(size: 9.5, weight: .medium))
+                            .font(Theme.font(9.5, .medium))
                             .foregroundStyle(Theme.Palette.textMuted)
                             .help("Git repository")
                             .accessibilityLabel("Git repository")
@@ -133,12 +133,12 @@ struct ProjectRow: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: 8.zoomed)
             trailing
                 .transaction { $0.animation = nil }
         }
-        .padding(.horizontal, 10)
-        .frame(height: compact ? 44 : 46)
+        .padding(.horizontal, 10.zoomed)
+        .frame(height: (compact ? 44 : 46).zoomed)
         .background(RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous)
             .fill(isSelected && !compact ? Theme.Palette.elevated
                   : (hovering || isHighlighted ? (compact ? Theme.Palette.rowHighlight : Theme.Palette.hover) : .clear)))
@@ -151,7 +151,7 @@ struct ProjectRow: View {
     }
 
     @ViewBuilder private var trailing: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 4.zoomed) {
             if hovering || isHighlighted {
                 Button(action: onFavorite) {
                     Image(systemName: project.isFavorite ? "star.fill" : "star")
@@ -168,7 +168,7 @@ struct ProjectRow: View {
             } else {
                 if project.isFavorite {
                     Image(systemName: "star.fill")
-                        .font(.system(size: 10))
+                        .font(Theme.font(10))
                         .foregroundStyle(Theme.Palette.warning.opacity(0.8))
                         .accessibilityLabel("Favorite")
                 }

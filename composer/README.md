@@ -105,6 +105,7 @@ own configuration applies. The launcher never writes to agent settings.
 - favorites
 - last agent, overall and per project
 - the last model and effort per agent, and per project+agent
+- the zoom of the whole app, in percent
 
 It never holds prompt text. Unsent text of the desktop app is in `drafts.json`.
 
@@ -129,6 +130,7 @@ This installs `~/Applications/AgentPier.app` and
 | ⌘F | Search projects |
 | ⌘1 / ⌘2 / ⌘3 | Claude 5X / Claude 10X / Codex |
 | ⇧⌘M · ⇧⌘E · ⇧⌘A | Model · effort · agent dropdowns |
+| ⌘+ · ⌘− · ⌘0 | Zoom in · out · back to 100%, also in the desktop app |
 | ↑ ↓ ↩ 1–9 | Navigate and choose in dropdowns |
 | Tab | Move focus out of the prompt |
 

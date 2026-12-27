@@ -108,6 +108,8 @@ struct SuggestionMenu: View {
     let agent: AgentID
     let directory: String?
     let focused: Bool
+    /// The most the list may take.
+    var maxHeight: CGFloat = .infinity
 
     @State private var all: [Suggestion] = []
     @State private var selected = 0
@@ -149,7 +151,7 @@ struct SuggestionMenu: View {
                             }
                             .lineLimit(1)
                             .padding(.horizontal, Theme.Space.sm)
-                            .frame(height: 28)
+                            .frame(height: 28.zoomed)
                             .background(index == selected ? Theme.Palette.selection : .clear,
                                         in: RoundedRectangle(cornerRadius: Theme.Radius.control))
                             .contentShape(Rectangle())
@@ -159,9 +161,9 @@ struct SuggestionMenu: View {
                         .id(item.id)
                     }
                 }
-                .padding(4)
+                .padding(4.zoomed)
             }
-            .frame(height: min(CGFloat(items.count) * 28 + 8, 232))
+            .frame(height: min((CGFloat(items.count) * 28 + 8).zoomed, 232.zoomed, maxHeight))
             .onChange(of: selected) {
                 if items.indices.contains(selected) { proxy.scrollTo(items[selected].id) }
             }

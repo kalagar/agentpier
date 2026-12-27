@@ -11,7 +11,7 @@ struct ComposerView: View {
                 VStack(spacing: 0) {
                     Color.clear.frame(minHeight: Theme.Space.xl, maxHeight: .infinity)
                     WelcomeHeader(agent: model.agent)
-                        .padding(.bottom, 27)
+                        .padding(.bottom, 27.zoomed)
                     ComposerCard(model: model, dropTargeted: dropTargeted)
                     // As high as the space above, so a note does not move the message box.
                     VStack(spacing: 0) {
@@ -24,10 +24,10 @@ struct ComposerView: View {
                     .frame(maxHeight: .infinity)
                     KeyboardHints(showsProjects: !model.hasFixedProject)
                         .padding(.top, Theme.Space.xs)
-                        .padding(.bottom, 21)
+                        .padding(.bottom, 21.zoomed)
                 }
                 .frame(maxWidth: model.hasFixedProject ? Theme.contentWidth : Theme.launcherWidth)
-                .padding(.horizontal, geo.size.width < 720 ? Theme.Space.lg : Theme.Space.xxl)
+                .padding(.horizontal, geo.size.width < 720.zoomed ? Theme.Space.lg : Theme.Space.xxl)
                 .frame(maxWidth: .infinity, minHeight: geo.size.height)
             }
             .scrollIndicators(.automatic)
@@ -50,6 +50,7 @@ struct ComposerView: View {
             return true
         }
         .preferredColorScheme(.dark)
+        .zoomedDefaults()
     }
 }
 
@@ -66,7 +67,8 @@ private struct DropdownHost: View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
                 if let kind = model.popover, let anchor = anchors[kind] {
-                    let rect = geo[anchor]
+                    // The control itself may be scrolled out of view.
+                    let rect = geo[anchor].clamped(to: geo.size.height)
                     Color.black.opacity(0.001)
                         .contentShape(Rectangle())
                         .onTapGesture { model.popover = nil }
@@ -83,10 +85,10 @@ private struct DropdownHost: View {
 
     private func width(_ kind: PopoverKind) -> CGFloat {
         switch kind {
-        case .project: return 380
-        case .agent: return 290
-        case .model: return 340
-        case .effort: return 340
+        case .project: return 380.zoomed
+        case .agent: return 290.zoomed
+        case .model: return 340.zoomed
+        case .effort: return 340.zoomed
         }
     }
 
@@ -100,8 +102,8 @@ private struct DropdownHost: View {
     }
 
     private func panel(_ kind: PopoverKind, rect: CGRect, size: CGSize) -> some View {
-        let w = width(kind)
         let margin: CGFloat = 10
+        let w = min(width(kind), size.width - 2 * margin)
         let x = max(min(rect.minX, size.width - w - margin), margin)
         let below = size.height - rect.maxY - 6 - margin
         let above = rect.minY - 6 - margin
@@ -116,6 +118,13 @@ private struct DropdownHost: View {
     }
 }
 
+private extension CGRect {
+    func clamped(to height: CGFloat) -> CGRect {
+        let top = min(max(minY, 0), height), bottom = min(max(maxY, 0), height)
+        return CGRect(x: minX, y: top, width: width, height: bottom - top)
+    }
+}
+
 // MARK: Welcome
 
 /// The soft light behind a new chat, a little above its middle.
@@ -124,8 +133,8 @@ private struct ProviderGlow: View {
 
     var body: some View {
         EllipticalGradient(colors: [color.opacity(Theme.Tint.glow), color.opacity(0)])
-            .frame(width: 950, height: 800)
-            .offset(y: -20)
+            .frame(width: 950.zoomed, height: 800.zoomed)
+            .offset(y: -20.zoomed)
             .accessibilityHidden(true)
     }
 }
@@ -134,7 +143,7 @@ private struct WelcomeHeader: View {
     let agent: AgentID
 
     var body: some View {
-        VStack(spacing: 21) {
+        VStack(spacing: 21.zoomed) {
             BrandGlyph(mark: agent.mark, color: agent.accent, size: 40)
                 .id(agent.mark)
                 .transition(.opacity.combined(with: .scale(scale: 0.92)))
@@ -173,23 +182,24 @@ private struct ComposerCard: View {
                 PromptEditor(text: $model.prompt,
                              height: $editorHeight,
                              isFocused: $focused,
+                             scale: Zoom.shared.scale,
                              accent: NSColor(model.agent.accent),
                              focusToken: model.promptFocusToken,
                              onSubmit: { model.start() },
                              onCancel: { model.cancel() })
-                    .frame(height: min(max(editorHeight, minEditorHeight), maxEditorHeight))
+                    .frame(height: min(max(editorHeight, minEditorHeight.zoomed), maxEditorHeight.zoomed))
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 19)
+            .padding(.horizontal, 18.zoomed)
+            .padding(.top, 19.zoomed)
 
             SuggestionMenu(text: $model.prompt, agent: model.agent,
                            directory: model.project?.path, focused: focused)
-                .padding(.horizontal, 10)
-                .padding(.top, 8)
+                .padding(.horizontal, 10.zoomed)
+                .padding(.top, 8.zoomed)
 
             ComposerToolbar(model: model)
                 .padding(.horizontal, Theme.Space.md)
-                .padding(.top, 4)
+                .padding(.top, 4.zoomed)
                 .padding(.bottom, Theme.Space.md)
         }
         .background(
@@ -206,7 +216,7 @@ private struct ComposerCard: View {
                 Label("Drop a folder to select it", systemImage: "folder.badge.plus")
                     .font(Theme.Typeface.controlMedium)
                     .foregroundStyle(model.agent.accent)
-                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .padding(.horizontal, 14.zoomed).padding(.vertical, 8.zoomed)
                     .background(Capsule().fill(Theme.Palette.popoverBackground))
             }
         }
@@ -225,7 +235,7 @@ private struct ComposerToolbar: View {
     @Bindable var model: ComposerModel
 
     var body: some View {
-        WrappingRow {
+        WrappingRow(spacing: 9.zoomed) {
             if !model.hasFixedProject {
                 chip(.project, model.project?.name ?? "Select folder", missing: model.project == nil)
                     .help(model.project?.abbreviatedPath ?? "Choose the project folder (⌘F)")
@@ -239,7 +249,7 @@ private struct ComposerToolbar: View {
                 .help("Model (⇧⌘M)")
                 .accessibilityLabel("Model: \(model.modelChipLabel)")
             effortChip
-            HStack(spacing: 6) {
+            HStack(spacing: 6.zoomed) {
                 MicButton(model: model)
                 SendButton(model: model)
             }
@@ -255,9 +265,9 @@ private struct ComposerToolbar: View {
                     .foregroundStyle(missing ? model.agent.accent : Theme.Palette.textPrimary)
                 if warning {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 9)).foregroundStyle(Theme.Palette.warning)
+                        .font(Theme.font(9)).foregroundStyle(Theme.Palette.warning)
                 }
-                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+                Image(systemName: "chevron.down").font(Theme.font(9, .semibold))
             }
         }
         .buttonStyle(ChipButtonStyle(isActive: model.popover == kind))
@@ -267,7 +277,7 @@ private struct ComposerToolbar: View {
     private var effortChip: some View {
         Button { model.toggle(.effort) } label: {
             HStack(spacing: Theme.Space.xs) {
-                Image(systemName: "bolt").font(.system(size: 11))
+                Image(systemName: "bolt").font(Theme.font(11))
                 Text(model.effortChipLabel == "Default effort" ? model.effortChipLabel : "\(model.effortChipLabel) effort")
                     .lineLimit(1)
             }
@@ -285,9 +295,9 @@ private struct MicButton: View {
     var body: some View {
         Button { model.toggleDictation() } label: {
             Image(systemName: "mic")
-                .font(.system(size: 17))
+                .font(Theme.font(17))
                 .foregroundStyle(Theme.Palette.textSecondary)
-                .frame(width: 36, height: 36)
+                .frame(width: 36.zoomed, height: 36.zoomed)
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressScaleStyle())
@@ -311,14 +321,14 @@ private struct SendButton: View {
                     .fill(ready ? model.agent.accent : Theme.Palette.popoverBackground)
                     .brightness(hovering && ready ? 0.06 : 0)
                 if model.isLaunching {
-                    ProgressView().controlSize(.small).tint(model.agent.onAccent)
+                    ProgressView().controlSize(.small).tint(model.agent.onAccent).zoomedControl()
                 } else {
                     Image(systemName: "arrow.up")
-                        .font(.system(size: 16, weight: .medium))
+                        .font(Theme.font(16, .medium))
                         .foregroundStyle(ready ? model.agent.onAccent : Theme.Palette.textMuted)
                 }
             }
-            .frame(width: 36, height: 36)
+            .frame(width: 36.zoomed, height: 36.zoomed)
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.send))
         }
         .buttonStyle(PressScaleStyle())
@@ -345,7 +355,7 @@ private struct StatusLine: View {
     @Bindable var model: ComposerModel
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 6.zoomed) {
             if let error = model.errorMessage {
                 Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Theme.Palette.error)
                 Text(error).foregroundStyle(Theme.Palette.error)
@@ -360,8 +370,8 @@ private struct StatusLine: View {
         }
         .font(Theme.Typeface.secondary)
         .foregroundStyle(Theme.Palette.textSecondary)
-        .padding(.horizontal, 6)
-        .padding(.top, 10)
+        .padding(.horizontal, 6.zoomed)
+        .padding(.top, 10.zoomed)
         .fixedSize(horizontal: false, vertical: true)
         .textSelection(.enabled)
         .accessibilityElement(children: .combine)
@@ -380,7 +390,7 @@ private struct RecentProjectsView: View {
         let all = recents + favorites
         let visible = model.showAllRecents ? all : Array(all.prefix(collapsedCount))
 
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 2.zoomed) {
             HStack {
                 Text("Recent projects")
                     .font(Theme.Typeface.sectionLabel)
@@ -393,15 +403,15 @@ private struct RecentProjectsView: View {
                 .buttonStyle(QuietButtonStyle())
                 .help("Choose any folder (⌘O)")
             }
-            .padding(.horizontal, 10)
-            .padding(.bottom, 4)
+            .padding(.horizontal, 10.zoomed)
+            .padding(.bottom, 4.zoomed)
 
             if all.isEmpty {
                 Text("Projects you open appear here. Browse or drop a folder onto the window.")
                     .font(Theme.Typeface.secondary)
                     .foregroundStyle(Theme.Palette.textMuted)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
+                    .padding(.horizontal, 10.zoomed)
+                    .padding(.vertical, 8.zoomed)
             }
 
             ForEach(visible) { project in
@@ -423,8 +433,8 @@ private struct RecentProjectsView: View {
                     Text(model.showAllRecents ? "Show fewer" : "Show all \(all.count)")
                 }
                 .buttonStyle(QuietButtonStyle())
-                .padding(.leading, 4)
-                .padding(.top, 2)
+                .padding(.leading, 4.zoomed)
+                .padding(.top, 2.zoomed)
             }
         }
     }
@@ -434,14 +444,21 @@ private struct KeyboardHints: View {
     let showsProjects: Bool
 
     var body: some View {
-        HStack(spacing: Theme.Space.lg) {
-            KeyHint(keys: "⌘ ↩", label: "Start")
-            if showsProjects {
-                KeyHint(keys: "⌘ O", label: "Browse")
-                KeyHint(keys: "⌘ F", label: "Projects")
-                KeyHint(keys: AgentID.shortcutRange, label: "Agent")
-            }
-            KeyHint(keys: "esc", label: "Close")
+        // Below each other where one line would be cut.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Theme.Space.lg) { hints }
+            VStack(spacing: Theme.Space.xs) { hints }
         }
+    }
+
+    @ViewBuilder private var hints: some View {
+        KeyHint(keys: "⌘ ↩", label: "Start")
+        if showsProjects {
+            KeyHint(keys: "⌘ O", label: "Browse")
+            KeyHint(keys: "⌘ F", label: "Projects")
+            KeyHint(keys: AgentID.shortcutRange, label: "Agent")
+        }
+        KeyHint(keys: "⌘ + / ⌘ −", label: "Zoom")
+        KeyHint(keys: "esc", label: "Close")
     }
 }

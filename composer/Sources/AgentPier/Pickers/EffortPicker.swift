@@ -18,7 +18,7 @@ struct EffortPicker: View {
                                               : "No effort levels reported for this model.")
                     .font(Theme.Typeface.caption)
                     .foregroundStyle(Theme.Palette.textMuted)
-                    .padding(10)
+                    .padding(10.zoomed)
             }
             ForEach(Array(entries.enumerated()), id: \.offset) { index, option in
                 if index == levels.count + 1, !modes.isEmpty {
@@ -49,8 +49,8 @@ struct EffortPicker: View {
                       isSelected: option?.id == model.effort,
                       isHighlighted: index == highlighted) {
             if option?.isSpecialMode == true {
-                Image(systemName: "infinity").font(.system(size: 11)).foregroundStyle(Theme.Palette.textSecondary)
-                    .frame(width: 18)
+                Image(systemName: "infinity").font(Theme.font(11)).foregroundStyle(Theme.Palette.textSecondary)
+                    .frame(width: 18.zoomed)
             } else {
                 EffortMeter(level: EffortMeter.level(for: option?.id))
             }

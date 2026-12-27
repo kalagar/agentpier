@@ -7,6 +7,7 @@ struct PromptEditor: NSViewRepresentable {
     @Binding var text: String
     @Binding var height: CGFloat
     @Binding var isFocused: Bool
+    var scale: CGFloat
     var accent: NSColor
     var focusToken: Int
     var onSubmit: () -> Void
@@ -23,7 +24,6 @@ struct PromptEditor: NSViewRepresentable {
         textView.isAutomaticQuoteSubstitutionEnabled = false
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isAutomaticTextReplacementEnabled = false
-        textView.font = Theme.Typeface.prompt
         textView.textColor = NSColor(Theme.Palette.textPrimary)
         textView.insertionPointColor = accent
         textView.drawsBackground = false
@@ -34,12 +34,6 @@ struct PromptEditor: NSViewRepresentable {
         textView.isHorizontallyResizable = false
         textView.autoresizingMask = [.width]
         textView.selectedTextAttributes = [.backgroundColor: NSColor(Theme.Palette.selection)]
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = 3
-        textView.defaultParagraphStyle = paragraph
-        textView.typingAttributes = [.font: Theme.Typeface.prompt,
-                                     .foregroundColor: NSColor(Theme.Palette.textPrimary),
-                                     .paragraphStyle: paragraph]
         textView.setAccessibilityLabel("Prompt")
         textView.setAccessibilityHelp("Optional initial prompt. Command-Return starts the session.")
         textView.onSubmit = { context.coordinator.parent.onSubmit() }
@@ -48,6 +42,7 @@ struct PromptEditor: NSViewRepresentable {
             DispatchQueue.main.async { context.coordinator.parent.isFocused = focused }
         }
         textView.string = text
+        context.coordinator.applyScale(to: textView)
 
         let scroll = NSScrollView()
         scroll.drawsBackground = false
@@ -69,8 +64,13 @@ struct PromptEditor: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         context.coordinator.parent = self
         guard let textView = context.coordinator.textView else { return }
-        if textView.string != text {
+        // An accent in progress is not in `text` yet and must not be reset.
+        if textView.string != text, !textView.hasMarkedText() {
             textView.string = text
+            context.coordinator.recalculateHeight()
+        }
+        if context.coordinator.scale != scale {
+            context.coordinator.applyScale(to: textView)
             context.coordinator.recalculateHeight()
         }
         textView.insertionPointColor = accent
@@ -84,10 +84,24 @@ struct PromptEditor: NSViewRepresentable {
         var parent: PromptEditor
         weak var textView: PromptTextView?
         var lastFocusToken: Int
+        private(set) var scale: CGFloat = 0
 
         init(_ parent: PromptEditor) {
             self.parent = parent
             self.lastFocusToken = parent.focusToken
+        }
+
+        /// Changes only how the text looks: the cursor, the selection and an
+        /// accent in progress stay.
+        func applyScale(to textView: NSTextView) {
+            scale = parent.scale
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.lineSpacing = 3 * scale
+            let style: [NSAttributedString.Key: Any] = [.font: Theme.Typeface.prompt, .paragraphStyle: paragraph]
+            textView.defaultParagraphStyle = paragraph
+            textView.typingAttributes = style.merging([.foregroundColor: NSColor(Theme.Palette.textPrimary)]) { $1 }
+            guard let storage = textView.textStorage else { return }
+            storage.addAttributes(style, range: NSRange(location: 0, length: storage.length))
         }
 
         func textDidChange(_ notification: Notification) {
@@ -101,7 +115,7 @@ struct PromptEditor: NSViewRepresentable {
                   let layout = textView.layoutManager else { return }
             layout.ensureLayout(for: container)
             let used = layout.usedRect(for: container).height
-            let lineHeight = layout.defaultLineHeight(for: Theme.Typeface.prompt) + 3
+            let lineHeight = layout.defaultLineHeight(for: Theme.Typeface.prompt) + 3 * scale
             let measured = max(used, lineHeight).rounded(.up)
             if abs(parent.height - measured) > 0.5 {
                 DispatchQueue.main.async { self.parent.height = measured }

@@ -17,8 +17,8 @@ struct ChipButtonStyle: ButtonStyle {
             .font(Theme.Typeface.bodyMedium)
             // On the stronger tint, the accent would be hard to read.
             .foregroundStyle(isActive || hovering ? Theme.Palette.textPrimary : accent ?? Theme.Palette.textPrimary)
-            .padding(.horizontal, 13)
-            .frame(height: 34)
+            .padding(.horizontal, 13.zoomed)
+            .frame(height: 34.zoomed)
             .background(
                 RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
                     .fill(fill)
@@ -38,9 +38,9 @@ struct IconButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 11.5, weight: .medium))
+            .font(Theme.font(11.5, .medium))
             .foregroundStyle(hovering ? Theme.Palette.textPrimary : tint)
-            .frame(width: 24, height: 24)
+            .frame(width: 24.zoomed, height: 24.zoomed)
             .background(Circle().fill(hovering ? Theme.Palette.hover : .clear))
             .contentShape(Circle())
             .opacity(configuration.isPressed ? 0.7 : 1)
@@ -56,9 +56,9 @@ struct QuietButtonStyle: ButtonStyle {
         configuration.label
             .font(Theme.Typeface.secondary)
             .foregroundStyle(hovering ? Theme.Palette.textPrimary : Theme.Palette.textSecondary)
-            .padding(.horizontal, 8)
-            .frame(height: 24)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+            .padding(.horizontal, 8.zoomed)
+            .frame(height: 24.zoomed)
+            .background(RoundedRectangle(cornerRadius: 6.zoomed, style: .continuous)
                 .fill(hovering ? Theme.Palette.hover : .clear))
             .contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.7 : 1)
@@ -73,9 +73,9 @@ struct SectionLabel: View {
         Text(text)
             .font(Theme.Typeface.sectionLabel)
             .foregroundStyle(Theme.Palette.textMuted)
-            .padding(.horizontal, 10)
-            .padding(.top, 8)
-            .padding(.bottom, 4)
+            .padding(.horizontal, 10.zoomed)
+            .padding(.top, 8.zoomed)
+            .padding(.bottom, 4.zoomed)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
     }
@@ -101,7 +101,8 @@ struct AgentTile: View {
     let agent: AgentID
     var size: CGFloat = 26
     var body: some View {
-        BrandGlyph(mark: agent.mark, color: agent.accent, size: size * 0.6)
+        let glyph = size * 0.6, size = size.zoomed
+        BrandGlyph(mark: agent.mark, color: agent.accent, size: glyph)
             .frame(width: size, height: size)
             .background(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
                 .fill(agent.accent.opacity(0.12)))
@@ -123,17 +124,17 @@ struct PickerRowView<Leading: View, Trailing: View>: View {
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 10.zoomed) {
             leading()
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 2.zoomed) {
+                HStack(spacing: 6.zoomed) {
                     Text(title)
                         .font(Theme.Typeface.control)
                         .foregroundStyle(isEnabled ? Theme.Palette.textPrimary : Theme.Palette.textMuted)
                         .lineLimit(1)
                     if let tag {
                         Text(tag)
-                            .font(.system(size: 10, weight: .medium))
+                            .font(Theme.font(10, .medium))
                             .foregroundStyle(tagColor)
                             .fixedSize()
                     }
@@ -147,16 +148,16 @@ struct PickerRowView<Leading: View, Trailing: View>: View {
                         .help(subtitle)
                 }
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: 8.zoomed)
             trailing()
             Image(systemName: "checkmark")
-                .font(.system(size: 11, weight: .semibold))
+                .font(Theme.font(11, .semibold))
                 .foregroundStyle(Theme.Palette.textPrimary)
                 .opacity(isSelected ? 1 : 0)
-                .frame(width: 14)
+                .frame(width: 14.zoomed)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, subtitle == nil ? 7 : 6)
+        .padding(.horizontal, 10.zoomed)
+        .padding(.vertical, (subtitle == nil ? 7 : 6).zoomed)
         .background(RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous)
             .fill(isHighlighted ? Theme.Palette.rowHighlight : .clear))
         .contentShape(Rectangle())
@@ -231,14 +232,14 @@ struct EffortMeter: View {
     let level: Int
     var tint: Color = Theme.Palette.textSecondary
     var body: some View {
-        HStack(alignment: .bottom, spacing: 2) {
+        HStack(alignment: .bottom, spacing: 2.zoomed) {
             ForEach(0..<5, id: \.self) { i in
-                RoundedRectangle(cornerRadius: 1)
+                RoundedRectangle(cornerRadius: 1.zoomed)
                     .fill(i < level ? tint : Theme.Palette.borderStrong)
-                    .frame(width: 2.5, height: 4 + CGFloat(i) * 2.5)
+                    .frame(width: 2.5.zoomed, height: (4 + CGFloat(i) * 2.5).zoomed)
             }
         }
-        .frame(width: 20, height: 16, alignment: .bottom)
+        .frame(width: 20.zoomed, height: 16.zoomed, alignment: .bottom)
         .accessibilityHidden(true)
     }
 
@@ -257,7 +258,7 @@ struct EffortMeter: View {
 
 struct Divider1: View {
     var body: some View {
-        Rectangle().fill(Theme.Palette.divider).frame(height: 1).padding(.vertical, 4).padding(.horizontal, 6)
+        Rectangle().fill(Theme.Palette.divider).frame(height: 1).padding(.vertical, 4.zoomed).padding(.horizontal, 6.zoomed)
     }
 }
 
@@ -268,7 +269,7 @@ struct PopoverSurface<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     private var stack: some View {
-        VStack(alignment: .leading, spacing: 0, content: content).padding(6)
+        VStack(alignment: .leading, spacing: 0, content: content).padding(6.zoomed)
     }
 
     var body: some View {
@@ -276,7 +277,7 @@ struct PopoverSurface<Content: View>: View {
             stack
             ScrollView(.vertical) { stack }.scrollIndicators(.automatic)
         }
-        .frame(width: width)
+        .frame(maxWidth: width.zoomed) // less where the window is narrower
         .background(RoundedRectangle(cornerRadius: Theme.Radius.popover, style: .continuous)
             .fill(Theme.Palette.popoverBackground))
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.popover, style: .continuous)
