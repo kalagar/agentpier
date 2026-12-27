@@ -1,7 +1,7 @@
 ---
 title: "New chat matches the approved layout"
 ticket: 5
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "3c08ced03f9783bb08546251e7baa7382a236f57"
@@ -47,6 +47,8 @@ The app ran from a scratch copy with a separate home folder. A hook in that copy
 | INV-6 | tab and message box name the account | None | NOT VERIFIED with a live agent |
 | INV-5 | `Composer/ComposerView.swift:29` | `./install.sh --yes --home "$(mktemp -d)"`; launcher with seven recent projects | Installer exit 0. The launcher shows the folder choice and recent projects, and fits its window. Starting a session from it: NOT VERIFIED |
 | OKR-1 | none | Daily tally by Mansour | NOT VERIFIED |
+
+2026-12-27: Mansour tested the installed build by hand, reported that it all works, and had the story marked done. The rows above keep what this build itself verified.
 
 ## Rulings
 
