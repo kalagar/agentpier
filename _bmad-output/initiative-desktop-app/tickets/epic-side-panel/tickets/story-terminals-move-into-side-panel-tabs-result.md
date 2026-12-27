@@ -1,7 +1,7 @@
 ---
 title: "Terminals move into side panel tabs"
 ticket: 1
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "7fdf84d9bf092575393823cd9a0cd35493accd3d"
