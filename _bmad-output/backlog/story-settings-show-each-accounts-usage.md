@@ -59,6 +59,7 @@ Verify: Open Settings and compare the usage of every account with what its own C
 
 - parent — _bmad-output/initiative-desktop-app/initiative-desktop-app.md, section Invariants
 - design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=1-2605 (08 Accounts Settings)
+- design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=35-1997 (08a Accounts Settings / Usage: frame 08 with usage in each account's row)
 - design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag (AgentPier Component Specimen 2, the usage cards at the bottom)
 
 ## Notes
@@ -67,7 +68,7 @@ Verify: Open Settings and compare the usage of every account with what its own C
 - Decision: 2026-12-27 — This is a ticket for the future.
 - Assumption: "Enhanced and improved" means the approved frame 08 plus usage. Mansour named no other improvement.
 - Assumption: "Usage" means the plan limits on the Figma card: 5-hour limit and weekly limit, each with percentage used and reset. Not tokens or cost.
-- Open question: Where does usage go on the settings page? Figma has the usage card as a component, but frame 08 does not show it. Owner: Mansour, in Figma.
-- Open question: How do "loading" and "not available" look? Neither was found in Figma. Owner: Mansour, in Figma.
+- Answered in Figma, 2026-12-27: usage goes in each account's row, and an account without usage says "Usage is not available right now." (frame 08a).
+- Open question: How does "loading" look? Figma does not show it. Owner: Mansour, in Figma.
 - Open question: How can AgentPier read a Claude account's usage without its token (INV-2) and without sending a message? Not investigated.
 - Checked, not tried: the protocol of codex-cli 0.180.0 has the request `account/rateLimits/read`. It returns percentage used, length and reset time per limit.

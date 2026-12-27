@@ -56,12 +56,13 @@ Verify: Add a second Codex account in Settings, sign in, restart AgentPier, and 
 - parent — _bmad-output/initiative-desktop-app/initiative-desktop-app.md, section Invariants
 - related — _bmad-output/initiative-desktop-app/tickets/epic-copilot-accounts/epic-copilot-accounts.md, section Requirements (E06-REQ-02)
 - design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=1-2605 (08 Accounts Settings)
+- design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=35-1724 (08b Accounts Settings / Add Account)
 
 ## Notes
 
 - Source: Mansour, by voice, 2026-12-27: "I don't have option to add a new account", with GitHub Copilot as the example.
 - Assumption: This is for the future, like the other two tickets of the same day.
-- Open question: How does adding an account look? Frame 08 has no button or form for it. Owner: Mansour, in Figma.
+- Answered in Figma, 2026-12-27: an "Add Account" button opens a sheet with provider, name, optional description and folder (frame 08b).
 - Open question: Does an account added here also get a cmux toolbar icon? Today only the installer creates these.
 - Open question: Should Copilot accounts be added here too, instead of only in the installer (E06-REQ-02)? Owner: Mansour, before "Work with Copilot in a tab" starts.
 - Checked: the installer allows at most 2 Claude and 2 Codex accounts; the app reads at most 9 from `~/.config/cmux-kit/accounts.json`, once per launch. This Mac has no such file, so the app shows its three built-in accounts.
