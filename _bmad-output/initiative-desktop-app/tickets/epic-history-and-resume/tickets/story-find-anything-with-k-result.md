@@ -1,7 +1,7 @@
 ---
 title: "Find anything with ⌘K"
 ticket: 2
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "4df298d057c06e286e0e00b8a139c688ddd81a33"
