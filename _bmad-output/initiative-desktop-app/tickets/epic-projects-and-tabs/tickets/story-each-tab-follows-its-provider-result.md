@@ -1,7 +1,7 @@
 ---
 title: "Each tab follows its provider"
 ticket: 6
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "f7b6b3ebcd61b08b2ba9e922bbf4131de737be25"
@@ -49,6 +49,8 @@ baseline_revision: "f7b6b3ebcd61b08b2ba9e922bbf4131de737be25"
 | INV-6 | no change | None | NOT VERIFIED with a live agent |
 | INV-7 | no change | Live restart, a few seconds | Nothing works. One minute: NOT VERIFIED |
 | OKR-1 | none | Daily tally by Mansour | NOT VERIFIED |
+
+2026-12-27: Mansour tested the installed build by hand, reported that it all works, and had the story marked done. The rows above keep what this build itself verified.
 
 ## Rulings
 
