@@ -16,6 +16,11 @@ struct ModelOption: Codable, Hashable, Identifiable, Sendable {
     var efforts: [EffortOption]
     var defaultEffort: String?
     var isProviderDefault: Bool
+    /// The family name that runs this version right now, e.g. "opus". It moves
+    /// on with each release, so a choice is saved as `id`.
+    var alias: String? = nil
+    /// A previous version, listed apart from the current ones.
+    var isOlder: Bool? = nil
 }
 
 enum CatalogSource: String, Codable, Sendable {
@@ -38,7 +43,21 @@ struct ModelCatalog: Codable, Sendable {
 
     func model(_ id: String?) -> ModelOption? {
         guard let id else { return nil }
-        return models.first { $0.id == id }
+        if let match = models.first(where: { $0.id == id }) ?? models.first(where: { $0.alias == id }) { return match }
+        // Claude's long context is a suffix on any model: `opus[1m]`.
+        guard id.hasSuffix("[1m]"), var match = model(String(id.dropLast(4))) else { return nil }
+        match.displayName += " (1M)"
+        return match
+    }
+
+    /// The exact version behind a family name; any other name stays.
+    func exactID(_ id: String) -> String {
+        let suffix = id.hasSuffix("[1m]") ? "[1m]" : ""
+        let name = String(id.dropLast(suffix.count))
+        guard let match = models.first(where: { $0.alias == id }) else {
+            return models.first { $0.alias == name }.map { $0.id + suffix } ?? id
+        }
+        return match.id
     }
 }
 
@@ -48,6 +67,8 @@ struct AgentDefaults: Sendable {
     var modelID: String?
     var modelLabel: String
     var effortID: String?
+    /// False when the model is the provider's default, not the user's setting.
+    var isConfigured = true
 }
 
 enum EffortCopy {
@@ -96,19 +117,20 @@ enum Providers {
     }
 }
 
-/// JSON cache of the most recent valid catalogue per provider.
+/// JSON cache of the most recent valid catalogue per account: plans differ.
 enum CatalogCache {
     static var directory: URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("AgentPier", isDirectory: true)
     }
 
-    private static func url(_ kind: ProviderKind) -> URL {
-        directory.appendingPathComponent("catalog-\(kind.rawValue).json")
+    private static func url(_ agent: AgentID) -> URL {
+        let name = agent.rawValue.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "unknown"
+        return directory.appendingPathComponent("catalog-account-\(name).json")
     }
 
-    static func load(_ kind: ProviderKind) -> ModelCatalog? {
-        guard let data = try? Data(contentsOf: url(kind)) else { return nil }
+    static func load(_ agent: AgentID) -> ModelCatalog? {
+        guard let data = try? Data(contentsOf: url(agent)) else { return nil }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         guard var catalog = try? decoder.decode(ModelCatalog.self, from: data) else { return nil }
@@ -116,13 +138,13 @@ enum CatalogCache {
         return catalog
     }
 
-    static func store(_ catalog: ModelCatalog) {
+    static func store(_ catalog: ModelCatalog, for agent: AgentID) {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         if let data = try? encoder.encode(catalog) {
-            try? data.write(to: url(catalog.provider), options: .atomic)
+            try? data.write(to: url(agent), options: .atomic)
         }
     }
 }

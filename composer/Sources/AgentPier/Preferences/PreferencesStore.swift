@@ -17,14 +17,36 @@ struct PreferencesData: Codable {
     var lastProjectPath: String?
     var recents: [RecentProject] = []
     var favorites: [String] = []
-    /// Last successful choice per agent.
+    /// Per agent: the model picked last, for all new chats, and the last used effort.
     var agentPreferences: [String: LaunchPreference] = [:]
-    /// Last successful choice per (agent, project).
+    /// Last launch per (agent, project). Only its effort is used again.
     var projectPreferences: [String: LaunchPreference] = [:]
     /// Last account used per project. Optional, so files from before it still decode.
     var projectAgents: [String: AgentID]?
     /// Size of the whole app. Optional, so files from before it still decode.
     var zoom: SavedZoom?
+
+    // MARK: Model and effort of a new chat
+
+    private static func projectKey(_ agent: AgentID, _ path: String) -> String { "\(agent.rawValue)|\(path)" }
+
+    /// The model picked last for the agent, in any project, and the effort used
+    /// last in this project.
+    func preference(for agent: AgentID, project: String?) -> LaunchPreference {
+        let general = agentPreferences[agent.rawValue]
+        let here = project.flatMap { projectPreferences[Self.projectKey(agent, $0)] }
+        return LaunchPreference(model: general?.model, effort: (here ?? general)?.effort)
+    }
+
+    mutating func pick(model: String?, for agent: AgentID) {
+        agentPreferences[agent.rawValue, default: LaunchPreference()].model = model
+    }
+
+    /// A launch is no pick: an older tab may start with an older model.
+    mutating func launched(_ agent: AgentID, project: String, with choice: LaunchPreference) {
+        agentPreferences[agent.rawValue, default: LaunchPreference()].effort = choice.effort
+        projectPreferences[Self.projectKey(agent, project)] = choice
+    }
 }
 
 /// Percent. Anything but a number is read as nil instead of failing, which
@@ -76,18 +98,25 @@ final class PreferencesStore {
 
     // MARK: Model / effort resolution
 
-    private static func projectKey(_ agent: AgentID, _ path: String) -> String { "\(agent.rawValue)|\(path)" }
+    /// From the newest file: the model may have been picked in another tab.
+    func preference(for agent: AgentID, project: String?) -> LaunchPreference {
+        (Self.read() ?? data).preference(for: agent, project: project)
+    }
 
-    /// Resolution order: project-specific → last-used for agent → nil (agent default).
-    func preference(for agent: AgentID, project: String?) -> LaunchPreference? {
-        if let project, let pref = data.projectPreferences[Self.projectKey(agent, project)] { return pref }
-        return data.agentPreferences[agent.rawValue]
+    func recordModel(_ model: String?, for agent: AgentID) {
+        update { $0.pick(model: model, for: agent) }
+    }
+
+    /// Replaces a family name saved by an older AgentPier with the exact version.
+    func pinModel(for agent: AgentID, in catalog: ModelCatalog) {
+        guard let saved = preference(for: agent, project: nil).model,
+              case let exact = catalog.exactID(saved), exact != saved else { return }
+        recordModel(exact, for: agent)
     }
 
     func recordLaunch(agent: AgentID, project: String, preference: LaunchPreference) {
         update { data in
-            data.agentPreferences[agent.rawValue] = preference
-            data.projectPreferences[Self.projectKey(agent, project)] = preference
+            data.launched(agent, project: project, with: preference)
             data.projectAgents = (data.projectAgents ?? [:]).merging([project: agent]) { $1 }
             data.lastAgent = agent
             data.lastProjectPath = project

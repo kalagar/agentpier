@@ -1675,6 +1675,45 @@ extension SessionHistory {
         controller.open(copy, in: project)
         precondition(store.selected!.agent == copy.agent && store.selected!.id != back.id && store.canReopen)
 
+        // Models come from Claude's own reply; "default" only marks one of them.
+        func reply(_ latest: String, older: [String]) -> ModelCatalog {
+            func name(_ version: String) -> String { "claude-opus-" + version }
+            let current: [[String: Any]] = [
+                ["value": "default", "resolvedModel": name(latest), "supportedEffortLevels": ["low", "high"]],
+                ["value": "opus", "resolvedModel": name(latest), "displayName": "Opus \(latest)", "supportedEffortLevels": ["low", "high"]],
+            ]
+            return ClaudeProvider.parse(["claude_code_version": "9.9", "models": current + older.map {
+                ["value": name($0), "resolvedModel": name($0), "displayName": "Opus \($0)", "overflow": true]
+            }])!
+        }
+        let listed = reply("9-1", older: ["9"])
+        precondition(listed.models.map(\.id) == ["claude-opus-9-1", "claude-opus-9"] && listed.source == .live && listed.agentVersion == "9.9")
+        precondition(listed.models.map(\.isProviderDefault) == [true, false] && listed.models.map { $0.isOlder == true } == [false, true])
+        precondition(listed.model("opus")?.id == "claude-opus-9-1" && listed.model("opus[1m]")?.displayName == "Opus 9-1 (1M)")
+        precondition(listed.model("claude-opus-8") == nil && listed.defaultModelEfforts.map(\.id) == ["low", "high"])
+        precondition(ClaudeProvider.parse([:]) == nil && ClaudeProvider.parse(["models": [["value": "default"]]]) == nil)
+
+        // A family name becomes the exact version once. After a release, the choice stays.
+        precondition(["opus", "opus[1m]", "claude-opus-9", "sonnet"].map(listed.exactID)
+            == ["claude-opus-9-1", "claude-opus-9-1[1m]", "claude-opus-9", "sonnet"])
+        let released = reply("9-2", older: ["9-1", "9"])
+        precondition(released.exactID("claude-opus-9-1") == "claude-opus-9-1" && released.model("claude-opus-9-1")?.isOlder == true)
+
+        // A pick counts for the account in every project, a launch does not; effort belongs to the project.
+        let (work, other) = (AgentID(rawValue: "w"), AgentID(rawValue: "o"))
+        var saved = PreferencesData()
+        saved.pick(model: "5-5", for: work)
+        saved.launched(work, project: "/a", with: LaunchPreference(model: "5-5", effort: "low"))
+        saved.pick(model: "5-6", for: work)
+        saved.launched(work, project: "/b", with: LaunchPreference(model: "5-6", effort: "high"))
+        precondition(saved.preference(for: work, project: "/a") == LaunchPreference(model: "5-6", effort: "low"))
+        precondition(saved.preference(for: work, project: "/new") == LaunchPreference(model: "5-6", effort: "high"))
+        precondition(saved.preference(for: other, project: "/a") == LaunchPreference())
+        saved.launched(work, project: "/a", with: LaunchPreference(model: "5-5", effort: nil))
+        precondition(saved.preference(for: work, project: "/a") == LaunchPreference(model: "5-6", effort: nil))
+        saved.pick(model: nil, for: work)
+        precondition(saved.preference(for: work, project: "/b") == LaunchPreference(model: nil, effort: "high"))
+
         // The long context of the account's default stays.
         precondition(ClaudeProvider.withContext("claude-opus-5-5", default: "opus[1m]") == "claude-opus-5-5[1m]")
         precondition(["opus", "sonnet[1m]", nil].allSatisfy { ClaudeProvider.withContext("claude-opus-5-5", default: $0) == "claude-opus-5-5" })
