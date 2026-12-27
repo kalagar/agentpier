@@ -18,6 +18,7 @@ The model menu shows the models and versions that Claude Code itself reports, so
 
 - **Current:** each new chat gets the list again, for the account of that chat.
 - **Choice:** older versions, such as Opus 5.5, can be chosen too.
+- **It stays:** the chosen version is kept for new chats until Mansour picks another one.
 - **When:** this is for the future. A first version of the code exists; see Notes.
 
 ## Requirements
@@ -30,6 +31,8 @@ The model menu shows the models and versions that Claude Code itself reports, so
 - **REQ-06 — No message:** AgentPier shall get the model list without sending a message to a model.
 - **REQ-07 — List unavailable:** IF Claude Code does not report its models, THEN AgentPier shall show the last saved list of that account.
 - **REQ-08 — Nothing saved:** IF there is no saved list either, THEN AgentPier shall show the model families without a version.
+- **REQ-09 — Choice stays:** WHEN Mansour opens a new chat, AgentPier shall preselect the exact version that Mansour chose last.
+- **REQ-10 — No silent change:** WHEN Claude Code reports a newer version, AgentPier shall keep the chosen version.
 
 ## Invariants & Boundaries
 
@@ -48,6 +51,8 @@ The model menu shows the models and versions that Claude Code itself reports, so
 | REQ-06 | Read the request that gets the list | It holds no user message | Code read |
 | REQ-07 | Make `claude` unavailable after a list was saved, then open a new chat | The saved list, with a note that it may be outdated | Scratch app with a stub |
 | REQ-08 | The same with no saved list | "Opus", "Sonnet", "Fable" and "Haiku" without a version | Scratch app with a stub |
+| REQ-09 | Start a chat with Opus 5.6, restart AgentPier, then open a new chat | Opus 5.6 is selected | By hand in the app |
+| REQ-10 | Choose the current Opus, then let a stub report a newer one as `opus`; start a new chat | The older version is still selected and is the one started; the newer one is in the menu | Scratch app with a stub |
 | INV-3 | Compare the agents' settings files before and after | Unchanged | By hand |
 | INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`, then choose a model in the launcher and in `agentpier --cli` | All work | By hand |
 
@@ -65,4 +70,7 @@ Verify: Choose Opus 5.5 in a new chat, send a message, and see that Opus 5.5 ans
 - For the builder: on 2026-12-27 a first version was in the working folder of `feat/images-and-files`, not committed and mixed with "Images and files in a message". Look for `ClaudeHandshake` in `ClaudeProvider.swift`. If it is there, check and finish it; if not, build it from the requirements.
 - Checked, first version alone: it builds, the self-check passes, both Claude accounts and Codex return live lists, and images of the menu look right. Claude Code itself ran Opus 5.5 when asked for it.
 - Not checked: the menu in the running app, the keyboard, the launcher, `--cli`, a missing list, and the self-check together with the file attachments.
-- Open question: Should the latest version also be offered as a fixed choice? "Opus 5.6" in the menu means the latest Opus and moves on with the next release. Owner: Mansour.
+- Decision: 2026-12-27 — A choice is an exact version. After picking 5.6, new chats stay on 5.6 until Mansour picks 5.7.
+- For the builder: the first version does not do this yet. It saves the alias `opus`, which moves on with each release; the full name is in `resolvedID`.
+- Assumption: "Default" still follows the account's own setting, so it can move to a newer version.
+- Open question: Does a choice count for every project of the account, or only for the project where it was made? Today a project keeps its own last choice. Owner: Mansour.
