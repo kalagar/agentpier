@@ -1,7 +1,7 @@
 ---
 title: "AgentPier opens behind other windows"
 ticket: 7
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "9c217a6f71fc27defa3f038bb10da76a508f786d"
@@ -30,7 +30,7 @@ Also run: `swift build`, `AgentPier --self-check` and `./scripts/build.sh --no-i
 
 Interference: in one earlier run another app came to the front during the launch, and the launcher stayed behind in 2 of 4 "after" launches. Repeated on purpose with Chrome, the launcher stayed behind in 4 of 4 launches before and 4 of 4 after. The fix does not change this.
 
-There is no automated regression test, because `--self-check` exits before the app starts.
+Accepted: 2026-12-27 — Mansour tried the installed version and confirmed that it works.  There is no automated regression test, because `--self-check` exits before the app starts.
 
 ## Review
 
