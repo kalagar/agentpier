@@ -16,15 +16,22 @@ struct ChatView: View {
     /// False for sessions hidden behind the selected one.
     @Environment(\.isEnabled) private var active
     @State private var height: CGFloat = .infinity
+    /// Of the message box with its note, and of the suggestion list.
     @State private var inputHeight: CGFloat = 0
+    @State private var listHeight: CGFloat = 0
     @State private var place = TranscriptPlace()
     @State private var position = ScrollPosition()
 
-    /// What may be above the message box in a small window at a large zoom.
-    /// `rest` is the height of all that surrounds it, without the message box.
-    private func room(beside rest: CGFloat) -> CGFloat {
-        Zoom.shared.percent > 100 ? max(80.zoomed, height - inputHeight - rest.zoomed) : .infinity
-    }
+    /// What is left above the message box, which keeps its own height, without
+    /// the padding and the gaps between the parts.
+    private var room: CGFloat { height - inputHeight - 48.zoomed }
+    /// The list leaves a card its smallest height; the card takes the rest.
+    private var listRoom: CGFloat { max(36.zoomed, room - (chat.approvals.isEmpty ? 0 : 80.zoomed)) }
+    private var cardRoom: CGFloat { max(80.zoomed, room - listHeight) }
+
+    /// Lines of the message box before it scrolls: 8, or fewer in a small window
+    /// at a large zoom, where a card still needs room above it.
+    private var draftLines: Int { Int(min(max(height * 0.3 / 17.zoomed, 1), 8)) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -53,7 +60,13 @@ struct ChatView: View {
             }
             .defaultScrollAnchor(.bottom)
             .scrollPosition($position)
-            .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { place.scroll = $1 }
+            .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { old, new in
+                place.scroll = new
+                // A card or a longer draft took room from the chat; its end stays in view.
+                if new.containerSize.height != old.containerSize.height, old.visibleRect.maxY >= old.contentSize.height - 2 {
+                    position.scrollTo(edge: .bottom)
+                }
+            }
             .onReceive(NotificationCenter.default.publisher(for: Zoom.willChange)) { _ in place.hold() }
             .onChange(of: Zoom.shared.percent, keepPlace)
 
@@ -62,31 +75,36 @@ struct ChatView: View {
                     // Scrolls as a whole where even its buttons have no room.
                     ScrollView {
                         if request.isQuestion {
-                            QuestionCard(chat: chat, request: request, agent: agent, room: room(beside: 153))
+                            QuestionCard(chat: chat, request: request, agent: agent, room: max(80.zoomed, cardRoom - 90.zoomed))
                         } else {
-                            ApprovalCard(chat: chat, request: request, agent: agent, room: room(beside: 188))
+                            ApprovalCard(chat: chat, request: request, agent: agent, room: max(80.zoomed, cardRoom - 125.zoomed))
                         }
                     }
                     .scrollBounceBehavior(.basedOnSize)
-                    .frame(maxHeight: room(beside: 63))
+                    .frame(maxHeight: cardRoom)
                     .fixedSize(horizontal: false, vertical: true)
                     .id(request.shownID)
                 }
-                SuggestionMenu(text: $draft, agent: agent, directory: directory, focused: active && !chat.ended, maxHeight: room(beside: 68))
-                inputBar
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { inputHeight = $0 }
-                if agent.provider == .codex && !chat.ended {
-                    HStack(spacing: 6.zoomed) {
-                        Image(systemName: "lock.open").font(Theme.font(11)).frame(width: 13.zoomed, height: 13.zoomed)
-                        Text(CodexChat.permissionNote).font(Theme.Typeface.caption)
+                SuggestionMenu(text: $draft, agent: agent, directory: directory, focused: active && !chat.ended, maxHeight: listRoom)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
+                VStack(spacing: Theme.Space.xs) {
+                    inputBar
+                    if agent.provider == .codex && !chat.ended {
+                        HStack(spacing: 6.zoomed) {
+                            Image(systemName: "lock.open").font(Theme.font(11)).frame(width: 13.zoomed, height: 13.zoomed)
+                            Text(CodexChat.permissionNote).font(Theme.Typeface.caption)
+                        }
+                        .foregroundStyle(Palette.textMuted)
                     }
-                    .foregroundStyle(Palette.textMuted)
                 }
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { inputHeight = $0 }
             }
             .padding(Theme.Space.md)
             .frame(maxWidth: 820.zoomed)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // The tab's own height, also if the content were higher.
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .bottom)
         .background(Palette.windowBackground)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .onAppear(perform: takeFocus)
@@ -210,7 +228,7 @@ struct ChatView: View {
                       axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(Theme.Typeface.body)
-                .lineLimit(1...8)
+                .lineLimit(1...draftLines)
                 .focused($focused)
                 // Return sends; Option-Return inserts a new line.
                 .onSubmit(send)
@@ -648,19 +666,24 @@ private struct QuestionCard: View {
             .scrollIndicatorsFlash(onAppear: true)
             .frame(maxHeight: min(420.zoomed, room))
             .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: Theme.Space.xs) {
-                Spacer()
-                Button("Skip") { chat.deny(request) }
-                    .buttonStyle(AccountButtonStyle(agent: agent, secondary: true, height: 32))
-                Button("Answer") { chat.allow(request, always: false, answers: given) }
-                    .buttonStyle(AccountButtonStyle(agent: agent, height: 32))
-                    .disabled(!complete)
-                    .opacity(complete ? 1 : 0.5)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.Space.xs) { buttons }
+                VStack(alignment: .trailing, spacing: Theme.Space.xs) { buttons }
             }
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(20.zoomed)
         .background(Palette.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.popover))
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.popover).strokeBorder(agent.accent))
+    }
+
+    @ViewBuilder private var buttons: some View {
+        Button("Skip") { chat.deny(request) }
+            .buttonStyle(AccountButtonStyle(agent: agent, secondary: true, height: 32))
+        Button("Answer") { chat.allow(request, always: false, answers: given) }
+            .buttonStyle(AccountButtonStyle(agent: agent, height: 32))
+            .disabled(!complete)
+            .opacity(complete ? 1 : 0.5)
     }
 
     @ViewBuilder

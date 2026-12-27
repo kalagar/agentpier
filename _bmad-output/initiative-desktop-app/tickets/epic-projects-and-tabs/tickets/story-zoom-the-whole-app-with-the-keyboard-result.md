@@ -32,18 +32,18 @@ baseline_revision: "a1b3e6d967f17e38a3444be0a7545fad679c27da"
 | E01-REQ-42, launcher | `Preferences/PreferencesStore.swift:98` | Live, launcher with a saved 130% | Opens at 130%, saves 120%. Reopening the workspace after it: NOT VERIFIED |
 | E01-REQ-42, restart | `Preferences/PreferencesStore.swift:98` | Launcher with a saved zoom; value in `preferences.json` after each run | Read and written. Quit and reopen of the workspace: NOT VERIFIED |
 | E01-REQ-42, saved value | `DesignSystem/Zoom.swift:42` | Self-check | Missing, null, text, list and true give 100%; 0 and −50 give 70%, 9999 gives 200%, 113 gives 110%. Favourites are kept |
-| E01-REQ-42, narrow window | `Workspace/ChatView.swift:25` | Live at 200%: workspace 640 × 540, launcher 600 × 560 | Controls wrap or scroll; send, stop, zoom and the project menu can be reached |
+| E01-REQ-42, narrow window | `Workspace/ChatView.swift:30` | Live at 200%: workspace 640 × 540, launcher 600 × 560 | Controls wrap or scroll; send, stop, zoom and the project menu can be reached |
 | E01-REQ-42, long names | `Workspace/WorkspaceView.swift` | Live at 200%, three tabs, long project name | Names are shortened, the zoom control stays |
 | E01-REQ-42, window size | `DesignSystem/Theme.swift` | Live | Same frame before and after. Full screen: NOT VERIFIED |
 | E01-REQ-42, draft | `Composer/PromptEditor.swift:96` | Live | Text, line break and selection stay; typing replaces the selected word |
 | E01-REQ-42, input method | `Composer/PromptEditor.swift:96` | Live with marked text set by code | é appears and the zoom changed. ⌥E on a keyboard: NOT VERIFIED |
-| E01-REQ-42, transcript | `Workspace/ChatView.swift:106` | Live, 60 answers, 8 zooms from the middle, also after scrolling back | The same passage stays in view; the message box keeps text and selection |
-| E01-REQ-42, running answer | `Workspace/ChatView.swift:106` | Live, stub Claude, 7 zooms while it writes | No gap, stays at the end. Real Claude and Codex: NOT VERIFIED |
+| E01-REQ-42, transcript | `Workspace/ChatView.swift:124` | Live, 60 answers, 8 zooms from the middle, also after scrolling back | The same passage stays in view; the message box keeps text and selection |
+| E01-REQ-42, running answer | `Workspace/ChatView.swift:124` | Live, stub Claude, 7 zooms while it writes | No gap, stays at the end. Real Claude and Codex: NOT VERIFIED |
 | E01-REQ-42, terminal input | `Workspace/TerminalHost.swift:26` | Live: `echo he`, 3 zooms, `llo` | Runs as `echo hello` |
 | E01-REQ-42, running program | `Workspace/TerminalHost.swift:26` | Live: `stty size`, shell process id, `top` | 51 × 126, 39 × 101 at 130%, 51 × 126 again; same shell. An editor: NOT VERIFIED |
 | E01-REQ-42, terminal text | `Workspace/TerminalHost.swift:26` | Live, `seq 1 200` | Earlier output is still there |
 | E01-REQ-42, zoom control focus | `DesignSystem/Zoom.swift:197` | Live, click plus and minus from a draft | Cursor and selection stay. From a terminal: NOT VERIFIED |
-| E01-REQ-42, held key | `Workspace/ChatView.swift:106` | Live, 7 steps in a row in a long chat | 0.7 to 0.8 s in a debug build. A key held for three seconds: NOT VERIFIED |
+| E01-REQ-42, held key | `Workspace/ChatView.swift:124` | Live, 7 steps in a row in a long chat | 0.7 to 0.8 s in a debug build. A key held for three seconds: NOT VERIFIED |
 | E01-REQ-42, themes | no change | Live | Claude, Codex launcher and terminal keep their colours. A Codex tab: NOT VERIFIED |
 | Design | `DesignSystem/Zoom.swift:197`, `Composer/ComposerView.swift:461` | Live at 1280 × 1024 | "− 100% +" is at the right of the title bar, left of the panel button. Figma was not available; comparison with the three frames: NOT VERIFIED |
 | VoiceOver | `DesignSystem/Zoom.swift:197` | None | Labels and value are set. NOT VERIFIED |
@@ -69,5 +69,22 @@ Level: medium, one independent reviewer, two passes. Verdict: two low findings, 
 - Fixed: the README did not name the saved zoom and the shortcuts.
 - Fixed: the default font of Settings and the launcher was set outside the view and did not follow the zoom.
 - Tested: the passage also stays after scrolling away and back.
-- Changed: cards now use the measured height of the message box, so a long draft at 200% leaves all buttons in reach.
-- Not from this change: when a card opens, the chat can stop 324 points above its end, and the card squeezes a long draft to about one line. The baseline does the same.
+- Changed: cards use the measured height of the message box, so a long draft at 200% leaves all buttons in reach.
+
+## Follow-up: cards in a chat
+
+Mansour asked for this fix after the build. The baseline had both problems.
+
+| Case | Implementation (file:line) | Executed Test / Command | Observed Result |
+|---|---|---|---|
+| A card opens at the end of the chat | `Workspace/ChatView.swift:66` | Live, stub Claude; baseline measured the same way | The end stays in view: 0 points off, 324 before |
+| A chat scrolled elsewhere | same | Live, window made lower with a card open | Not moved to the end |
+| A long draft beside a card | `Workspace/ChatView.swift:34` | Live at 100% and 200% | 8 lines at 100%, about one before; 3 to 5 lines at 200% |
+| A card with the suggestion list | `Workspace/ChatView.swift:29` | Live, 640 × 540 and 1200 × 728 (content size), 100% and 200% | Both share the room; send and stop stay visible |
+| With the Codex note | `Workspace/ChatView.swift:95` | Live, the note forced in a stub Claude chat | Fits. A real Codex card: NOT VERIFIED |
+
+Review: the same reviewer, one pass. One high and one medium finding, both fixed and tested live. The small edits after that pass were not reviewed again.
+
+- Fixed: content higher than the tab could raise the measured height, which made the card larger again.
+- Fixed: a card and the suggestion list together could push send and stop out of the window.
+- Also fixed: the buttons of a question card stack where one line is too narrow.
