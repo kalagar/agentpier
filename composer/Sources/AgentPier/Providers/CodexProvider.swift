@@ -78,6 +78,8 @@ enum AppServerSession {
         process.standardInput = input
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
+        // Writing to a process that already exited must not kill the app.
+        _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         try process.run()
         defer {
             try? input.fileHandleForWriting.close()
@@ -95,7 +97,10 @@ enum AppServerSession {
 
         func response(id: Int) throws -> [String: Any] {
             while Date() < deadline {
-                guard let line = reader.nextLine(until: deadline) else { break }
+                guard let line = reader.nextLine(until: deadline) else {
+                    if Date() < deadline { throw ProcessError.failed("Codex stopped before it answered.") }
+                    break
+                }
                 guard let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
                       (object["id"] as? Int) == id else { continue }
                 if let error = object["error"] as? [String: Any] {

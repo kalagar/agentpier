@@ -111,7 +111,7 @@ enum SessionHistory {
     private static func claude(id: String, home: URL?) -> Loaded {
         // The id becomes part of a path, so accept nothing but a UUID.
         guard let home, UUID(uuidString: id) != nil else { return Loaded(missing: true) }
-        let projects = home.appendingPathComponent("projects")
+        let projects = home.appendingPathComponent("projects").resolvingSymlinksInPath()
         guard let folders = try? FileManager.default.contentsOfDirectory(at: projects, includingPropertiesForKeys: nil)
         else { return Loaded(unreadable: true) }
         let files = folders.map { $0.appendingPathComponent("\(id).jsonl") }
@@ -128,7 +128,7 @@ enum SessionHistory {
         var customTitle: String?, aiTitle: String?
         for line in data.split(separator: 0x0A) {
             guard let entry = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { continue }
-            if ["isSidechain", "isMeta", "isCompactSummary"].contains(where: { entry[$0] as? Bool == true }) { continue }
+            if isHidden(entry) { continue }
             let body = entry["message"] as? [String: Any]
             switch entry["type"] as? String {
             case "custom-title": customTitle = entry["customTitle"] as? String
@@ -136,14 +136,24 @@ enum SessionHistory {
             case "assistant": ClaudeChat.appendAssistant(body, text: true, to: &items)
             case "user":
                 ClaudeChat.applyToolResults(body, to: &items)
-                let blocks = body?["content"] as? [[String: Any]] ?? []
-                let texts = (body?["content"] as? String).map { [$0] } ?? blocks.compactMap { $0["text"] as? String }
-                for text in texts.compactMap(typed) { items.append(ChatItem(kind: .user, text: text)) }
+                for text in typedTexts(body) { items.append(ChatItem(kind: .user, text: text)) }
             default: break
             }
         }
         return Loaded(items: items, name: customTitle ?? aiTitle ?? items.first { $0.kind == .user }?.text,
                       unreadable: items.isEmpty)
+    }
+
+    /// Subagents, and what Claude Code wrote for the model only.
+    static func isHidden(_ entry: [String: Any]) -> Bool {
+        ["isSidechain", "isMeta", "isCompactSummary"].contains { entry[$0] as? Bool == true }
+    }
+
+    /// What the user typed in a message.
+    static func typedTexts(_ body: [String: Any]?) -> [String] {
+        let blocks = body?["content"] as? [[String: Any]] ?? []
+        let texts = (body?["content"] as? String).map { [$0] } ?? blocks.compactMap { $0["text"] as? String }
+        return texts.compactMap(typed)
     }
 
     /// What the user typed, or nil for text Claude Code added itself.

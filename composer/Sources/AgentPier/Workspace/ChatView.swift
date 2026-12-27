@@ -350,7 +350,7 @@ private struct SuggestionHint: View {
 }
 
 /// Figma's "Notice": a quiet message in the conversation.
-private struct NoticeBox<Action: View>: View {
+struct NoticeBox<Action: View>: View {
     let text: String
     @ViewBuilder let action: Action
 

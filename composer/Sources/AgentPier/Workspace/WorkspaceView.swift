@@ -3,13 +3,18 @@ import SwiftUI
 struct WorkspaceView: View {
     @Bindable var store: SessionStore
     @Bindable var panel: SidePanel
+    let past: PastConversations
     let onAddProject: () -> Void
     let onRemoveProject: (Project) -> Void
     let onNewSession: () -> Void
     let onNewTerminal: () -> Void
     let onClose: (Session) -> Void
     let onNewChat: (Session) -> Void
+    let onOpenPast: (PastConversation, Project) -> Void
     let onSettings: () -> Void
+    @FocusState private var focusedPast: String?
+    @FocusState private var focusedContinue: String?
+    @FocusState private var listFocused: Bool
 
     var body: some View {
         NavigationSplitView {
@@ -22,9 +27,25 @@ struct WorkspaceView: View {
                         ProjectItem(project: project, state: store.urgentState(of: project),
                                     missing: store.isMissing(project))
                             .contextMenu { Button("Remove Project…") { onRemoveProject(project) } }
+                        if project.path == store.selectedPath {
+                            pastList(in: project, compact: true).selectionDisabled()
+                        }
                     }
                 }
                 .scrollContentBackground(.hidden)
+                .focused($listFocused)
+                // As in an outline: right goes into the project, left comes back.
+                .onKeyPress(.rightArrow) {
+                    guard focusedPast == nil, let project = store.selectedProject,
+                          let first = past.conversations(in: project, except: store.openConversations).first else { return .ignored }
+                    focusedPast = first.key
+                    return .handled
+                }
+                .onKeyPress(.leftArrow) {
+                    guard focusedPast != nil else { return .ignored }
+                    listFocused = true
+                    return .handled
+                }
                 settingsButton
             }
             .zoomedDefaults()
@@ -59,9 +80,16 @@ struct WorkspaceView: View {
         // A folder may have been moved, deleted or put back in Finder.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             store.folderChecks += 1
+            past.refresh(store.selectedProject)
         }
+        .onChange(of: store.selectedPath, initial: true) { past.refresh(store.selectedProject) }
         // With less, the sidebar and the terminal panel would run out of the window.
         .frame(minWidth: panel.shown ? 900 : 640, minHeight: 540)
+    }
+
+    private func pastList(in project: Project, compact: Bool) -> PastList {
+        PastList(store: store, past: past, project: project, compact: compact,
+                 focus: compact ? $focusedPast : $focusedContinue) { onOpenPast($0, project) }
     }
 
     private var newChatButton: some View {
@@ -133,7 +161,7 @@ struct WorkspaceView: View {
                 Group {
                     if let setup = session.setup, !session.locked {
                         // Not started yet: the composer picks agent, model, effort.
-                        NewSessionView(setup: setup)
+                        NewSessionView(setup: setup, past: pastList(in: session.project, compact: false))
                     } else if let chat = session.chat {
                         ChatView(chat: chat, agent: session.agent, directory: session.project.path,
                                  draft: Bindable(session).chatDraft, suggestion: Bindable(session).suggestion,
@@ -347,9 +375,10 @@ private struct StateLabel: View {
 /// The composer in a tab, with the shortcuts its hint bar shows.
 private struct NewSessionView: View {
     @Bindable var setup: ComposerModel
+    let past: PastList
 
     var body: some View {
-        ComposerView(model: setup)
+        ComposerView(model: setup, past: past)
             .background {
                 Group {
                     Button("Start") { setup.start() }.keyboardShortcut(.return, modifiers: .command)

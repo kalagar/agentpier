@@ -32,9 +32,7 @@ final class Session: Identifiable {
     /// The first line of the first message, so sessions in one project differ.
     var title: String {
         guard let chat else { return "Terminal" }
-        let line = (chat.name ?? chat.firstMessage)?
-            .split(whereSeparator: \.isNewline).first { !$0.allSatisfy(\.isWhitespace) }
-        return line.map { $0.trimmingCharacters(in: .whitespaces) } ?? agent.label
+        return (chat.name ?? chat.firstMessage)?.firstLine ?? agent.label
     }
     /// Model and effort, as the composer names them.
     var choices: String {
@@ -162,6 +160,11 @@ final class SessionStore {
     var selected: Session? {
         guard let selectedPath else { return nil }
         return sessions.first { $0.id == selectedTabs[selectedPath] }
+    }
+
+    /// The keys of the conversations that are open in a tab.
+    var openConversations: Set<String> {
+        Set(sessions.compactMap { tab in tab.chat?.sessionID.map { PastConversation.key(tab.agent, $0) } })
     }
 
     func tabs(of project: Project) -> [Session] { sessions.filter { $0.project.path == project.path } }
@@ -299,6 +302,14 @@ final class SessionStore {
         select(session)
     }
 
+    /// Puts a tab in the place of an unused one, which is then gone.
+    func replace(_ old: Session, with session: Session) {
+        guard let index = sessions.firstIndex(where: { $0.id == old.id }) else { return add(session) }
+        old.stop()
+        sessions[index] = session
+        select(session)
+    }
+
     func close(_ session: Session) {
         let path = session.project.path
         let tabs = tabs(of: session.project)
@@ -324,6 +335,9 @@ final class SessionStore {
 
     var canReopen: Bool { !closed.isEmpty }
     func takeLastClosed() -> SavedDraft? { closed.popLast() }
+    func takeClosed(_ past: PastConversation) -> SavedDraft? {
+        closed.lastIndex { $0.tab.conversation == past.id && $0.tab.agent == past.agent }.map { closed.remove(at: $0) }
+    }
 
     /// Ends the project's tabs. Nothing in its folder is touched.
     func remove(_ project: Project) {
