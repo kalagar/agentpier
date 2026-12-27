@@ -5,7 +5,7 @@ title: "The model menu lists the real versions"
 invariants: ["INV-2", "INV-3", "INV-5", "INV-6"]
 context: ["_bmad-output/initiative-desktop-app/initiative-desktop-app.md"]
 after: []
-refined: false
+refined: true
 hitl: false
 risk: low
 ---
@@ -19,7 +19,7 @@ The model menu shows the models and versions that Claude Code itself reports, so
 - **Current:** each new chat gets the list again, for the account of that chat.
 - **Choice:** older versions, such as Opus 5.5, can be chosen too.
 - **It stays:** the chosen version is kept for new chats until Mansour picks another one.
-- **When:** this is for the future. A first version of the code exists; see Notes.
+- **Existing chats** keep the version they have.
 
 ## Requirements
 
@@ -29,11 +29,12 @@ The model menu shows the models and versions that Claude Code itself reports, so
 - **REQ-04 — Same model runs:** WHEN Mansour starts a chat with a chosen version, AgentPier shall run that version.
 - **REQ-05 — Own list:** AgentPier shall keep a separate model list for each account.
 - **REQ-06 — No message:** AgentPier shall get the model list without sending a message to a model.
-- **REQ-07 — List unavailable:** IF Claude Code does not report its models, THEN AgentPier shall show the last saved list of that account.
+- **REQ-07 — List unavailable:** IF Claude Code does not report its models, THEN AgentPier shall show the last saved list of that account, marked as possibly outdated.
 - **REQ-08 — Nothing saved:** IF there is no saved list either, THEN AgentPier shall show the model families without a version.
 - **REQ-09 — Choice stays:** WHEN Mansour opens a new chat, AgentPier shall preselect the exact version that Mansour chose last for that account, in any project.
 - **REQ-10 — No silent change:** WHEN Claude Code reports a newer version, AgentPier shall keep the chosen version.
 - **REQ-11 — Old chats stay:** WHEN Mansour chooses another version for a new chat, AgentPier shall leave the version of every existing chat unchanged.
+- **REQ-12 — Earlier choices:** WHEN a choice saved by an older AgentPier names only a family, such as "opus", AgentPier shall replace it with the exact version that the family stands for in the first live list.
 
 ## Invariants & Boundaries
 
@@ -56,6 +57,8 @@ The model menu shows the models and versions that Claude Code itself reports, so
 | REQ-09, projects | Use Opus 5.5 in project A, then start a chat with Opus 5.6 in project B; open a new chat in A | Opus 5.6 is selected | By hand in the app |
 | REQ-11 | After that, restart AgentPier and continue the old chat in A | It still runs Opus 5.5 | By hand in the app |
 | REQ-10 | Choose the current Opus, then let a stub report a newer one as `opus`; start a new chat | The older version is still selected and is the one started; the newer one is in the menu | Scratch app with a stub |
+| REQ-09, picking | Pick Opus 5.5 in a new chat, close it without a message, open another new chat | Opus 5.5 is selected | By hand in the app |
+| REQ-12 | Start with saved preferences that hold `opus`, and open a new chat | The menu marks the current Opus, and the exact name is saved | Self-check |
 | INV-3 | Compare the agents' settings files before and after | Unchanged | By hand |
 | INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`, then choose a model in the launcher and in `agentpier --cli` | All work | By hand |
 
@@ -68,14 +71,16 @@ Verify: Choose Opus 5.5 in a new chat, send a message, and see that Opus 5.5 ans
 ## Notes
 
 - Source: Mansour, in chat, 2026-12-27: Opus 5.6 is missing in AgentPier; versions must come from the provider for each new chat, and switching between versions must be possible.
-- Decision: 2026-12-27 — This is a ticket for the future. The build order does not change.
+- Decision: 2026-12-27 — Mansour approved the ticket and asked to build it now, before the open stories of the epics.
 - Checked: the `initialize` reply of Claude Code 2.1.358 lists the models, versions, efforts and older versions of the account. It took 0.3 to 1.3 seconds.
 - For the builder: a first version is on the branch `feat/live-model-menu`, also on GitHub. It has no PR yet. REQ-09 to REQ-11 are not built yet.
 - Checked, first version alone: it builds, the self-check passes (also with the file attachments), both Claude accounts and Codex return live lists, and images of the menu look right. Claude Code itself ran Opus 5.5 when asked for it.
 - Not checked: the menu in the running app, the keyboard, the launcher, `--cli`, and a missing list.
 - Decision: 2026-12-27 — A choice is an exact version. After picking 5.6, new chats stay on 5.6 until Mansour picks 5.7.
 - For the builder: the first version does not do this yet. It saves the alias `opus`, which moves on with each release; the full name is in `resolvedID`.
-- Assumption: "Default" still follows the account's own setting, so it can move to a newer version.
+- Decision: 2026-12-27 — Approved with the ticket: "Default" still follows the account's own setting, so it can move to a newer version.
 - Decision: 2026-12-27 — A choice counts for all new chats, in every project. Existing chats keep their version.
-- Assumption: each account has its own choice, because Claude and Codex have different models.
+- Decision: 2026-12-27 — Approved with the ticket: each account has its own choice, because Claude and Codex have different models.
 - For the builder: today the last choice of a project wins over the last choice of the account (`PreferencesStore.preference`).
+- Assumption: picking a version counts at once, also when no message follows, because Mansour said "when I pick 5.6 right now".
+- Assumption: effort is still remembered per project, as today. An effort that the chosen version does not have is dropped.
