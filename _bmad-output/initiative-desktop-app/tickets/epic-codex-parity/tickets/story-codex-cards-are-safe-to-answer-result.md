@@ -3,7 +3,7 @@ title: 'Codex cards are safe to answer'
 type: bugfix
 ticket: '3'
 created: '2026-12-27'
-status: built
+status: done
 baseline_revision: '979aa142d7c9d4e8b30b9f0e3cc28ed83b148c06'
 route: 'full'
 route_source: 'auto'
@@ -130,7 +130,7 @@ One pass with three lenses, after the self-check first passed.
 - While a subagent works the tab says "Working", and Command-W asks. Stop gives "Stopped". Closing the window without a card asks nothing.
 
 Not verified:
-- Every "By hand" row of the story, by Mansour.
+- Every "By hand" row of the story, by Mansour. No results were reported when Mansour had the story marked done on 2026-12-27.
 - The final app with real Codex or real Claude. Real Codex was used for the recordings only.
 - Two Codex accounts (no second account).
 
