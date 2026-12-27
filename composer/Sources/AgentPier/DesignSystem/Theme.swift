@@ -33,6 +33,8 @@ enum Theme {
         static let error = Color(hex: 0xED8796)
         /// Links.
         static let focus = Color(hex: 0x8FB4FF)
+        /// Other colours in code are `success`, `warning` and `focus`.
+        static let codeKeyword = Color(hex: 0xCBA6F7)
 
         static let claudeAccent = Color(hex: 0xE88952)
         static let codexAccent = Color(hex: 0x10B981)
@@ -82,6 +84,11 @@ enum Theme {
         static var standard: Font? { Zoom.shared.percent == 100 ? nil : .system(size: 13.zoomed) }
         /// `body`, for a text view.
         static var message: NSFont { .systemFont(ofSize: 14.zoomed, weight: .regular) }
+        /// An answer's text, or a heading of level 1 to 6. Figma draws level 2.
+        static func answer(heading level: Int) -> NSFont {
+            guard level > 0 else { return message }
+            return .systemFont(ofSize: [24, 20, 16, 14, 14, 14][min(level, 6) - 1].zoomed, weight: .semibold)
+        }
         static var body: Font { .system(size: 14.zoomed, weight: .regular) }
         static var bodyMedium: Font { .system(size: 14.zoomed, weight: .medium) }
         static var heading: Font { .system(size: 14.zoomed, weight: .semibold) }
