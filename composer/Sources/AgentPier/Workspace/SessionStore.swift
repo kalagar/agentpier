@@ -56,7 +56,7 @@ final class Session: Identifiable {
     }
     /// False when the tab came back but cannot continue as it was.
     var usable: Bool {
-        project.exists && (chat.map { !$0.ended && $0.unavailable == nil && agent.isConfigured } ?? true)
+        project.exists && (chat.map { !$0.ended && $0.unavailable == nil && (agent.isConfigured || agent.isPreview) } ?? true)
     }
 
     func state(front: Bool) -> TabState {

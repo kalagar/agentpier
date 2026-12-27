@@ -1,7 +1,16 @@
 import SwiftUI
 
 enum ProviderKind: String, Codable, Sendable {
-    case claude, codex
+    case claude, codex, copilot
+
+    /// The one place that pairs a provider's logo with its colour.
+    var look: (mark: BrandMark, accent: Color) {
+        switch self {
+        case .claude: (.claude, Theme.Palette.claudeAccent)
+        case .codex: (.codex, Theme.Palette.codexAccent)
+        case .copilot: (.copilot, Theme.Palette.copilotAccent)
+        }
+    }
 }
 
 /// One account as written by AgentPier's installer to
@@ -12,7 +21,7 @@ struct AccountConfig: Codable, Sendable, Equatable {
     var label: String?
     var descriptor: String?
     var title: String?
-    /// "#RRGGBB"
+    /// "#RRGGBB", for the cmux toolbar only. The app shows the provider's colour.
     var accent: String?
     /// Config home: CLAUDE_CONFIG_DIR for Claude, CODEX_HOME for Codex.
     /// "~/" is allowed. Missing means the CLI's own default.
@@ -30,12 +39,17 @@ enum AccountRegistry {
         struct File: Codable { var accounts: [AccountConfig] }
         if let data = try? Data(contentsOf: configURL),
            let file = try? JSONDecoder().decode(File.self, from: data) {
-            var seen = Set<String>()
-            let valid = file.accounts.filter { !$0.id.isEmpty && seen.insert($0.id).inserted }
-            if !valid.isEmpty { return Array(valid.prefix(9)) }
+            let valid = usable(file.accounts)
+            if !valid.isEmpty { return valid }
         }
         return builtIn
     }()
+
+    /// Copilot accounts cannot run yet, and nothing may pass for the preview.
+    static func usable(_ accounts: [AccountConfig]) -> [AccountConfig] {
+        var seen: Set = ["", AgentID.copilotPreview.rawValue]
+        return Array(accounts.filter { $0.provider != .copilot && seen.insert($0.id).inserted }.prefix(9))
+    }
 
     /// Accounts of saved tabs. Used only to name one that is no longer
     /// configured and to read its chats. Set once, before the tabs are restored.
@@ -64,6 +78,10 @@ struct AgentID: Hashable, Codable, Identifiable, Sendable {
         try container.encode(rawValue)
     }
 
+    /// Shows Copilot's look in the workspace. It is no configured account, so nothing runs under it.
+    static let copilotPreview = AgentID(rawValue: "copilot-preview")
+    var isPreview: Bool { self == .copilotPreview }
+
     static var allCases: [AgentID] { AccountRegistry.accounts.map { AgentID(rawValue: $0.id) } }
     static var fallback: AgentID { allCases[0] }
 
@@ -79,7 +97,10 @@ struct AgentID: Hashable, Codable, Identifiable, Sendable {
 
     /// An unknown account must not pass for another one, so it only has its id.
     var config: AccountConfig {
-        known ?? AccountConfig(id: rawValue, provider: rawValue.contains("codex") ? .codex : .claude, label: rawValue)
+        if isPreview {
+            return AccountConfig(id: rawValue, provider: .copilot, label: "Copilot", descriptor: "Not connected yet")
+        }
+        return known ?? AccountConfig(id: rawValue, provider: rawValue.contains("codex") ? .codex : .claude, label: rawValue)
     }
 
     /// False when nothing but the id is left of a removed account.
@@ -103,12 +124,8 @@ struct AgentID: Hashable, Codable, Identifiable, Sendable {
     /// Name used in ZenTerm pane names, e.g. "acme-api · Claude Work".
     var workspaceTitle: String { config.title ?? label }
 
-    var mark: BrandMark { provider == .claude ? .claude : .codex }
-
-    var accent: Color {
-        if let hex = config.accent.flatMap(Self.parseHex) { return Color(hex: hex) }
-        return provider == .claude ? Theme.Palette.claudeAccent : Theme.Palette.codexAccent
-    }
+    var mark: BrandMark { provider.look.mark }
+    var accent: Color { provider.look.accent }
 
     /// Foreground for content drawn on top of the accent (send button arrow).
     var onAccent: Color { Theme.Palette.onAccent }
@@ -188,12 +205,6 @@ struct AgentID: Hashable, Codable, Identifiable, Sendable {
             self.init(rawValue: first.id); return
         }
         return nil
-    }
-
-    private static func parseHex(_ text: String) -> UInt32? {
-        let digits = text.hasPrefix("#") ? String(text.dropFirst()) : text
-        guard digits.count == 6 else { return nil }
-        return UInt32(digits, radix: 16)
     }
 
     /// "~/x" → "$HOME"'/x'; anything else single-quoted.

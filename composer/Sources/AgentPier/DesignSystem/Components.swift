@@ -3,17 +3,25 @@ import SwiftUI
 /// Control in the message box: filled, a little brighter on hover/press.
 struct ChipButtonStyle: ButtonStyle {
     var isActive = false
+    /// Tints the control with the provider's colour.
+    var accent: Color?
     @State private var hovering = false
+
+    private var fill: Color {
+        if let accent { return accent.opacity(isActive || hovering ? Theme.Tint.effortActive : Theme.Tint.effort) }
+        return isActive ? Theme.Palette.selection : (hovering ? Theme.Palette.hover : Theme.Palette.popoverBackground)
+    }
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Theme.Typeface.bodyMedium)
-            .foregroundStyle(Theme.Palette.textPrimary)
+            // On the stronger tint, the accent would be hard to read.
+            .foregroundStyle(isActive || hovering ? Theme.Palette.textPrimary : accent ?? Theme.Palette.textPrimary)
             .padding(.horizontal, 13)
             .frame(height: 34)
             .background(
                 RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
-                    .fill(isActive ? Theme.Palette.selection : (hovering ? Theme.Palette.hover : Theme.Palette.popoverBackground))
+                    .fill(fill)
             )
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)

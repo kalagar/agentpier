@@ -185,12 +185,15 @@ struct ChatView: View {
             Button("Dictate", systemImage: "mic") {
                 NSApp.sendAction(Selector(("startDictation:")), to: nil, from: nil)
             }
+            .foregroundStyle(Palette.textSecondary)
             .disabled(chat.ended)
             .help("Dictate")
             if chat.busy {
                 Button("Stop", systemImage: "stop.circle.fill", action: chat.interrupt)
+                    .foregroundStyle(agent.accent)
             } else {
                 Button("Send", systemImage: "arrow.up.circle.fill", action: send)
+                    .foregroundStyle(chat.ended || draft.isEmpty ? Palette.textMuted : agent.accent)
                     .disabled(chat.ended || draft.isEmpty)
             }
         }
@@ -200,7 +203,7 @@ struct ChatView: View {
         .tint(agent.accent)
         .padding(Theme.Space.sm)
         .background(Palette.composerBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.composer))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.composer).stroke(Palette.border))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.composer).stroke(agent.accent.opacity(Theme.Tint.composerBorder)))
     }
 
     /// An accent or dictation in progress is not in `draft` yet.
