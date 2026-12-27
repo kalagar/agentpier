@@ -6,9 +6,9 @@ parent: epic-side-panel
 covers: ["E07-REQ-18", "E07-REQ-19"]
 okrs: ["OKR-1"]
 invariants: ["INV-5"]
-context: ["_bmad-output/initiative-desktop-app/tickets/epic-side-panel/epic-side-panel.md", "_bmad-output/initiative-desktop-app/tickets/epic-side-panel/prd-epic-side-panel/prd-epic-side-panel.md"]
+context: ["_bmad-output/initiative-desktop-app/tickets/epic-side-panel/epic-side-panel.md", "_bmad-output/initiative-desktop-app/tickets/epic-side-panel/prd-epic-side-panel/prd-epic-side-panel.md", "_bmad-output/initiative-desktop-app/tickets/epic-side-panel/ux-epic-side-panel/EXPERIENCE.md"]
 after: [2]
-refined: false
+refined: true
 hitl: false
 risk: medium
 ---
@@ -40,6 +40,8 @@ A new type of side panel tab, "Browser", shows a web page beside the chat. Manso
 | E07-REQ-18, reload | Change the served file and reload | The new content shows | By hand in the app |
 | E07-REQ-19 | Stop the server and load the page again | The tab shows the reason, and the address stays | By hand in the app |
 | E07-REQ-19, wrong address | Enter `http://no-such-host.invalid` | The tab shows the reason | By hand in the app |
+| E07-REQ-18, after a restart | Sign in to a local test page that sets a lasting cookie, quit and reopen | The tab loads the same address, still signed in | By hand in the app |
+| E07-REQ-18, default browser | Click the button after the address | The page opens in the default browser | By hand in the app |
 | INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"` and open the launcher from a `--no-install` build | Both work as before | By hand |
 
 Verify: Start a local web server, open its address in a browser tab, then stop the server and load the page again.
@@ -48,10 +50,13 @@ Verify: Start a local web server, open its address in a browser tab, then stop t
 
 - parent — _bmad-output/initiative-desktop-app/tickets/epic-side-panel/epic-side-panel.md, section Requirements
 - prd — _bmad-output/initiative-desktop-app/tickets/epic-side-panel/prd-epic-side-panel/prd-epic-side-panel.md, section Rules, edge cases and failure modes
-- design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=1-1740 (04 Codex Conversation & Terminal: the panel; it has no browser)
+- ux — _bmad-output/initiative-desktop-app/tickets/epic-side-panel/ux-epic-side-panel/EXPERIENCE.md, sections Browser and State patterns
+- design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=62-3505 (04i Browser)
+- design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=62-3768 (04j Browser, Page Fails)
+- design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=63-3765 (12 Side Panel States: new tab, loading)
 
 ## Notes
 
 - Decision: 2026-12-27 — The agent's use of the browser is a separate epic. Agreed by Mansour.
-- Open question: How does a browser tab look, and does it have back, forward and reload? Figma has no frame. Owner: Mansour, with Sally, before approval.
-- Open question: Do sign-ins and cookies of the browser stay after a restart, and does the last address come back? Owner: Mansour, before approval.
+- Decision: 2026-12-27 — The design is final: frames 04i, 04j and 12. The bar has back, forward, reload, the address, and a button for the default browser. Approved by Mansour.
+- Decision: 2026-12-27 — The browser stays signed in after a restart, in AgentPier's own storage, separate from Safari. The last address of each tab loads again. Approved by Mansour.

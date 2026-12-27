@@ -6,9 +6,9 @@ parent: epic-side-panel
 covers: ["E07-REQ-01", "E07-REQ-02", "E07-REQ-03", "E07-REQ-04", "E07-REQ-05", "E07-REQ-06", "E07-REQ-07", "E07-REQ-08", "E07-REQ-09", "E07-REQ-10", "E07-REQ-11", "E07-REQ-12", "E07-REQ-21", "E07-REQ-20", "E07-REQ-27", "E07-REQ-25", "E07-REQ-24"]
 okrs: ["OKR-1", "OKR-2"]
 invariants: ["INV-1", "INV-4", "INV-5", "INV-6", "INV-7"]
-context: ["_bmad-output/initiative-desktop-app/tickets/epic-side-panel/epic-side-panel.md", "_bmad-output/initiative-desktop-app/tickets/epic-side-panel/prd-epic-side-panel/prd-epic-side-panel.md"]
+context: ["_bmad-output/initiative-desktop-app/tickets/epic-side-panel/epic-side-panel.md", "_bmad-output/initiative-desktop-app/tickets/epic-side-panel/prd-epic-side-panel/prd-epic-side-panel.md", "_bmad-output/initiative-desktop-app/tickets/epic-side-panel/ux-epic-side-panel/EXPERIENCE.md"]
 after: ["1.2", "3.2"]
-refined: false
+refined: true
 hitl: false
 risk: high
 ---
@@ -38,7 +38,7 @@ Terminals leave the main area and open as tabs in the right side panel. Each cha
 - **E07-REQ-09 — Keeps running:** WHILE a terminal belongs to a chat that is not selected, AgentPier shall keep that terminal running.
 - **E07-REQ-10 — Closed with the chat:** WHEN Mansour closes a main chat, AgentPier shall close the side panel tabs of that chat.
 - **E07-REQ-11 — Warn first:** IF closing a tab or chat would end a running terminal command, THEN AgentPier shall ask for confirmation.
-- **E07-REQ-12 (OKR-2) — Restore:** WHEN AgentPier opens, AgentPier shall restore the side panel tabs of each restored chat.
+- **E07-REQ-12 (OKR-2) — Restore:** WHEN AgentPier opens, AgentPier shall restore the side panel tabs of each restored chat, except side chats.
 - **E07-REQ-21 (OKR-2) — Restore count:** WHEN AgentPier opens, AgentPier shall log how many side panel tabs it restored and how many failed.
 - **E07-REQ-20 — Terminal folder:** WHEN Mansour opens a terminal, AgentPier shall start their login shell in the folder in which the chat works.
 - **E07-REQ-27 — Terminal shortcut:** WHEN Mansour presses ⌘T with a chat selected, AgentPier shall open a terminal in the side panel of that chat.
@@ -67,6 +67,8 @@ Terminals leave the main area and open as tabs in the right side panel. Each cha
 | E07-REQ-05 | Open ten terminals in a panel at its smallest width, at 100% and 200% zoom | The row scrolls to the first and the last tab; "+" stays reachable | By hand in the app |
 | E07-REQ-06 | Close the tab in the middle, then all others | Only the closed tab goes each time; at the end the panel offers the types | By hand in the app |
 | E07-REQ-06, ⌘W | Press ⌘W with the cursor in a side panel terminal, then with it in the message box | First the side panel tab closes, then the chat | By hand in the app |
+| E07-REQ-06, shell ends | Type `exit` in the selected terminal of three | Its tab closes without a question, and a neighbouring tab is selected | By hand in the app |
+| E07-REQ-08, selected tab | Select the second of three terminals in chat A, go to chat B and return; then quit and reopen | The second terminal is selected both times | By hand in the app |
 | E07-REQ-07 | Look at the "+" menu of the main tabs, the empty page of a project, and ⌘K | The first two offer only chats; "New terminal" in ⌘K opens one in the side panel | By hand in the app |
 | E07-REQ-08, E07-REQ-09 | In chat A run `sleep 30; echo done`, select chat B, wait, return | B shows only its own tabs; A shows "done" | By hand in the app |
 | E07-REQ-09, panel hidden | Run the same command and press ⌘J twice | The command runs to its end | By hand in the app |
@@ -99,20 +101,24 @@ Verify: In a chat open three terminals, start a long command, switch to a second
 
 - parent — _bmad-output/initiative-desktop-app/tickets/epic-side-panel/epic-side-panel.md, section Requirements
 - prd — _bmad-output/initiative-desktop-app/tickets/epic-side-panel/prd-epic-side-panel/prd-epic-side-panel.md, section Rules, edge cases and failure modes
-- design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=1-1740 (04 Codex Conversation & Terminal: content of a terminal in the panel)
-- design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=54-1942 (04b MCP Servers: the panel's current switch)
+- ux — _bmad-output/initiative-desktop-app/tickets/epic-side-panel/ux-epic-side-panel/EXPERIENCE.md, sections Tab row, New tab menu, Terminal, Closing and State patterns
+- design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=61-2316 (04e Terminals)
+- design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=61-2539 (04f New Tab Menu)
+- design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=61-2855 (04g Empty)
+- design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=61-3138 (04l Close Running Terminal)
+- design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=63-3765 (12 Side Panel States)
 - code decision — _bmad-output/initiative-desktop-app/tickets/epic-projects-and-tabs/epic-projects-and-tabs.md, section Notes
 
 ## Notes
 
 - Decision: 2026-12-27 — Without an open chat, ⌘T opens a new chat with a terminal. Closing a chat closes its side panel tabs, with a question if a command runs. Confirmed by Mansour.
 - Decision: 2026-12-27 — After a restart a terminal is a fresh shell. ⌘W follows the keyboard. Confirmed by Mansour.
-- Open question: How do the tab row, its "+" menu and the empty panel look? Figma shows only a fixed switch. Owner: Mansour, with Sally, before approval.
+- Decision: 2026-12-27 — The design is final: frames 04e, 04f, 04g, 04l and 12. The UX file wins on behaviour and texts, Figma on the look. Approved by Mansour.
 - Decision: 2026-12-27 — E07-REQ-01 names all types, but the menu lists a type once its story is built. In this story that is only the terminal.
-- Open question: Which side panel tab is selected after a change of chat and after a restart, and is the panel open or hidden per chat or for the whole app? Today its state is for the whole app and is not saved. Owner: Mansour, before approval.
-- Open question: Does ⌘K list open side panel tabs? Today it finds open terminal tabs. Owner: Mansour, before approval.
-- Open question: When a shell ends with `exit`, does its tab close or stay and say "Ended"? Owner: Mansour, before approval.
-- Open question: After ⌘T without an open chat, is the cursor in the terminal or in the message box? Owner: Mansour, before approval.
+- Decision: 2026-12-27 — On return to a chat and after a restart, its last selected side panel tab is selected. Showing or hiding the panel applies to the whole window, as today. Approved by Mansour.
+- Decision: 2026-12-27 — ⌘K does not list side panel tabs. It lists chats and keeps "New terminal". Approved by Mansour.
+- Decision: 2026-12-27 — When a shell ends, for example with `exit`, its tab closes. Approved by Mansour.
+- Decision: 2026-12-27 — After ⌘T without an open chat, the cursor is in the new terminal. Approved by Mansour.
 - Assumption: IF the saved state does not say which chat was selected, THEN the nearest chat before the terminal gets it.
 - Checked in the code: opening a past conversation and Esc both remove an unused chat without the question of E07-REQ-11.
 - Assumption: ⇧⌘T brings a closed chat back with its side panel tabs. A single closed side panel tab does not come back.

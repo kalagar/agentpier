@@ -89,7 +89,7 @@ Parent: [AgentPier desktop app](../../../prd-desktop-app/prd-desktop-app.md). Ep
 - **E07-REQ-09 — Keeps running:** WHILE a terminal belongs to a chat that is not selected, AgentPier shall keep that terminal running.
 - **E07-REQ-10 — Closed with the chat:** WHEN Mansour closes a main chat, AgentPier shall close the side panel tabs of that chat.
 - **E07-REQ-11 — Warn first:** IF closing a tab or chat would end a running terminal command, THEN AgentPier shall ask for confirmation.
-- **E07-REQ-12 (OKR-2) — Restore:** WHEN AgentPier opens, AgentPier shall restore the side panel tabs of each restored chat.
+- **E07-REQ-12 (OKR-2) — Restore:** WHEN AgentPier opens, AgentPier shall restore the side panel tabs of each restored chat, except side chats.
 - **E07-REQ-21 (OKR-2) — Restore count:** WHEN AgentPier opens, AgentPier shall log how many side panel tabs it restored and how many failed.
 
 **Side chat**
@@ -125,6 +125,7 @@ Parent: [AgentPier desktop app](../../../prd-desktop-app/prd-desktop-app.md). Ep
 | Files changed by a command, by hand or by another chat | Not in the changes tab; it shows only the agent's own edits |
 | Chat has made no edits | The changes tab says so |
 | Terminal after a restart | A fresh shell; old output and running commands are gone |
+| Side chat after a restart | Gone, so that no questions are stored |
 | Project folder missing | No terminal starts, as today |
 
 ## Instrumentation
@@ -189,6 +190,8 @@ The "+" menu lists a type once its story is built. The MCP type comes with the e
 **For E08, the agent uses the browser:** the agent can also see and click the page (Mansour, 2026-12-27).
 
 ## Assumptions
+Changed on 2026-12-27 with the [UX design](../ux-epic-side-panel/ux-epic-side-panel.md), approved by Mansour: E07-REQ-12 excludes side chats.
+
 Drafted by John and not confirmed one by one by Mansour:
 
 - **Side chat account (E07-REQ-22):** the same as the main chat.
