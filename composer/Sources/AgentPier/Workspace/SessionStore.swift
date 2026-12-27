@@ -42,10 +42,11 @@ final class Session: Identifiable {
         return (chat.name ?? chat.firstMessage?.title)?.firstLine ?? agent.label
     }
     /// Model and effort, as the composer names them.
-    var choices: String {
+    var choices: String { modelAndEffort.joined(separator: " · ") }
+    var modelAndEffort: [String] {
         let model = setup?.modelChipLabel ?? fixedPreference?.model ?? "Default model"
         let effort = setup?.effortChipLabel ?? fixedPreference?.effort.map { EffortCopy.option($0).label } ?? "Default effort"
-        return "\(model) · \(effort)"
+        return [model, effort]
     }
     /// Options can only change until the first message starts the agent.
     var locked: Bool { chat?.started ?? true }

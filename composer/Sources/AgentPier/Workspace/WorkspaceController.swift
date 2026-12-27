@@ -37,12 +37,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         blocked = AgentRecords.endLeftovers()
         NSApp.mainMenu = makeMenu()
 
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 780),
-                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
-                              backing: .buffered, defer: false)
-        window.title = "AgentPier"
-        window.titlebarAppearsTransparent = true
-        window.backgroundColor = NSColor(Theme.Palette.sidebarBackground)
+        let window = Self.makeWindow()
         window.contentView = NSHostingView(rootView: WorkspaceView(
             store: store, panel: panel, past: past,
             onAddProject: { [weak self] in self?.addProject() },
@@ -65,6 +60,21 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         store.keepSaved()
         quitWhenDone()
         NSApp.activate()
+    }
+
+    /// The content goes up to the top edge, with the tabs beside the window's buttons.
+    static func makeWindow() -> NSWindow {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 780),
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                              backing: .buffered, defer: false)
+        window.title = "AgentPier"
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        // Empty: it only makes the title bar as high as the tabs, so the window's buttons are level with them.
+        window.toolbar = NSToolbar()
+        window.toolbarStyle = .unifiedCompact
+        window.backgroundColor = NSColor(Theme.Palette.sidebarBackground)
+        return window
     }
 
     /// Includes subagents. An open Codex card alone does not count; see `openCard`.
@@ -565,7 +575,9 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             .separator(),
             item("Search…", #selector(toggleSearch), "k"),
         ])
-        add("View", [item("Toggle Terminal Panel", #selector(toggleSidePanel), "j"), .separator()] + ZoomMenu.shared.items)
+        let sidebar = NSMenuItem(title: "Toggle Sidebar", action: #selector(NSSplitViewController.toggleSidebar(_:)), keyEquivalent: "s")
+        sidebar.keyEquivalentModifierMask = [.command, .control]
+        add("View", [sidebar, item("Toggle Terminal Panel", #selector(toggleSidePanel), "j"), .separator()] + ZoomMenu.shared.items)
         add("Window", [NSMenuItem(title: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "W")])
         return main
     }

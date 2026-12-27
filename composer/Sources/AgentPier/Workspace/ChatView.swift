@@ -5,6 +5,8 @@ private typealias Palette = Theme.Palette
 struct ChatView: View {
     let chat: DeferredChat
     let agent: AgentID
+    /// Model and effort.
+    var choices: [String] = []
     let directory: String
     @Binding var draft: String
     @Binding var attachments: [Attachment]
@@ -63,13 +65,13 @@ struct ChatView: View {
                     if chat.busy && chat.approvals.allSatisfy({ agent.provider == .codex && $0.isQuestion }) {
                         HStack(spacing: Theme.Space.xs) {
                             ProgressView().controlSize(.small).zoomedControl()
-                            Text("Working…").font(Theme.Typeface.secondary).foregroundStyle(Palette.textSecondary)
+                            Text("Working").font(Theme.Typeface.caption).foregroundStyle(Palette.textSecondary)
                         }
                     }
                 }
                 .scrollTargetLayout()
                 .padding(Theme.Space.lg)
-                .frame(maxWidth: 820.zoomed, alignment: .leading)
+                .frame(maxWidth: 808.zoomed, alignment: .leading)
                 .frame(maxWidth: .infinity)
                 .coordinateSpace(.named(TranscriptPlace.space))
             }
@@ -113,8 +115,10 @@ struct ChatView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { inputHeight = $0 }
             }
-            .padding(Theme.Space.md)
-            .frame(maxWidth: 820.zoomed)
+            .padding(.horizontal, Theme.Space.lg)
+            .padding(.top, Theme.Space.xs)
+            .padding(.bottom, Theme.Space.md)
+            .frame(maxWidth: 808.zoomed)
         }
         // The tab's own height, also if the content were higher.
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .bottom)
@@ -215,8 +219,11 @@ struct ChatView: View {
                     ForEach(Array(item.attachments.enumerated()), id: \.offset) { _, name in AttachmentChip(label: name) }
                 }
             }
-                .padding(Theme.Space.sm)
-                .background(Palette.selection, in: RoundedRectangle(cornerRadius: Theme.Radius.popover))
+                .font(Theme.Typeface.body)
+                .padding(.horizontal, Theme.Space.md)
+                .padding(.vertical, 10.zoomed)
+                .background(Palette.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.popover))
+                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.popover).strokeBorder(Palette.border))
                 .frame(maxWidth: .infinity, alignment: .trailing)
         case .assistant:
             MarkdownText(text: item.text)
@@ -257,6 +264,9 @@ struct ChatView: View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
             AttachmentList(attachments: $attachments)
             messageLine
+                // Figma's height of the box, where the window has room for it.
+                .frame(minHeight: height > 480.zoomed ? 42.zoomed : 0, alignment: .top)
+            footer
         }
         .padding(Theme.Space.sm)
         .background(Palette.composerBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.composer))
@@ -267,52 +277,74 @@ struct ChatView: View {
     }
 
     private var messageLine: some View {
-        HStack(alignment: .bottom, spacing: Theme.Space.xs) {
+        PromptEditor(text: $draft, height: $draftHeight, isFocused: .constant(false),
+                     scale: Zoom.shared.scale, accent: NSColor(agent.accent), focusToken: focusToken,
+                     onSubmit: {}, onCancel: {},
+                     chat: .init(label: "Message \(agent.label)", onReturn: pressReturn, onEscape: { _ = answerCard(allow: false) },
+                                 completion: { suggestion }, onArrow: onArrow, composing: $composing),
+                     files: .init(add: onAttach, targeted: $dropTargeted, link: link))
+            .frame(height: min(draftHeight, maxDraftHeight))
+            .disabled(chat.ended)
+            .overlay(alignment: .leading) {
+                if let suggestion {
+                    SuggestionHint(text: suggestion)
+                } else if draft.isEmpty && !composing {
+                    Text(chat.ended ? "Session ended" : "Message \(agent.label)")
+                        .font(Theme.Typeface.body)
+                        .foregroundStyle(Palette.textPlaceholder)
+                        .lineLimit(1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .onChange(of: composing, dropWhileComposing)
+            .onChange(of: suggestion, dropWhileComposing)
+    }
+
+    private var footer: some View {
+        HStack(spacing: 6.zoomed) {
             Button("Attach files", systemImage: "paperclip") { Attachment.choose(in: directory, onAttach, done: takeFocus) }
-                .foregroundStyle(Palette.textSecondary)
+                .buttonStyle(BoxButtonStyle())
                 .disabled(chat.ended)
                 .help("Attach files")
-            PromptEditor(text: $draft, height: $draftHeight, isFocused: .constant(false),
-                         scale: Zoom.shared.scale, accent: NSColor(agent.accent), focusToken: focusToken,
-                         onSubmit: {}, onCancel: {},
-                         chat: .init(label: "Message \(agent.label)", onReturn: pressReturn, onEscape: { _ = answerCard(allow: false) },
-                                     completion: { suggestion }, onArrow: onArrow, composing: $composing),
-                         files: .init(add: onAttach, targeted: $dropTargeted, link: link))
-                .frame(height: min(draftHeight, maxDraftHeight))
-                .disabled(chat.ended)
-                .overlay(alignment: .leading) {
-                    if let suggestion {
-                        SuggestionHint(text: suggestion)
-                    } else if draft.isEmpty && !composing {
-                        Text(chat.ended ? "Session ended" : "Message \(agent.label)")
-                            .font(Theme.Typeface.body)
-                            .foregroundStyle(Palette.textPlaceholder)
-                            .lineLimit(1)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
-                    }
-                }
-                .onChange(of: composing, dropWhileComposing)
-                .onChange(of: suggestion, dropWhileComposing)
-            Button("Dictate", systemImage: "mic") {
-                NSApp.sendAction(Selector(("startDictation:")), to: nil, from: nil)
+            // Fewer where the box is narrow; the tab's tooltip names them all.
+            ViewThatFits(in: .horizontal) {
+                chips(choices)
+                chips(Array(choices.prefix(1)))
+                chips([])
+                Color.clear.frame(width: 0, height: 0)
             }
-            .foregroundStyle(Palette.textSecondary)
-            .disabled(chat.ended)
-            .help("Dictate")
-            if chat.busy {
-                Button("Stop", systemImage: "stop.circle.fill", action: chat.interrupt)
-                    .foregroundStyle(agent.accent)
-            } else {
-                Button("Send", systemImage: "arrow.up.circle.fill", action: send)
-                    .foregroundStyle(chat.ended || empty ? Palette.textMuted : agent.accent)
-                    .disabled(chat.ended || empty)
+            Spacer(minLength: 0)
+            HStack(spacing: Theme.Space.xs) {
+                Button("Dictate", systemImage: "mic") {
+                    NSApp.sendAction(Selector(("startDictation:")), to: nil, from: nil)
+                }
+                .buttonStyle(BoxButtonStyle())
+                .disabled(chat.ended)
+                .help("Dictate")
+                if chat.busy {
+                    Button("Stop", systemImage: "stop.fill", action: chat.interrupt)
+                        .buttonStyle(BoxButtonStyle(tint: Palette.textPrimary, fill: Palette.popoverBackground))
+                        .help("Stop")
+                } else {
+                    let ready = !chat.ended && !empty
+                    Button("Send", systemImage: "arrow.up", action: send)
+                        .buttonStyle(BoxButtonStyle(tint: ready ? agent.onAccent : Palette.textMuted,
+                                                    fill: ready ? agent.accent : Palette.popoverBackground))
+                        .disabled(!ready)
+                        .help("Send (↩)")
+                }
             }
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.borderless)
-        .imageScale(.large)
-        .tint(agent.accent)
+    }
+
+    /// What this chat runs with. It is set before the first message.
+    private func chips(_ choices: [String]) -> some View {
+        HStack(spacing: 6.zoomed) {
+            InfoChip(text: agent.label) { BrandGlyph(mark: agent.mark, color: agent.accent, size: 14) }
+            ForEach(Array(choices.enumerated()), id: \.offset) { _, text in InfoChip(text: text) { EmptyView() } }
+        }
     }
 
     private func dropWhileComposing() {
@@ -339,6 +371,45 @@ struct ChatView: View {
             draft = ""
             attachments = []
         } else if !empty { NSSound.beep() }
+    }
+}
+
+/// Figma's "Icon Button" and "Send button" in the message box.
+private struct BoxButtonStyle: ButtonStyle {
+    var tint = Palette.textSecondary
+    var fill = Color.clear
+    @State private var hovering = false
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.control)
+        configuration.label
+            .font(Theme.font(14))
+            .foregroundStyle(tint)
+            .frame(width: 28.zoomed, height: 28.zoomed)
+            .background(fill == .clear && hovering && enabled ? Palette.hover : fill, in: shape)
+            .contentShape(shape)
+            .opacity(configuration.isPressed ? 0.7 : enabled ? 1 : 0.5)
+            .onHover { hovering = $0 }
+    }
+}
+
+/// Figma's "Chip", without a menu.
+private struct InfoChip<Icon: View>: View {
+    let text: String
+    @ViewBuilder let icon: Icon
+
+    var body: some View {
+        HStack(spacing: 6.zoomed) {
+            icon
+            Text(text).font(Theme.Typeface.secondary.weight(.medium)).foregroundStyle(Palette.textPrimary)
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.horizontal, 10.zoomed)
+        .frame(height: 28.zoomed)
+        .background(Palette.popoverBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Palette.border))
     }
 }
 

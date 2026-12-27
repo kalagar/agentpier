@@ -67,6 +67,32 @@ struct QuietButtonStyle: ButtonStyle {
     }
 }
 
+/// Figma's hairline border, which the system's divider does not match.
+struct Hairline: View {
+    let axis: Axis
+    init(_ axis: Axis) { self.axis = axis }
+
+    var body: some View {
+        Theme.Palette.border
+            .frame(width: axis == .vertical ? 1 : nil, height: axis == .horizontal ? 1 : nil)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Figma's "Header": a row at the top edge of the window, which also moves it.
+struct WindowHeader: ViewModifier {
+    static var height: CGFloat { 40.zoomed }
+
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: .infinity)
+            .frame(height: Self.height)
+            .background { Theme.Palette.windowBackground.gesture(WindowDragGesture()) }
+            .overlay(alignment: .bottom) { Hairline(.horizontal) }
+    }
+}
+
 struct SectionLabel: View {
     let text: String
     var body: some View {

@@ -42,7 +42,6 @@ struct SidePanelView: View {
         if let project {
             VStack(spacing: 0) {
                 header(project)
-                Divider()
                 if let shell = panel.shell(for: project) {
                     ShellHost(shell: shell) {
                         defer { panel.takesFocus = false }
@@ -83,9 +82,14 @@ struct SidePanelView: View {
                 .buttonStyle(.borderless)
                 .help("Open this folder in iTerm2")
             }
+            Button("Hide Terminal Panel", systemImage: "sidebar.right") { panel.shown = false }
+                .labelStyle(.iconOnly)
+                .buttonStyle(IconButtonStyle(tint: Theme.Palette.textSecondary))
+                .help("Hide the terminal panel (⌘J)")
         }
         .foregroundStyle(Theme.Palette.textSecondary)
-        .padding(.horizontal, Theme.Space.sm)
-        .padding(.vertical, Theme.Space.xs)
+        .padding(.leading, 14.zoomed)
+        .padding(.trailing, Theme.Space.sm)
+        .modifier(WindowHeader())
     }
 }

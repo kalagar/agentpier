@@ -17,9 +17,10 @@ struct WorkspaceView: View {
     @FocusState private var focusedPast: String?
     @FocusState private var focusedContinue: String?
     @FocusState private var listFocused: Bool
+    @State private var columns = NavigationSplitViewVisibility.automatic
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             VStack(spacing: 0) {
                 newChatButton
                 searchButton
@@ -53,31 +54,28 @@ struct WorkspaceView: View {
             }
             .zoomedDefaults()
             .background(Theme.Palette.sidebarBackground)
+            .toolbar(removing: .sidebarToggle)
             .navigationSplitViewColumnWidth(min: 200, ideal: max(200, min(256.zoomed, 360)), max: max(360, 360.zoomed))
         } detail: {
             VStack(spacing: 0) {
-                if let project = store.selectedProject, !store.tabs(of: project).isEmpty {
-                    TabRow(store: store, project: project, onNewSession: onNewSession,
-                           onNewTerminal: onNewTerminal, onClose: onClose)
-                }
+                header
                 tabContent
             }
+            .ignoresSafeArea(.container, edges: .top)
+            .background(Theme.Palette.windowBackground)
+            .overlay(alignment: .top) { ZoomIndicator().padding(.top, WindowHeader.height + Theme.Space.sm) }
+            .overlay(alignment: .leading) { Hairline(.vertical).ignoresSafeArea() }
             .zoomedDefaults()
             .frame(minWidth: 360)
             .inspector(isPresented: $panel.shown) {
                 SidePanelView(panel: panel, project: store.selectedProject,
                               missing: store.selectedProject.map(store.isMissing) ?? false,
                               onCheckFolder: { store.folderChecks += 1 })
+                    .ignoresSafeArea(.container, edges: .top)
+                    .background(Theme.Palette.windowBackground)
+                    .overlay(alignment: .leading) { Hairline(.vertical).ignoresSafeArea() }
                     .zoomedDefaults()
                     .inspectorColumnWidth(min: 280, ideal: 420, max: 800)
-            }
-            .toolbar {
-                ToolbarItemGroup(placement: .primaryAction) {
-                    Spacer() // pushes the controls to the window's right edge
-                    ZoomControl()
-                    Button("Terminal Panel", systemImage: "sidebar.right") { panel.shown.toggle() }
-                        .help("Show or hide the terminal panel (⌘J)")
-                }
             }
         }
         // A folder may have been moved, deleted or put back in Finder.
@@ -88,6 +86,29 @@ struct WorkspaceView: View {
         .onChange(of: store.selectedPath, initial: true) { past.refresh(store.selectedProject) }
         // With less, the sidebar and the terminal panel would run out of the window.
         .frame(minWidth: panel.shown ? 900 : 640, minHeight: 540)
+    }
+
+    /// The tabs, level with the window's buttons. An open side panel has its own
+    /// button to hide it.
+    private var header: some View {
+        HStack(spacing: 0) {
+            if let project = store.selectedProject, !store.tabs(of: project).isEmpty {
+                TabRow(store: store, project: project, onNewSession: onNewSession,
+                       onNewTerminal: onNewTerminal, onClose: onClose)
+            } else {
+                Spacer(minLength: 0)
+            }
+            if !panel.shown {
+                Button("Terminal Panel", systemImage: "sidebar.right") { panel.shown.toggle() }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(IconButtonStyle(tint: Theme.Palette.textSecondary))
+                    .padding(.trailing, Theme.Space.sm)
+                    .help("Show the terminal panel (⌘J)")
+            }
+        }
+        // Without the sidebar, the window's buttons are here.
+        .padding(.leading, columns == .detailOnly ? 72 : 0)
+        .modifier(WindowHeader())
     }
 
     private func pastList(in project: Project, compact: Bool) -> PastList {
@@ -196,7 +217,7 @@ struct WorkspaceView: View {
                         // Not started yet: the composer picks agent, model, effort.
                         NewSessionView(setup: setup, past: pastList(in: session.project, compact: false))
                     } else if let chat = session.chat {
-                        ChatView(chat: chat, agent: session.agent, directory: session.project.path,
+                        ChatView(chat: chat, agent: session.agent, choices: session.modelAndEffort, directory: session.project.path,
                                  draft: Bindable(session).chatDraft, attachments: Bindable(session).chatAttachments, suggestion: Bindable(session).suggestion,
                                  recalled: session.recalled != nil, onArrow: session.recall, onAttach: session.attach,
                                  onNewChat: { onNewChat(session) })
@@ -327,8 +348,7 @@ struct TabRow: View {
             .padding(.horizontal, Theme.Space.sm)
             .help("New chat or terminal")
         }
-        .frame(height: 46.zoomed)
-        .background(Theme.Palette.windowBackground)
+        .frame(height: WindowHeader.height)
     }
 }
 

@@ -72,6 +72,7 @@ extension SessionHistory {
             checkPastTabs()
             checkSearch()
             checkTabStrip()
+            checkWindowHeader()
             checkProviders()
             checkRecall()
             checkAttachments()

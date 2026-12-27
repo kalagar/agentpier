@@ -15,6 +15,8 @@ final class Zoom {
     static let shared = CommandLine.arguments.contains("--self-check") ? Zoom(saved: nil) : Zoom(saved: PreferencesStore().data.zoom?.percent) { PreferencesStore().recordZoom($0) }
 
     private(set) var percent: Int
+    /// Also counts a press at the limit, which shows the size too.
+    private(set) var presses = 0
     @ObservationIgnored private let save: (Int) -> Void
 
     init(saved: Double?, save: @escaping (Int) -> Void = { _ in }) {
@@ -31,6 +33,7 @@ final class Zoom {
     func reset() { set(100) }
 
     private func set(_ value: Int) {
+        presses += 1
         let value = min(max(value, Self.range.lowerBound), Self.range.upperBound)
         guard value != percent else { return }
         NotificationCenter.default.post(name: Self.willChange, object: self)
@@ -193,31 +196,31 @@ struct EmptyState<Actions: View>: View {
     }
 }
 
-/// "− 100% +" in the title bar.
-struct ZoomControl: View {
+/// The new size, for a moment after each zoom.
+struct ZoomIndicator: View {
     private let zoom = Zoom.shared
+    @State private var visible = false
 
     var body: some View {
-        HStack(spacing: 2) {
-            button("Zoom out", "minus", "⌘−", enabled: zoom.canZoomOut, action: zoom.zoomOut)
-            Text("\(zoom.percent)%")
-                .font(Theme.Typeface.control)
-                .monospacedDigit()
-                .foregroundStyle(Theme.Palette.textSecondary)
-                .fixedSize()
-                .frame(minWidth: 40.zoomed)
-                .accessibilityLabel("Zoom")
-                .accessibilityValue("\(zoom.percent)%")
-            button("Zoom in", "plus", "⌘+", enabled: zoom.canZoomIn, action: zoom.zoomIn)
-        }
-        .fixedSize()
-    }
-
-    private func button(_ title: String, _ icon: String, _ keys: String, enabled: Bool, action: @escaping () -> Void) -> some View {
-        Button(title, systemImage: icon, action: action)
-            .labelStyle(.iconOnly)
-            .buttonStyle(IconButtonStyle(tint: enabled ? Theme.Palette.textSecondary : Theme.Palette.borderStrong))
-            .disabled(!enabled)
-            .help("\(title) (\(keys))")
+        Text("\(zoom.percent)%")
+            .font(Theme.Typeface.controlMedium)
+            .monospacedDigit()
+            .foregroundStyle(Theme.Palette.textPrimary)
+            .padding(.horizontal, Theme.Space.sm)
+            .frame(height: 32.zoomed)
+            .background(Theme.Palette.popoverBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.Palette.borderStrong))
+            .opacity(visible ? 1 : 0)
+            .motion(value: visible)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            // A further press starts the time again.
+            .task(id: zoom.presses) {
+                guard zoom.presses > 0 else { return }
+                visible = true
+                AccessibilityNotification.Announcement("Zoom \(zoom.percent)%").post()
+                do { try await Task.sleep(for: .seconds(1.2)) } catch { return }
+                visible = false
+            }
     }
 }

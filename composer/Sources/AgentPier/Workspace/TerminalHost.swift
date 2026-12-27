@@ -18,8 +18,25 @@ final class TerminalProcess: NSObject, LocalProcessTerminalViewDelegate {
         self.fontSize = fontSize
         super.init()
         view.processDelegate = self
+        useThemeColours()
         followZoom()
         view.startProcess(executable: executable, args: args, currentDirectory: directory)
+    }
+
+    private func useThemeColours() {
+        typealias Palette = Theme.Palette
+        view.nativeBackgroundColor = NSColor(Palette.windowBackground)
+        view.nativeForegroundColor = NSColor(Palette.textPrimary)
+        view.caretColor = NSColor(Palette.textPrimary)
+        // Black, red, green, yellow, blue, magenta, cyan and white, then the bright ones.
+        let normal = [Palette.borderStrong, Palette.error, Palette.success, Palette.warning,
+                      Palette.focus, Palette.codeKeyword, Palette.accountBlue, Palette.textSecondary]
+        let bright = [Palette.textMuted] + normal[1...6] + [Palette.textPrimary]
+        view.installColors((normal + bright).map {
+            let colour = NSColor($0).usingColorSpace(.sRGB)!
+            func part(_ value: CGFloat) -> UInt16 { UInt16((value * 65535).rounded()) }
+            return SwiftTerm.Color(red: part(colour.redComponent), green: part(colour.greenComponent), blue: part(colour.blueComponent))
+        })
     }
 
     /// Also while hidden. The program only learns its new number of rows and columns.
