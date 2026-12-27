@@ -1735,6 +1735,10 @@ extension SessionHistory {
         tab.chat!.restored(Loaded(name: "Open one"))
         precondition(store.selectedPath == api.path && tab.saved.conversation == "Open one" && tab.agent == first && !tab.chat!.started)
         precondition(headings(search("open one")) == ["Open tabs", "Actions"] && names(search("open one"), "Open tabs") == ["Open one"])
+        // The project's own list keeps it in its place, and choosing it again selects its tab.
+        precondition(names(search("", in: api), "Past conversations")!.count == 16)
+        for _ in 1...3 { controller.open(conversation("Open one"), newTab: false) }
+        precondition(store.sessions.count == 1 && store.selected === tab)
 
         // Return takes an unused tab, also that of another project. ⌘Return does not.
         controller.newSession()

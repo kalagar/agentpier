@@ -76,7 +76,8 @@ final class SearchPalette {
         let text = text
         func found(_ entries: [Entry]) -> [Entry] { text.isEmpty ? entries : entries.filter { match(in: $0.name) != nil } }
 
-        let open = store.openConversations
+        // "Show all" has no group of open tabs, and continues a list that has them.
+        let open = scope == nil ? store.openConversations : []
         var conversations = searched.flatMap { project in
             past.conversations(in: project, except: open).map { (conversation: $0, project: project) }
         }

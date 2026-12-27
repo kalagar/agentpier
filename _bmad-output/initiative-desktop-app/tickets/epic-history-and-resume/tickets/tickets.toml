@@ -29,3 +29,16 @@ after = [1]
 hitl = false
 risk = "low"
 refine = true
+
+[[entry]]
+id = 3
+type = "bug"
+title = "Clicking under Earlier again opens more tabs"
+description = "A conversation keeps its row under Earlier while it is open, so clicking it again selects its one tab."
+verify = "Click one row under Earlier five times: one tab, and the row has not moved."
+covers = ["E03-REQ-01", "E03-REQ-10", "E03-REQ-20"]
+invariants = ["INV-7"]
+after = [1, 2]
+hitl = false
+risk = "low"
+refine = true

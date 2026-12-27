@@ -3,7 +3,6 @@ import SwiftUI
 /// The latest past conversations of a project: "Earlier" in the sidebar, and
 /// "Continue in" on a new tab. Shows nothing without any.
 struct PastList: View {
-    let store: SessionStore
     let past: PastConversations
     let project: Project
     /// For the sidebar.
@@ -16,7 +15,8 @@ struct PastList: View {
     private static let showAll = "show-all"
 
     var body: some View {
-        let all = past.conversations(in: project, except: store.openConversations), latest = all.prefix(3)
+        // Open ones stay: if a clicked row left, the next one would move under the pointer.
+        let all = past.conversations(in: project, except: []), latest = all.prefix(3)
         let more = compact && all.count > latest.count
         let rows = latest.map(\.key) + (more ? [Self.showAll] : [])
         // Figma does not draw it here; once, where the list always shows.
@@ -37,8 +37,6 @@ struct PastList: View {
                         VStack(spacing: 2.zoomed) {
                             ForEach(latest, id: \.key) { conversation in
                                 Button {
-                                    // An opened row leaves the list, and a double click would open the next one too.
-                                    if let event = NSApp.currentEvent, event.type == .leftMouseUp, event.clickCount > 1 { return }
                                     onOpen(conversation)
                                 } label: {
                                     PastRow(conversation: conversation, age: RelativeTime.age(conversation.last, now: max(time.date, .now)),

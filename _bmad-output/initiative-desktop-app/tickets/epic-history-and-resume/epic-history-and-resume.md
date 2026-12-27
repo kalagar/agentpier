@@ -112,6 +112,7 @@ Mansour returns to any past conversation of a project from inside AgentPier (OKR
 - Decision: 2026-12-26 — If an account cannot be read, the reason shows as Figma's existing notice.
 - Decision: 2026-12-26 — No separate PRD for this epic, because the parent PRD, Figma and the code settle the rest.
 - Decision: 2026-12-26 — Two stories, the lists first, because the search needs the code that reads them.
+- Decision: 2026-12-27 — A conversation has one tab, and a click on it again selects that tab. So open conversations stay under "Earlier". This replaces the rule in "Past conversations in each project" that left them out.
 - Known limit: AgentPier cannot tell reliably that a conversation is open in another app. Two apps would then write to one conversation.
 - Checked on this Mac, 2026-12-26: 1,863 Claude conversations, most of them from the Claude desktop app, and about 1,000 from Codex. Reading only the start and end of the 1,853 files of the first Claude account took 1.5 s; about 96% have a title there. Listing Codex took 2 to 6 s.
 - Checked: Codex leaves out conversations made with `codex exec` unless asked for them. AgentPier's own Codex chats are such conversations, so it must ask.

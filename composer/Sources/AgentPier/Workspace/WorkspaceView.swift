@@ -40,7 +40,7 @@ struct WorkspaceView: View {
                 // As in an outline: right goes into the project, left comes back.
                 .onKeyPress(.rightArrow) {
                     guard focusedPast == nil, let project = store.selectedProject,
-                          let first = past.conversations(in: project, except: store.openConversations).first else { return .ignored }
+                          let first = past.conversations(in: project, except: []).first else { return .ignored }
                     focusedPast = first.key
                     return .handled
                 }
@@ -91,7 +91,7 @@ struct WorkspaceView: View {
     }
 
     private func pastList(in project: Project, compact: Bool) -> PastList {
-        PastList(store: store, past: past, project: project, compact: compact,
+        PastList(past: past, project: project, compact: compact,
                  focus: compact ? $focusedPast : $focusedContinue,
                  onOpen: { onOpenPast($0, project) }, onShowAll: { onSearch(project) })
     }
