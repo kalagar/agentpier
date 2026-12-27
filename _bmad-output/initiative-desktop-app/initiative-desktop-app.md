@@ -30,9 +30,9 @@ Mansour does all daily Claude and Codex work in AgentPier and loses nothing when
 |---|---|---|---|
 | CAP-1 | Work in several projects, each with its own tabs | E01 | OKR-1, OKR-2 |
 | CAP-2 | Use a terminal beside the agent | E01, E07 | OKR-1 |
-| CAP-3 | Use Codex as fully as Claude | E02 | OKR-1 |
+| CAP-3 | Use Codex as fully as Claude | E02, E09 | OKR-1 |
 | CAP-4 | Return to any past conversation | E01, E03 | OKR-1, OKR-2 |
-| CAP-5 | Write the next message with less typing | E01, E04 | OKR-1 |
+| CAP-5 | Write the next message with less typing | E01, E04, E09 | OKR-1 |
 | CAP-6 | Read long answers and changes comfortably | E05 | OKR-1 |
 | CAP-7 | Use a Copilot account | E06 | None yet |
 | CAP-8 | Ask, check edits and view pages beside a chat | E07 | OKR-1, OKR-2 |

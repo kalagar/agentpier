@@ -1,0 +1,59 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Choose and send the right Codex skill"
+description = "I can pick a skill before my first message, even when two skills share a name."
+verify = "Return two review skills from different folders, a disabled skill and an unfamiliar plugin skill. Select the second review. Inspect one outgoing turn for its exact path, text and image. Verify the disabled item is absent and the plugin can be selected without a code change."
+covers = ["E09-REQ-01", "E09-REQ-02", "E09-REQ-03"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5", "INV-6", "INV-7"]
+references = ["Codex — https://developers.openai.com/codex/app-server/", "Codex source — https://github.com/openai/codex/tree/main/codex-rs/app-server", "T3 Code provider — https://github.com/pingdotgg/t3code/blob/ec58ee7c3785c2831f1346747f923f7217ee3d36/apps/server/src/provider/CodexProvider.ts"]
+after = ["2.1", "4.2"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Run Claude slash commands with arguments"
+description = "I can choose a project or plugin command and see its reply in the same chat."
+verify = "Simulate /team:review src with a local reply, then a streamed reply in a separate run. Check one submission per run. Try a terminal-only action and a rejected command. Check no extra turn and no lost arguments."
+covers = ["E09-REQ-04", "E09-REQ-05", "E09-REQ-06"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5", "INV-6", "INV-7"]
+references = ["Claude Code — https://code.claude.com/docs/en/skills", "Claude Agent SDK — https://code.claude.com/docs/en/agent-sdk/skills"]
+after = ["4.1"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Combine skills and files anywhere in a draft"
+description = "I can add several skills while writing without replacing the rest of my message."
+verify = "Compose “Use $build then $review on @File.swift” with a suffix and an image. Insert in the middle, cancel once, then select both. Check two skill paths and the file. Delete one mention and check only the remaining path. Repeat with a pasted prompt, emoji and keyboard-only input."
+covers = ["E09-REQ-07", "E09-REQ-08", "E09-REQ-09"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5", "INV-6", "INV-7"]
+references = ["T3 Code editor — https://github.com/pingdotgg/t3code/blob/ec58ee7c3785c2831f1346747f923f7217ee3d36/apps/web/src/components/ChatView.tsx", "Codex — https://developers.openai.com/codex/app-server/"]
+after = [1, 2]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Keep suggestions current across accounts and projects"
+description = "I can install or remove skills and switch tabs without restarting AgentPier or sending a stale selection."
+verify = "Delay project A, switch to B, then finish A. Check B stays correct. Add a skill, refresh, remove it and try to send the old draft. Simulate timeout, empty results and recovery. Confirm ordinary text works and restoring a tab sends zero turns."
+covers = ["E09-REQ-10", "E09-REQ-11", "E09-REQ-12", "E09-REQ-13"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5", "INV-6", "INV-7"]
+references = ["CodexMonitor — https://github.com/Dimillian/CodexMonitor/blob/dd61b9abd37de5ded86e82b9fe8a83fd49d46fa5/src/features/skills/hooks/useSkills.ts", "Codex — https://developers.openai.com/codex/app-server/", "Claude Agent SDK — https://code.claude.com/docs/en/agent-sdk/skills"]
+after = [3]
+hitl = false
+risk = "medium"
+refine = true

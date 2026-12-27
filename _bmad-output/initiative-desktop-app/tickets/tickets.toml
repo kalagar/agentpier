@@ -70,3 +70,12 @@ description = "The agent sees and clicks the page in a browser tab, under its ow
 covers = ["CAP-9"]
 okrs = []
 after = [{ epic = 7, needs = "the browser tab" }]
+
+[[epic]]
+id = 9
+slug = "epic-native-agent-integration-and-universal-composer"
+title = "Native Agent Integration and Universal Composer"
+description = "Find and use the commands and skills available in each Claude and Codex chat without adding rules for individual skills."
+covers = ["CAP-3", "CAP-5"]
+okrs = ["OKR-1"]
+after = [{ epic = 2, needs = "live Codex turns" }, { epic = 4, needs = "the chat editor, file mentions and attachments" }]
