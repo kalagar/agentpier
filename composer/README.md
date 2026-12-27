@@ -33,7 +33,8 @@ and shells keep running while another tab or project is in front.
 | Keys | Action |
 | --- | --- |
 | ⌘O | Add a project |
-| ⌘N / ⌘T | New session tab / new terminal tab |
+| ⌘N / ⌘T | New chat tab / new terminal tab |
+| ⇧⌘M / ⇧⌘E | Model / effort menu of a new chat |
 | ⌘W | Close the tab (in other windows: close the window) |
 | ⇧⌘T | Reopen the last closed tab, until the app quits |
 | ⇧⌘W | Close the window; quits the app, or once the last working agent finishes |

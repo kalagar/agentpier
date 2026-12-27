@@ -2,9 +2,16 @@ import Foundation
 
 extension SessionHistory {
     /// `AgentPier --self-check`: both parsers against made-up conversations, then
-    /// tab states, project and tab selection, the saved state, stopped chats, failed
+    /// the rows of the message box, tab states, project and tab selection, the saved state, stopped chats, failed
     /// resumes, both agents with stubs, cards in a tab, leftover agents and the days log.
     static func selfCheck() {
+        // Controls move to a new line before one is cut; the last stays at the right edge.
+        let controls = [CGSize(width: 100, height: 34), CGSize(width: 80, height: 34), CGSize(width: 78, height: 36)]
+        func origins(_ width: CGFloat) -> [CGPoint] { WrappingRow(spacing: 10).frames(controls, width: width).map(\.origin) }
+        precondition(origins(278) == [CGPoint(x: 0, y: 1), CGPoint(x: 110, y: 1), CGPoint(x: 200, y: 0)])
+        precondition(origins(277) == [CGPoint(x: 0, y: 0), CGPoint(x: 110, y: 0), CGPoint(x: 199, y: 44)])
+        precondition(origins(100) == [CGPoint(x: 0, y: 0), CGPoint(x: 0, y: 44), CGPoint(x: 22, y: 88)])
+
         func describe(_ items: [ChatItem]) -> [String] {
             items.map { "\($0.kind) \($0.kind == .tool ? "\($0.toolName) \($0.output ?? "nil") \($0.failed)" : $0.text)" }
         }

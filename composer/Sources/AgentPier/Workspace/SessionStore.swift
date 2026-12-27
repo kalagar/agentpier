@@ -27,12 +27,14 @@ final class Session: Identifiable {
 
     var isTerminal: Bool { chat == nil }
     var agent: AgentID { setup?.agent ?? fixedAgent ?? .fallback }
+    /// The options can still change, so the tab goes by its account.
+    var isNew: Bool { setup != nil && !locked }
     /// The first line of the first message, so sessions in one project differ.
     var title: String {
         guard let chat else { return "Terminal" }
         let line = (chat.name ?? chat.firstMessage)?
             .split(whereSeparator: \.isNewline).first { !$0.allSatisfy(\.isWhitespace) }
-        return line.map { $0.trimmingCharacters(in: .whitespaces) } ?? "New session"
+        return line.map { $0.trimmingCharacters(in: .whitespaces) } ?? agent.label
     }
     /// Model and effort, as the composer names them.
     var choices: String {
