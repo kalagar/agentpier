@@ -32,7 +32,12 @@ struct ComposerView: View {
             }
             .scrollIndicators(.automatic)
         }
-        .background(Theme.Palette.windowBackground.ignoresSafeArea())
+        .background {
+            Theme.Palette.windowBackground
+                .overlay { ProviderGlow(color: model.agent.accent) }
+                .clipped()
+                .ignoresSafeArea()
+        }
         .overlayPreferenceValue(PopoverAnchorKey.self) { anchors in
             DropdownHost(model: model, anchors: anchors)
         }
@@ -113,13 +118,25 @@ private struct DropdownHost: View {
 
 // MARK: Welcome
 
+/// The soft light behind a new chat, a little above its middle.
+private struct ProviderGlow: View {
+    let color: Color
+
+    var body: some View {
+        EllipticalGradient(colors: [color.opacity(Theme.Tint.glow), color.opacity(0)])
+            .frame(width: 950, height: 800)
+            .offset(y: -20)
+            .accessibilityHidden(true)
+    }
+}
+
 private struct WelcomeHeader: View {
     let agent: AgentID
 
     var body: some View {
         VStack(spacing: 21) {
             BrandGlyph(mark: agent.mark, color: agent.accent, size: 40)
-                .id(agent)
+                .id(agent.mark)
                 .transition(.opacity.combined(with: .scale(scale: 0.92)))
             Text("What are we building today?")
                 .font(Theme.Typeface.welcome)
@@ -200,7 +217,7 @@ private struct ComposerCard: View {
 
     private var borderColor: Color {
         if dropTargeted { return model.agent.accent.opacity(0.8) }
-        return focused ? model.agent.accent.opacity(0.32) : Theme.Palette.border
+        return model.agent.accent.opacity(Theme.Tint.composerBorder)
     }
 }
 
@@ -255,7 +272,7 @@ private struct ComposerToolbar: View {
                     .lineLimit(1)
             }
         }
-        .buttonStyle(ChipButtonStyle(isActive: model.popover == .effort))
+        .buttonStyle(ChipButtonStyle(isActive: model.popover == .effort, accent: model.agent.accent))
         .help("Reasoning effort (⇧⌘E)")
         .accessibilityLabel("Reasoning effort: \(model.effortChipLabel)")
         .popoverAnchor(.effort)
@@ -284,30 +301,33 @@ private struct SendButton: View {
     @Bindable var model: ComposerModel
     @State private var hovering = false
 
+    private var ready: Bool { model.canStart && !model.needsMessage }
+    private var problem: String? { model.blockingIssue ?? (model.needsMessage ? "Write a first message" : nil) }
+
     var body: some View {
         Button { model.start() } label: {
             ZStack {
                 RoundedRectangle(cornerRadius: Theme.Radius.send, style: .continuous)
-                    .fill(model.canStart ? model.agent.accent : Theme.Palette.popoverBackground)
-                    .brightness(hovering && model.canStart ? 0.06 : 0)
+                    .fill(ready ? model.agent.accent : Theme.Palette.popoverBackground)
+                    .brightness(hovering && ready ? 0.06 : 0)
                 if model.isLaunching {
                     ProgressView().controlSize(.small).tint(model.agent.onAccent)
                 } else {
                     Image(systemName: "arrow.up")
                         .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(model.canStart ? model.agent.onAccent : Theme.Palette.textMuted)
+                        .foregroundStyle(ready ? model.agent.onAccent : Theme.Palette.textMuted)
                 }
             }
             .frame(width: 36, height: 36)
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.send))
         }
         .buttonStyle(PressScaleStyle())
-        .disabled(!model.canStart)
+        .disabled(!ready)
         .onHover { hovering = $0 }
-        .help(model.blockingIssue ?? "Start session (⌘↩)")
+        .help(problem ?? "Start session (⌘↩)")
         .accessibilityLabel("Start session")
-        .accessibilityHint(model.blockingIssue ?? "Opens a new \(Terminal.current?.newSessionNoun ?? "terminal tab")")
-        .motion(Theme.Motion.quick, value: model.canStart)
+        .accessibilityHint(problem ?? "Opens a new \(Terminal.current?.newSessionNoun ?? "terminal tab")")
+        .motion(Theme.Motion.quick, value: ready)
         .motion(Theme.Motion.standard, value: model.agent)
     }
 }

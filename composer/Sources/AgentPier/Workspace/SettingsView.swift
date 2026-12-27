@@ -20,7 +20,7 @@ struct SettingsView: View {
             List(AgentID.allCases) { agent in
                 let status = auth.statuses[agent]
                 HStack(spacing: 12) {
-                    Circle().fill(agent.accent).frame(width: 10, height: 10)
+                    AgentTile(agent: agent, size: 32)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(agent.label).font(.headline)
                         Text(agent.descriptor).font(.caption).foregroundStyle(.secondary)

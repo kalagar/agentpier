@@ -63,7 +63,7 @@ struct WorkspaceView: View {
     private var newChatButton: some View {
         Button(action: onNewSession) {
             HStack(spacing: Theme.Space.sm) {
-                Image(systemName: "plus").foregroundStyle(Theme.Palette.textSecondary)
+                Image(systemName: "plus").foregroundStyle(store.selected?.accent ?? Theme.Palette.textSecondary)
                 Text("New chat").foregroundStyle(Theme.Palette.textPrimary)
                 Spacer()
                 Text("⌘ N").font(Theme.Typeface.control).foregroundStyle(Theme.Palette.textSecondary)
@@ -173,6 +173,11 @@ struct WorkspaceView: View {
     }
 }
 
+private extension Session {
+    /// The provider's colour; a terminal has no provider and stays neutral.
+    var accent: Color { isTerminal ? Theme.Palette.textSecondary : agent.accent }
+}
+
 /// A project in the sidebar, with what its tabs need from the user.
 private struct ProjectItem: View {
     let project: Project
@@ -242,7 +247,7 @@ private struct TabRow: View {
 
     private func tab(_ session: Session) -> some View {
         let selected = session.id == store.selected?.id
-        let accent = session.isTerminal ? Theme.Palette.textSecondary : session.agent.accent
+        let accent = session.accent
         return HStack(spacing: Theme.Space.xxs) {
             Button { store.select(session) } label: {
                 SessionRow(session: session, state: store.state(of: session), selected: selected)
@@ -261,7 +266,7 @@ private struct TabRow: View {
         }
         .buttonStyle(.plain)
         .padding(.horizontal, Theme.Space.xs)
-        .background(selected ? accent.opacity(0.11) : .clear)
+        .background(selected ? accent.opacity(Theme.Tint.activeTab) : .clear)
         .overlay(alignment: .bottom) { if selected { accent.frame(height: 2) } }
         .contextMenu { Button("Close Tab") { onClose(session) } }
         .id(session.id)
@@ -279,7 +284,7 @@ private struct SessionRow: View {
             if session.isTerminal {
                 Image(systemName: "terminal").foregroundStyle(Theme.Palette.textSecondary)
             } else {
-                Circle().fill(state == .stopped ? Theme.Palette.textMuted : session.agent.accent)
+                Circle().fill(state == .stopped ? Theme.Palette.textMuted : session.accent)
                     .frame(width: 8, height: 8)
             }
             VStack(alignment: .leading, spacing: 1) {

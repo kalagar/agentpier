@@ -31,13 +31,23 @@ enum Theme {
         /// Links.
         static let focus = Color(hex: 0x8FB4FF)
 
-        static let claudeAccent = Color(hex: 0xD97757)
-        static let claudeWorkAccent = Color(hex: 0xCBA6F7)
-        static let codexAccent = Color(hex: 0xE5E7EB)
-        /// Text and icons on an account-coloured fill.
+        static let claudeAccent = Color(hex: 0xE88952)
+        static let codexAccent = Color(hex: 0x10B981)
+        static let copilotAccent = Color(hex: 0x9B7BFF)
+        /// Text and icons on a provider-coloured fill.
         static let onAccent = Color(hex: 0x111318)
 
         static let nsWindowBackground = NSColor(windowBackground)
+    }
+
+    /// How strongly the provider's accent shows on neutral surfaces.
+    enum Tint {
+        static let glow = 0.105
+        static let activeTab = 0.11
+        static let composerBorder = 0.58
+        /// Figma has 0.12, where Copilot's effort text has a contrast below 4.5.
+        static let effort = 0.09
+        static let effortActive = 0.18
     }
 
     /// 4-point spacing scale.

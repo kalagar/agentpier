@@ -60,7 +60,7 @@ final class ComposerModel {
             if candidate.exists { project = candidate }
         }
         applyPreferences()
-        for kind in [ProviderKind.claude, .codex] { loadCatalog(kind) }
+        for kind in Set([ProviderKind.claude, .codex, self.agent.provider]) { loadCatalog(kind) }
     }
 
     /// A tab from the last run: its own choices win over the project's.
@@ -106,6 +106,7 @@ final class ComposerModel {
             return agent.provider == .claude ? "The account's own model setting" : "Codex's default model"
         }
         let name = catalog?.model(id)?.displayName ?? id
+        if agent.isPreview { return name }
         return "\(name), from your \(agent.provider == .claude ? "settings" : "config.toml")"
     }
 
@@ -134,6 +135,7 @@ final class ComposerModel {
     /// Non-nil when the current combination cannot be launched.
     var blockingIssue: String? {
         guard let project else { return "Select a project folder" }
+        if agent.isPreview { return CopilotProvider.notConnected }
         if !agent.isConfigured { return "\(agent.missingText). Choose an account." }
         // A fixed project is checked in `start()`: nothing re-renders this when the folder comes back.
         if !hasFixedProject, !project.exists { return "\(project.abbreviatedPath) no longer exists" }
@@ -153,6 +155,12 @@ final class ComposerModel {
     }
 
     var canStart: Bool { blockingIssue == nil && !isLaunching }
+
+    /// A tab needs a first message; the launcher also starts without one.
+    var needsMessage: Bool { hasFixedProject && prompt.allSatisfy(\.isWhitespace) }
+
+    /// The accounts of the menu: only the workspace has the Copilot preview.
+    var agentChoices: [AgentID] { AgentID.allCases + (hasFixedProject ? [.copilotPreview] : []) }
 
     // MARK: Projects
 

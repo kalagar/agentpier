@@ -1,9 +1,10 @@
-import Foundation
+import AppKit
+import SwiftUI
 
 extension SessionHistory {
     /// `AgentPier --self-check`: both parsers against made-up conversations, then
     /// the rows of the message box, tab states, project and tab selection, the saved state, stopped chats, failed
-    /// resumes, both agents with stubs, cards in a tab, leftover agents and the days log.
+    /// resumes, both agents with stubs, cards in a tab, provider looks, leftover agents and the days log.
     static func selfCheck() {
         // Controls move to a new line before one is cut; the last stays at the right edge.
         let controls = [CGSize(width: 100, height: 34), CGSize(width: 80, height: 34), CGSize(width: 78, height: 36)]
@@ -54,6 +55,7 @@ extension SessionHistory {
             checkSavedState()
             checkStopped()
             checkWorkspace()
+            checkProviders()
         }
         checkLeftovers()
         print("Self-check passed.")
@@ -1331,6 +1333,100 @@ extension SessionHistory {
         precondition(new !== old && store.sessions.count == 2 && new.project == project && new.agent == agent)
         precondition(new.saved.model == "m" && new.saved.effort == "high" && new.setup!.prompt == "unsent")
         precondition(old.chatDraft.isEmpty && !new.chat!.started && !new.busy && !old.chat!.started)
+    }
+
+    /// Logos and colours, changing the account of a new tab, and the Copilot
+    /// preview, under which nothing may start.
+    @MainActor
+    private static func checkProviders() {
+        func rgb(_ color: Color) -> [Double] {
+            let color = NSColor(color).usingColorSpace(.sRGB)!
+            return [color.redComponent, color.greenComponent, color.blueComponent].map(Double.init)
+        }
+        func hex(_ color: Color) -> String { "#" + rgb(color).map { String(format: "%02X", Int(($0 * 255).rounded())) }.joined() }
+        func shows(_ agent: AgentID, _ mark: BrandMark, _ colour: String) -> Bool { agent.mark == mark && hex(agent.accent) == colour }
+
+        let accounts = AccountRegistry.accounts, remembered = AccountRegistry.remembered
+        defer { (AccountRegistry.accounts, AccountRegistry.remembered) = (accounts, remembered) }
+        // As read from an accounts file, with a colour for each account.
+        let file = try! JSONDecoder().decode([AccountConfig].self, from: Data("""
+        [{"id":"one","provider":"claude","accent":"#CBA6F7"},{"id":"two","provider":"claude","accent":"#000000"},
+         {"id":"three","provider":"codex","accent":"#E5E7EB"},{"id":"one","provider":"codex"},
+         {"id":"four","provider":"copilot"},{"id":"copilot-preview","provider":"claude"}]
+        """.utf8))
+        AccountRegistry.accounts = AccountRegistry.usable(file)
+        let one = AgentID(rawValue: "one"), two = AgentID(rawValue: "two"), three = AgentID(rawValue: "three")
+        let copilot = AgentID.copilotPreview
+        precondition(AgentID.allCases == [one, two, three])
+        precondition(shows(one, .claude, "#E88952") && shows(two, .claude, "#E88952") && shows(three, .codex, "#10B981"))
+        precondition(shows(copilot, .copilot, "#9B7BFF") && !copilot.isConfigured && AgentID(argument: "copilot") == nil)
+        for mark in [BrandMark.claude, .codex, .copilot] { precondition(mark.image.isValid && mark.image.size.width > 0) }
+
+        // A removed account keeps the look of its provider.
+        AccountRegistry.remembered = [AccountConfig(id: "gone", provider: .codex, label: "Old", accent: "#FF0000")]
+        let gone = AgentID(rawValue: "gone")
+        precondition(shows(gone, .codex, "#10B981") && gone.missingText == "Account not configured: Old (gone)")
+
+        // Send arrow on each colour, and effort text on its tint: 4.5 to 1.
+        func contrast(_ a: [Double], _ b: [Double]) -> Double {
+            func light(_ rgb: [Double]) -> Double {
+                zip(rgb.map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }, [0.2126, 0.7152, 0.0722]).map(*).reduce(0, +)
+            }
+            let (x, y) = (light(a), light(b))
+            return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+        }
+        precondition(abs(contrast([0, 0, 0], [1, 1, 1]) - 21) < 0.01)
+        for agent in [one, three, copilot] {
+            let accent = rgb(agent.accent)
+            func onBox(_ tint: Double) -> [Double] { zip(accent, rgb(Theme.Palette.composerBackground)).map { $0 * tint + $1 * (1 - tint) } }
+            precondition(contrast(rgb(agent.onAccent), accent) >= 4.5 && contrast(accent, onBox(Theme.Tint.effort)) >= 4.5)
+            precondition(contrast(rgb(Theme.Palette.textPrimary), onBox(Theme.Tint.effortActive)) >= 4.5)
+        }
+
+        // Another account changes that tab only, keeps its text and starts nothing.
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try! FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let project = Project(path: folder.path, lastOpened: nil, isFavorite: false)
+        let store = SessionStore(folder: folder)
+        store.open(project)
+        let controller = WorkspaceController(store: store)
+        let tabs = [one, three, one].map { agent in
+            let saved = SavedTab(id: UUID(), project: project.path, agent: agent, model: "m", effort: "high")
+            return controller.session(for: saved, in: project, text: "text of \(agent.rawValue)")
+        }
+        tabs.forEach(store.add)
+        let setup = tabs[2].setup!
+        for agent in [three, two, copilot, one, three] { setup.selectAgent(agent) }
+        precondition(tabs.map(\.agent) == [one, three, three] && tabs.map { $0.setup!.prompt } == ["text of one", "text of three", "text of one"])
+        precondition(tabs[0].saved.model == "m" && tabs[1].saved.model == "m" && !tabs.contains { $0.locked || $0.busy })
+
+        // The preview keeps its look with a model that Codex has too, and cannot send.
+        setup.selectAgent(copilot)
+        precondition(setup.modelChipLabel == "Auto" && setup.effortChipLabel == "High")
+        setup.selectModel("gpt-5")
+        precondition(shows(tabs[2].agent, .copilot, "#9B7BFF"))
+        setup.start()
+        precondition(setup.blockingIssue == "Copilot is not connected yet" && !setup.canStart && !setup.isLaunching)
+        do {
+            try setup.onLaunch!(LaunchRequest(agent: copilot, project: project, model: nil, effort: nil, prompt: "x"))
+            preconditionFailure("started the Copilot preview")
+        } catch { precondition(error.localizedDescription == "Copilot is not connected yet") }
+        precondition(!tabs[2].locked && setup.prompt == "text of one")
+        precondition(setup.agentChoices == [one, two, three, copilot])
+        setup.selectModel(nil)
+
+        // It comes back with its text. Older versions could not read a Copilot account in the file.
+        store.save()
+        let (saved, drafts, _) = SessionStore(folder: folder).load()
+        precondition(saved.accounts?.map(\.id) == ["one", "three"] && saved.tabs![2].agent == copilot)
+        let back = controller.session(for: saved.tabs![2], in: project, text: drafts[2].text)
+        precondition(back.agent == copilot && back.setup!.prompt == "text of one" && back.usable && !back.setup!.canStart)
+        precondition(back.setup!.modelChipLabel == "Auto" && back.setup!.effortChipLabel == "High")
+        back.setup!.selectAgent(one)
+        precondition(back.setup!.blockingIssue == nil && !back.setup!.needsMessage && back.setup!.prompt == "text of one")
+        back.setup!.prompt = " \n"
+        precondition(back.setup!.needsMessage)
     }
 
     /// With real processes, in a temporary folder.
