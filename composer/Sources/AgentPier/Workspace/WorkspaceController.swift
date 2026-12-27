@@ -15,6 +15,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     /// app quits by itself behind a closed window.
     private var cardsGivenUp = false
     private var settingsWindow: NSWindow?
+    private var search: PalettePanel?
+    private var restOfPress: Any?
     /// Tabs whose agent from the last run could not be ended.
     private var blocked: Set<UUID>
     /// Short, because the composer shows one line.
@@ -50,6 +52,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             onClose: { [weak self] in self?.close($0) },
             onNewChat: { [weak self] in self?.newChat(from: $0) },
             onOpenPast: { [weak self] in self?.open($0, in: $1) },
+            onSearch: { [weak self] in self?.showSearch(in: $0) },
             onSettings: { [weak self] in self?.showSettings() }))
         window.isReleasedWhenClosed = false
         window.delegate = self
@@ -122,12 +125,18 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         return cards.isEmpty ? nil : (cards + [result]).joined(separator: " ")
     }
 
+    /// For a command that shows its result in the workspace.
+    private func comeForward() {
+        closeSearch()
+        window?.makeKeyAndOrderFront(nil)
+    }
+
     // MARK: Projects
 
     /// ⌘O: choose a folder; one that is already listed is only selected.
     @objc func addProject() {
         guard let window, window.attachedSheet == nil else { return }
-        window.makeKeyAndOrderFront(nil)
+        comeForward()
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
@@ -147,6 +156,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     }
 
     private func remove(_ project: Project) {
+        closeSearch() // It may show only this project.
         let drafts = store.draftCount(in: project)
         let tabs = store.tabs(of: project)
         let detail = [Self.workingText(tabs), Self.cardText(tabs), drafts == 0 ? nil : Self.draftText(drafts),
@@ -155,6 +165,63 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
                            action: "Remove Project") else { return }
         store.remove(project)
         panel.closeShell(in: project)
+    }
+
+    // MARK: Search
+
+    /// ⌘K opens the search, or closes it.
+    @objc func toggleSearch() {
+        if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat { return }
+        if search == nil { showSearch() } else { closeSearch() }
+    }
+
+    /// With a project: only its past conversations.
+    private func showSearch(in scope: Project? = nil) {
+        guard search == nil, let window, window.attachedSheet == nil else { return }
+        window.makeKeyAndOrderFront(nil)
+        store.selected?.setup?.popover = nil
+        // The project in front comes first.
+        past.refresh(all: scope.map { [$0] } ?? store.projects.filter { $0.path == store.selectedPath } + store.projects.filter { $0.path != store.selectedPath })
+        search = PalettePanel(palette: SearchPalette(store: store, past: past, scope: scope), over: window,
+                              onOpen: { [weak self] in self?.choose($0, newTab: $1) },
+                              onClose: { [weak self] in self?.closeSearch() })
+    }
+
+    private func closeSearch() {
+        guard let search else { return }
+        self.search = nil // First: the workspace becomes the key window meanwhile, which closes the search.
+        search.dismiss()
+        window?.makeKey()
+        dropRestOfPress()
+    }
+
+    private func choose(_ entry: SearchPalette.Entry, newTab: Bool) {
+        closeSearch()
+        open(entry.target, newTab: newTab)
+    }
+
+    func open(_ target: SearchPalette.Target, newTab: Bool) {
+        switch target {
+        case .tab(let session): store.select(session)
+        case .project(let project): store.select(path: project.path)
+        case .past(let conversation, let project): open(conversation, in: project, newTab: newTab)
+        case .action(.newSession): newSession()
+        case .action(.newTerminal): newTerminal()
+        case .action(.reopenTab): reopenTab()
+        case .action(.addProject): addProject()
+        }
+    }
+
+    /// A held Return would send the text of the tab that opens, and a double
+    /// click would press what is under the search.
+    private func dropRestOfPress() {
+        guard restOfPress == nil else { return }
+        restOfPress = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { [weak self] event in
+            if event.type == .keyDown ? event.isARepeat : event.clickCount > 1 { return nil }
+            if let monitor = self?.restOfPress { NSEvent.removeMonitor(monitor) }
+            self?.restOfPress = nil
+            return event
+        }
     }
 
     // MARK: Tabs
@@ -173,7 +240,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         guard let project = store.selectedProject else { return }
         store.folderChecks += 1
         store.add(Session(terminalIn: project))
-        window?.makeKeyAndOrderFront(nil)
+        comeForward()
     }
 
     private func close(_ session: Session) {
@@ -192,7 +259,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     }
 
     /// Opens a past conversation. Nothing runs until the user sends a message.
-    func open(_ conversation: PastConversation, in project: Project) {
+    /// `newTab`: also where an unused tab is in front.
+    func open(_ conversation: PastConversation, in project: Project, newTab: Bool = false) {
         if let tab = store.sessions.first(where: { $0.agent == conversation.agent && $0.chat?.sessionID == conversation.id }) { return store.select(tab) }
         // Its closed tab may hold unsent text, and must not come back as a second one.
         let closed = store.takeClosed(conversation)
@@ -203,7 +271,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         }
         tab.effort = conversation.effort ?? tab.effort
         let session = session(for: tab, in: project, text: closed?.text ?? "")
-        if let front = store.selected, front.isNew, !front.hasDraft, front.setup?.isLaunching != true, front.project.path == project.path {
+        // Not selected first: a tab that is only passed must not take the keyboard or count as seen.
+        if !newTab, let front = store.front(in: project), front.isNew, !front.hasDraft, front.setup?.isLaunching != true {
             store.replace(front, with: session)
         } else {
             store.add(session)
@@ -218,7 +287,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         let session = session(for: last.tab, in: project, text: last.text)
         store.add(session)
         loadConversation(of: session)
-        window?.makeKeyAndOrderFront(nil)
+        comeForward()
     }
 
     private static func confirm(_ title: String, _ detail: String, action: String) -> Bool {
@@ -237,7 +306,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         guard let project = store.selectedProject else { return }
         store.add(unstartedSession(in: project))
         past.refresh(project)
-        window?.makeKeyAndOrderFront(nil)
+        comeForward()
     }
 
     private func unstartedSession(id: UUID = UUID(), agent: AgentID? = nil, in project: Project) -> Session {
@@ -402,7 +471,13 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
-        if notification.object as? NSWindow === window { (windowClosed, cardsGivenUp) = (false, false) }
+        guard notification.object as? NSWindow === window else { return }
+        (windowClosed, cardsGivenUp) = (false, false)
+        closeSearch() // For example after a click in Settings and back.
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        if let window, notification.object as? NSWindow === window { search?.setFrame(window.frame, display: true) }
     }
 
     /// Without a working agent, AgentPier quits after its window. Codex may be
@@ -417,7 +492,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
 
     func windowWillClose(_ notification: Notification) {
         guard let closing = notification.object as? NSWindow else { return }
-        if closing === window { windowClosed = true }
+        if closing === window { windowClosed = true; closeSearch() }
         if closing === settingsWindow { settingsWindow = nil }
         if let agent = signIns.first(where: { $0.value.window === closing })?.key {
             signIns.removeValue(forKey: agent)?.terminal.stop()
@@ -427,6 +502,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         let needsProject: [Selector?] = [#selector(newSession), #selector(newTerminal), #selector(removeSelectedProject)]
         if item.action == #selector(reopenTab) { return store.canReopen }
+        if item.action == #selector(toggleSearch) { return window?.attachedSheet == nil && NSApp.modalWindow == nil }
         return !needsProject.contains(item.action) || store.selectedProject != nil
     }
 
@@ -461,6 +537,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"),
             NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v"),
             NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"),
+            .separator(),
+            item("Search…", #selector(toggleSearch), "k"),
         ])
         add("View", [item("Toggle Terminal Panel", #selector(toggleSidePanel), "j"), .separator()] + ZoomMenu.shared.items)
         add("Window", [NSMenuItem(title: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "W")])

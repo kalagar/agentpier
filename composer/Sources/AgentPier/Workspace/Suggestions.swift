@@ -185,7 +185,7 @@ struct SuggestionMenu: View {
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             let items = matches
             // Leave modified keys alone (⌘↩ still starts the session).
-            guard !items.isEmpty,
+            guard !items.isEmpty, !(event.window is PalettePanel),
                   event.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift])
             else { return event }
             let current = min(selected, items.count - 1)

@@ -34,6 +34,7 @@ and shells keep running while another tab or project is in front.
 | --- | --- |
 | ⌘O | Add a project |
 | ⌘N / ⌘T | New chat tab / new terminal tab |
+| ⌘K | Search open tabs, past conversations, projects and actions by name |
 | ⇧⌘M / ⇧⌘E | Model / effort menu of a new chat |
 | ⌘W | Close the tab (in other windows: close the window) |
 | ⇧⌘T | Reopen the last closed tab, until the app quits |
@@ -48,7 +49,11 @@ project. Removing a project closes its tabs; the folder and conversations stay.
 three latest past conversations from all accounts, also those started in a
 terminal or in the official apps. A click opens one as a tab. In the sidebar, →
 goes from the project to its conversations, ↑ and ↓ move, and ↩ opens.
-AgentPier reads them from the agents' own files and keeps no copy.
+AgentPier reads them from the agents' own files and keeps no copy. "Show all"
+searches all past conversations of the project.
+
+In the search, ↑ and ↓ move and ↩ opens. A past conversation takes an unused tab
+in front; ⌘↩ always opens a new one. Message texts are not searched.
 
 After a restart or a crash, all projects, tabs and unsent text come back. A
 terminal tab gets a fresh shell. If the account of a tab is no longer

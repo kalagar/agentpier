@@ -15,6 +15,9 @@ struct PastConversation: Identifiable, Equatable, Sendable {
     var effort: String?
     var key: String { Self.key(agent, id) }
 
+    /// The key only decides a tie, as it takes time to build.
+    static func isNewer(_ a: Self, _ b: Self) -> Bool { a.last == b.last ? a.key > b.key : a.last > b.last }
+
     /// Two accounts can hold the same conversation, for example in a copied home.
     static func key(_ agent: AgentID, _ id: String) -> String { "\(agent.rawValue) \(id)" }
 }
@@ -28,12 +31,19 @@ final class PastConversations {
     private struct Lists: Equatable {
         var found: [AgentID: [PastConversation]] = [:]
         var failures: [AgentID: String] = [:]
+        /// The accounts that were read to the end, or failed.
+        var read: Set<AgentID> = []
     }
     private struct Key: Hashable { var path: String, agent: AgentID }
 
     private var lists: [String: Lists] = [:]
     /// True: something changed meanwhile, so read once more.
     @ObservationIgnored private var running: [Key: Bool] = [:]
+    @ObservationIgnored private var tasks: [Key: Task<Void, Never>] = [:]
+    /// Accounts whose conversations are being read for all projects.
+    private var sweeping: Set<AgentID> = []
+    /// What they still have to read.
+    @ObservationIgnored private var queues: [AgentID: [Project]] = [:]
     @ObservationIgnored private let read: Reader
 
     init(read: @escaping Reader = PastReader.read) { self.read = read }
@@ -44,30 +54,58 @@ final class PastConversations {
     /// Newest first, without the keys in `open`.
     func conversations(in project: Project, except open: Set<String>) -> [PastConversation] {
         (lists[project.path]?.found.values.flatMap { $0 } ?? []).filter { !open.contains($0.key) }
-            .sorted { ($0.last, $0.key) > ($1.last, $1.key) }
+            .sorted(by: PastConversation.isNewer)
     }
 
-    /// The accounts that could not be read, each with the reason.
-    func failures(in project: Project) -> [String] {
+    /// The accounts that could not be read, each once and with the reason.
+    func failures(in projects: [Project]) -> [String] {
         AgentID.allCases.compactMap { agent in
-            lists[project.path]?.failures[agent].map { "Can't read the conversations of \(agent.label). \($0)" }
+            projects.lazy.compactMap { self.lists[$0.path]?.failures[agent] }.first
+                .map { "Can't read the conversations of \(agent.label). \($0)" }
+        }
+    }
+
+    func failures(in project: Project) -> [String] { failures(in: [project]) }
+
+    /// True while some of the projects' conversations were never read.
+    func isReading(_ projects: [Project]) -> Bool {
+        sweeping.contains { agent in projects.contains { lists[$0.path]?.read.contains(agent) != true } }
+    }
+
+    /// Reads one project after the other, so each account has one process.
+    func refresh(all projects: [Project]) {
+        for agent in AgentID.allCases {
+            queues[agent] = projects + (queues[agent] ?? []).filter { !projects.contains($0) }
+            guard sweeping.insert(agent).inserted else { continue }
+            Task {
+                while let project = queues[agent]?.first {
+                    queues[agent]?.removeFirst()
+                    let key = Key(path: project.path, agent: agent)
+                    if running[key] == nil { start(key) }
+                    await tasks[key]?.value
+                }
+                sweeping.remove(agent)
+            }
         }
     }
 
     /// Reads all accounts in the background. The old list stays until then.
     func refresh(_ project: Project?) {
         guard let path = project?.path else { return }
-        for agent in AgentID.allCases {
-            let key = Key(path: path, agent: agent)
-            guard running[key] == nil else { running[key] = true; continue }
-            running[key] = false
-            Task {
-                repeat {
-                    running[key] = false
-                    await update(key)
-                } while running[key] == true
-                running[key] = nil
-            }
+        for agent in AgentID.allCases { start(Key(path: path, agent: agent)) }
+    }
+
+    /// If it runs already, it runs once more.
+    private func start(_ key: Key) {
+        guard running[key] == nil else { running[key] = true; return }
+        running[key] = false
+        tasks[key] = Task {
+            repeat {
+                running[key] = false
+                await update(key)
+            } while running[key] == true
+            running[key] = nil
+            tasks[key] = nil
         }
     }
 
@@ -76,9 +114,9 @@ final class PastConversations {
             let all = try await read(key.agent, key.path) { first in
                 Task { @MainActor in self.merge(first, key) }
             }
-            change(key.path) { $0.found[key.agent] = all; $0.failures[key.agent] = nil }
+            change(key.path) { $0.found[key.agent] = all; $0.failures[key.agent] = nil; $0.read.insert(key.agent) }
         } catch {
-            change(key.path) { $0.failures[key.agent] = error.localizedDescription }
+            change(key.path) { $0.failures[key.agent] = error.localizedDescription; $0.read.insert(key.agent) }
         }
     }
 

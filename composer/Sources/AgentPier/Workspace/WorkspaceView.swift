@@ -11,6 +11,8 @@ struct WorkspaceView: View {
     let onClose: (Session) -> Void
     let onNewChat: (Session) -> Void
     let onOpenPast: (PastConversation, Project) -> Void
+    /// With a project: only its past conversations.
+    let onSearch: (Project?) -> Void
     let onSettings: () -> Void
     @FocusState private var focusedPast: String?
     @FocusState private var focusedContinue: String?
@@ -20,6 +22,7 @@ struct WorkspaceView: View {
         NavigationSplitView {
             VStack(spacing: 0) {
                 newChatButton
+                searchButton
                 projectsHeader
                 List(selection: Binding(get: { store.selectedPath },
                                         set: { if let path = $0 { store.select(path: path) } })) {
@@ -89,7 +92,8 @@ struct WorkspaceView: View {
 
     private func pastList(in project: Project, compact: Bool) -> PastList {
         PastList(store: store, past: past, project: project, compact: compact,
-                 focus: compact ? $focusedPast : $focusedContinue) { onOpenPast($0, project) }
+                 focus: compact ? $focusedPast : $focusedContinue,
+                 onOpen: { onOpenPast($0, project) }, onShowAll: { onSearch(project) })
     }
 
     private var newChatButton: some View {
@@ -122,6 +126,35 @@ struct WorkspaceView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Figma's "Search Field". It opens the palette, which has the real field.
+    private var searchButton: some View {
+        Button { onSearch(nil) } label: {
+            HStack(spacing: Theme.Space.xs) {
+                Image(systemName: "magnifyingglass").foregroundStyle(Theme.Palette.textSecondary)
+                Text("Search").foregroundStyle(Theme.Palette.textMuted).lineLimit(1)
+                Spacer(minLength: 0)
+                Text("⌘K")
+                    .font(Theme.Typeface.key)
+                    .foregroundStyle(Theme.Palette.textSecondary)
+                    .fixedSize()
+                    .padding(.horizontal, 6.zoomed)
+                    .padding(.vertical, 1.zoomed)
+                    .background(Theme.Palette.popoverBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.key))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.Radius.key).strokeBorder(Theme.Palette.border))
+                    .accessibilityHidden(true)
+            }
+            .font(Theme.Typeface.control)
+            .padding(.horizontal, 10.zoomed)
+            .frame(height: 32.zoomed)
+            .background(Theme.Palette.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.Palette.border))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding([.horizontal, .bottom], Theme.Space.sm)
+        .help("Search tabs, past conversations, projects and actions (⌘K)")
     }
 
     private var projectsHeader: some View {
@@ -210,9 +243,11 @@ struct WorkspaceView: View {
     }
 }
 
-private extension Session {
+extension Session {
     /// The provider's colour; a terminal has no provider and stays neutral.
     var accent: Color { isTerminal ? Theme.Palette.textSecondary : agent.accent }
+    /// Terminal tabs only.
+    var shellState: String? { isTerminal ? shell.map { $0.ended ? "Ended" : "Running" } ?? "Not started" : nil }
 }
 
 /// A project in the sidebar, with what its tabs need from the user.
@@ -333,8 +368,8 @@ private struct SessionRow: View {
                     .foregroundStyle(selected ? Theme.Palette.textPrimary : Theme.Palette.textSecondary)
                 if !session.isNew {
                     HStack(spacing: Theme.Space.xxs) {
-                        if session.isTerminal {
-                            Text(session.shell.map { $0.ended ? "Ended" : "Running" } ?? "Not started")
+                        if let shell = session.shellState {
+                            Text(shell)
                         } else {
                             StateLabel(state: state).layoutPriority(1)
                             Text("·")
@@ -353,7 +388,7 @@ private struct SessionRow: View {
 }
 
 /// Every state is written out, so colour is never the only cue.
-private struct StateLabel: View {
+struct StateLabel: View {
     let state: TabState
 
     var body: some View {
