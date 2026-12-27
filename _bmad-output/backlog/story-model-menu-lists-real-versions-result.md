@@ -1,7 +1,7 @@
 ---
 title: "The model menu lists the real versions"
 ticket: 8
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "d3c98862a97ebd52a3b0e8151a598d597283b4ce"
@@ -35,6 +35,8 @@ Paths are below `composer/Sources/AgentPier/`.
 | INV-3 | none | Checksums before and after: both Claude `settings.json` over all checks, Codex `config.toml` around the model request | Unchanged. Over all checks, Codex's file did change once, while the ChatGPT app and `codex app-server` were running; the cause was not found |
 | INV-5 | `Terminal/TerminalComposer.swift` | `./install.sh --yes --home "$(mktemp -d)"`, `./composer/scripts/build.sh --no-install`, `--cli` with the stub | Exit 0; a model can be chosen. The launcher window from cmux: NOT VERIFIED |
 | INV-6 | `Composer/ComposerModel.swift:290` | Stub log | Each list was read with that account's own folder |
+
+Accepted: 2026-12-27 — Mansour confirmed that it works. The rows marked NOT VERIFIED were not confirmed one by one.
 
 ## Rulings
 
