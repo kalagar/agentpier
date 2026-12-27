@@ -1,7 +1,7 @@
 ---
 title: "Zoom the whole app with the keyboard"
 ticket: 7
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "a1b3e6d967f17e38a3444be0a7545fad679c27da"
@@ -52,6 +52,8 @@ baseline_revision: "a1b3e6d967f17e38a3444be0a7545fad679c27da"
 | INV-6 | no change | None | NOT VERIFIED with a live agent |
 | INV-5 | `App/AppDelegate.swift` | `./install.sh --yes --home "$(mktemp -d)"`; `./composer/scripts/build.sh --no-install`; launcher with `--agent codex` in the scratch copy | Exit 0 twice. The launcher opens with Codex at the saved zoom. The launcher from the bundle and starting a session: NOT VERIFIED |
 | OKR-1 | none | Daily tally by Mansour | NOT VERIFIED |
+
+2026-12-27: Mansour tested the installed build by hand, reported that it all works, and had the story marked done. The rows above keep what this build itself verified.
 
 ## Rulings
 
