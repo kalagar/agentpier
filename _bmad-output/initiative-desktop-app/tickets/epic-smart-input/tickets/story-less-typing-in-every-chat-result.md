@@ -1,7 +1,7 @@
 ---
 title: "Less typing in every chat"
 ticket: 1
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "b6a155737478235ef027278c350519961cfb95a4"
@@ -29,6 +29,8 @@ baseline_revision: "b6a155737478235ef027278c350519961cfb95a4"
 | OKR-1 | none | Mansour's daily tally | NOT VERIFIED |
 
 NOT VERIFIED one by one: a Codex tab in the running app, recall while the agent works, VoiceOver, ⌥↑ and the accent menu of a long press.
+
+Accepted: 2026-12-27 — Mansour asked to merge the PR and mark the story as done. The items marked NOT VERIFIED stay open.
 
 ## Found while building
 
