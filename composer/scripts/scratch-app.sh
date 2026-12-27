@@ -11,9 +11,10 @@ app="$home/AgentPier Scratch.app"
 
 swift build
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$(swift build --show-bin-path)/AgentPier" "$app/Contents/MacOS/AgentPier"
 cp Support/Info.plist "$app/Contents/Info.plist"
+cp -R Support/Fonts "$app/Contents/Resources/Fonts"
 # Its own id: with the installed app's id it would only bring that app to the front.
 plutil -replace CFBundleIdentifier -string test.agentpier.scratch "$app/Contents/Info.plist"
 codesign --force --sign - --timestamp=none "$app"

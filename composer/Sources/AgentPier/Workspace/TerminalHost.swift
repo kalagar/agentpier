@@ -42,8 +42,7 @@ final class TerminalProcess: NSObject, LocalProcessTerminalViewDelegate {
     /// Also while hidden. The program only learns its new number of rows and columns.
     private func followZoom() {
         withObservationTracking {
-            let size = fontSize.zoomed
-            view.font = NSFont(name: "JetBrainsMono-Regular", size: size) ?? .monospacedSystemFont(ofSize: size, weight: .regular)
+            view.font = Theme.Typeface.code(fontSize)
         } onChange: { [weak self] in
             Task { @MainActor in self?.followZoom() }
         }

@@ -64,7 +64,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
 
     /// The content goes up to the top edge, with the tabs beside the window's buttons.
     static func makeWindow() -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 780),
+        let window = WorkspaceWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 780),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
         window.title = "AgentPier"
@@ -74,6 +74,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         window.toolbar = NSToolbar()
         window.toolbarStyle = .unifiedCompact
         window.backgroundColor = NSColor(Theme.Palette.sidebarBackground)
+        window.keepButtonsLevel()
         return window
     }
 

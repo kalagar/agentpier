@@ -53,7 +53,7 @@ struct ChatView: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: Theme.Space.sm) {
+                LazyVStack(alignment: .leading, spacing: Theme.Space.md) {
                     ForEach(ChatRow.rows(chat.items)) { shown in
                         row(shown)
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(TranscriptPlace.space)) } action: {
@@ -70,12 +70,15 @@ struct ChatView: View {
                     }
                 }
                 .scrollTargetLayout()
-                .padding(Theme.Space.lg)
+                .padding(.horizontal, Theme.Space.lg)
+                .padding(.top, Theme.Space.md)
+                .padding(.bottom, Theme.Space.lg)
                 .frame(maxWidth: 808.zoomed, alignment: .leading)
                 .frame(maxWidth: .infinity)
                 .coordinateSpace(.named(TranscriptPlace.space))
             }
             .defaultScrollAnchor(.bottom)
+            .defaultScrollAnchor(.top, for: .alignment) // A short chat starts at the top.
             .scrollPosition($position)
             .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { old, new in
                 place.scroll = new
@@ -109,6 +112,9 @@ struct ChatView: View {
                     if let mode = chat.permission {
                         PermissionButton(mode: mode, isOpen: choosesPermission) { choosesPermission.toggle() }
                             .disabled(chat.ended)
+                            // Its icon lies below the edge of the message box; the area to click is larger.
+                            .padding(.horizontal, -10.zoomed)
+                            .padding(.vertical, -5.zoomed)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
@@ -117,7 +123,7 @@ struct ChatView: View {
             }
             .padding(.horizontal, Theme.Space.lg)
             .padding(.top, Theme.Space.xs)
-            .padding(.bottom, Theme.Space.md)
+            .padding(.bottom, 14.zoomed)
             .frame(maxWidth: 808.zoomed)
         }
         // The tab's own height, also if the content were higher.
@@ -220,10 +226,14 @@ struct ChatView: View {
                 }
             }
                 .font(Theme.Typeface.body)
-                .padding(.horizontal, Theme.Space.md)
-                .padding(.vertical, 10.zoomed)
+                // Lines of 22 points, and the border outside the padding.
+                .lineSpacing(5.zoomed)
+                .padding(.horizontal, 17.zoomed)
+                .padding(.vertical, 13.5.zoomed)
                 .background(Palette.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.popover))
                 .overlay(RoundedRectangle(cornerRadius: Theme.Radius.popover).strokeBorder(Palette.border))
+                // 24 points between a message and its answer.
+                .padding(.vertical, Theme.Space.xs)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         case .assistant:
             MarkdownText(text: item.text)

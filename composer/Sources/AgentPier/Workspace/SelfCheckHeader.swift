@@ -43,8 +43,41 @@ extension SessionHistory {
         click(1176, 20)
         precondition(panel.shown)
 
-        let close = window.standardWindowButton(.closeButton)!
-        let middle = window.frame.height - close.convert(close.bounds, to: nil).midY
-        precondition(abs(middle - WindowHeader.height / 2) <= 1, "window buttons at \(middle)")
+        /// Also after the system laid out the title bar again.
+        func checkButtons() {
+            for width in [1201, 1200] as [CGFloat] {
+                window.setContentSize(NSSize(width: width, height: 780))
+                settle()
+                for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+                    let button = window.standardWindowButton(type)!
+                    let middle = window.frame.height - button.convert(button.bounds, to: nil).midY
+                    precondition(abs(middle - WindowHeader.height / 2) <= 1, "window buttons at \(middle), \(Zoom.shared.percent)%")
+                    let inFrame = window.contentView!.superview!
+                    precondition(inFrame.hitTest(inFrame.convert(button.bounds, from: button).center)?.isDescendant(of: button) == true, "button covered")
+                }
+            }
+        }
+        checkButtons()
+        while Zoom.shared.canZoomIn {
+            Zoom.shared.zoomIn()
+            settle(0.2)
+            guard Zoom.shared.percent % 50 == 0 else { continue }
+            checkButtons()
+            // The whole height of a tab still takes clicks. The panel is open, so the tabs end at 780.
+            for y in [0.15, 0.5, 0.85].map({ $0 * WindowHeader.height }) {
+                click(420, y)
+                precondition(store.selected?.id == sessions[0].id, "first tab at \(y), \(Zoom.shared.percent)%")
+                click(700, y)
+                precondition(store.selected?.id == sessions[1].id, "second tab at \(y), \(Zoom.shared.percent)%")
+            }
+        }
+        while Zoom.shared.canZoomOut { Zoom.shared.zoomOut() }
+        settle(0.2)
+        checkButtons()
+        Zoom.shared.reset()
     }
+}
+
+private extension NSRect {
+    var center: NSPoint { NSPoint(x: midX, y: midY) }
 }

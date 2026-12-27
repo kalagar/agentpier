@@ -85,34 +85,77 @@ enum Theme {
     }
 
     enum Typeface {
-        // Sizes and weights follow Figma's text styles; the fonts are the
-        // system's, where Figma has Inter and JetBrains Mono.
-        static var welcome: Font { .system(size: 32.zoomed, weight: .semibold) }
-        static var prompt: NSFont { .systemFont(ofSize: 16.zoomed, weight: .regular) }
-        /// For text without a font of its own. Nil at 100%, so the system's stays.
-        static var standard: Font? { Zoom.shared.percent == 100 ? nil : .system(size: 13.zoomed) }
+        // Sizes and weights follow Figma's text styles.
+        static var welcome: Font { font(32, .semibold) }
+        static var prompt: NSFont { text(16) }
+        /// For text without a font of its own.
+        static var standard: Font { font(13) }
         /// `body`, for a text view.
-        static var message: NSFont { .systemFont(ofSize: 14.zoomed, weight: .regular) }
+        static var message: NSFont { text(14) }
         /// An answer's text, or a heading of level 1 to 6. Figma draws level 2.
         static func answer(heading level: Int) -> NSFont {
             guard level > 0 else { return message }
-            return .systemFont(ofSize: [24, 20, 16, 14, 14, 14][min(level, 6) - 1].zoomed, weight: .semibold)
+            return text([24, 20, 16, 14, 14, 14][min(level, 6) - 1], .semibold)
         }
-        static var body: Font { .system(size: 14.zoomed, weight: .regular) }
-        static var bodyMedium: Font { .system(size: 14.zoomed, weight: .medium) }
-        static var heading: Font { .system(size: 14.zoomed, weight: .semibold) }
-        static var control: Font { .system(size: 13.zoomed, weight: .regular) }
-        static var controlMedium: Font { .system(size: 13.zoomed, weight: .medium) }
-        static var controlSemibold: Font { .system(size: 13.zoomed, weight: .semibold) }
-        static var secondary: Font { .system(size: 12.zoomed, weight: .regular) }
-        static var caption: Font { .system(size: 11.zoomed, weight: .regular) }
-        static var sectionLabel: Font { .system(size: 11.zoomed, weight: .medium) }
-        static var key: Font { .system(size: 11.zoomed, weight: .regular, design: .monospaced) }
-        static var path: Font { .system(size: 12.zoomed, weight: .regular, design: .monospaced) }
+        static var body: Font { font(14) }
+        static var bodyMedium: Font { font(14, .medium) }
+        static var heading: Font { font(14, .semibold) }
+        static var control: Font { font(13) }
+        static var controlMedium: Font { font(13, .medium) }
+        static var controlSemibold: Font { font(13, .semibold) }
+        static var secondary: Font { font(12) }
+        static var caption: Font { font(11) }
+        static var sectionLabel: Font { font(11, .medium) }
+        static var key: Font { mono(11) }
+        static var path: Font { mono(12) }
+
+        /// Inter, for a text view.
+        static func text(_ size: CGFloat, _ weight: Font.Weight = .regular) -> NSFont {
+            let system: NSFont.Weight = weight == .medium ? .medium : weight == .semibold ? .semibold : weight == .bold ? .bold : .regular
+            return hasInter ? NSFont(name: inter(weight), size: size.zoomed)! : .systemFont(ofSize: size.zoomed, weight: system)
+        }
+
+        /// JetBrains Mono, for a text view.
+        static func code(_ size: CGFloat) -> NSFont {
+            NSFont(name: jetBrains, size: size.zoomed) ?? .monospacedSystemFont(ofSize: size.zoomed, weight: .regular)
+        }
+
+        private static func mono(_ size: CGFloat) -> Font {
+            hasJetBrains ? .custom(jetBrains, fixedSize: size.zoomed) : .system(size: size.zoomed, design: .monospaced)
+        }
+
+        fileprivate static func inter(_ weight: Font.Weight) -> String {
+            switch weight {
+            case .medium: "Inter-Medium"
+            case .semibold: "Inter-SemiBold"
+            case .bold: "Inter-Bold"
+            default: "Inter-Regular"
+            }
+        }
+
+        // The installer adds JetBrains Mono to the Mac's fonts.
+        private static let jetBrains = "JetBrainsMono-Regular"
+        private static let hasJetBrains = NSFont(name: jetBrains, size: 12) != nil
+
+        /// Inter comes with the app. Without it, the system's font is used.
+        static let hasInter: Bool = {
+            var folder = Bundle.main.resourceURL?.appending(path: "Fonts")
+            #if DEBUG
+            // `swift run` has no app bundle.
+            if folder.map({ !FileManager.default.fileExists(atPath: $0.path) }) ?? true {
+                folder = URL(filePath: #filePath).appending(path: "../../../../Support/Fonts").standardizedFileURL
+            }
+            #endif
+            let files = folder.flatMap { try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil) } ?? []
+            for file in files where file.pathExtension == "ttf" { CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil) }
+            return [Font.Weight.regular, .medium, .semibold, .bold].allSatisfy { NSFont(name: inter($0), size: 12) != nil }
+        }()
     }
 
     /// A symbol, or text with a size of its own.
-    static func font(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size.zoomed, weight: weight) }
+    static func font(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        Typeface.hasInter ? .custom(Typeface.inter(weight), fixedSize: size.zoomed) : .system(size: size.zoomed, weight: weight)
+    }
 
     enum Motion {
         static let quick = Animation.easeOut(duration: 0.12)

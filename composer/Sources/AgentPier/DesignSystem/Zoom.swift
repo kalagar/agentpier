@@ -123,7 +123,7 @@ extension View {
     /// `body`; set from outside, it would not follow the zoom.
     func zoomedDefaults() -> some View {
         let font = Theme.Typeface.standard
-        return transformEnvironment(\.font) { if let font { $0 = font } }
+        return environment(\.font, font)
             .transformEnvironment(\.defaultMinListRowHeight) { $0 = $0.zoomed }
     }
 

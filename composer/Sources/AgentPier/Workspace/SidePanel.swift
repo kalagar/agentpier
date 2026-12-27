@@ -77,7 +77,7 @@ struct SidePanelView: View {
                 }
                 // Only the icon where the name would leave no room for the folder.
                 Group {
-                    if Zoom.shared.percent > 130 { button.labelStyle(.iconOnly) } else { button }
+                    if Zoom.shared.percent > 130 { button.labelStyle(.iconOnly) } else { button.fixedSize() }
                 }
                 .buttonStyle(.borderless)
                 .help("Open this folder in iTerm2")

@@ -33,7 +33,8 @@ private extension View {
     /// Figma's frame around a table and a code block.
     func framed() -> some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.send)
-        return background(Palette.elevated)
+        return padding(1)
+            .background(Palette.elevated)
             .clipShape(shape)
             .overlay(shape.strokeBorder(Palette.border))
     }
@@ -67,7 +68,7 @@ private struct CodeBlock: View {
             }
             .foregroundStyle(Palette.textSecondary)
             .padding(.horizontal, 14.zoomed)
-            .padding(.vertical, Theme.Space.xs)
+            .frame(height: 42.zoomed)
             .background(Palette.popoverBackground)
             Rectangle().fill(Palette.border).frame(height: 1)
             CodeText(text: text, language: language, scale: Zoom.shared.scale)
@@ -219,8 +220,12 @@ private final class ReadingLayoutManager: NSLayoutManager {
 @MainActor
 enum MarkdownStyle {
     /// Adds what Figma's line height has over the font's.
-    private static func spacing(_ font: NSFont, _ height: CGFloat) -> CGFloat {
+    static func spacing(_ font: NSFont, _ height: CGFloat) -> CGFloat {
         max(0, height.zoomed - NSLayoutManager().defaultLineHeight(for: font))
+    }
+    static func spacing(_ paragraph: Markdown.Paragraph) -> CGFloat {
+        let font = Typeface.answer(heading: paragraph.heading)
+        return spacing(font, paragraph.heading == 0 ? 22 : font.pointSize / Zoom.shared.scale * 1.5)
     }
     private static func traits(_ font: NSFont, _ span: Markdown.Span) -> NSFont {
         var result = font
@@ -237,7 +242,7 @@ enum MarkdownStyle {
             if span.struck { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
             if let link = span.link { attributes[.link] = link }
             if span.code {
-                attributes[.font] = traits(.monospacedSystemFont(ofSize: font.pointSize * 12 / 14, weight: .regular), span)
+                attributes[.font] = traits(Typeface.code(font.pointSize / Zoom.shared.scale * 12 / 14), span)
                 attributes[.chip] = NSColor(chip)
                 if result.length > 0 {
                     let last = result.mutableString.rangeOfComposedCharacterSequence(at: result.length - 1)
@@ -268,7 +273,7 @@ enum MarkdownStyle {
         let font = Typeface.answer(heading: paragraph.heading)
         let color = paragraph.done == false ? Palette.textMuted : paragraph.quoted ? Palette.textSecondary : Palette.textPrimary
         let style = NSMutableParagraphStyle()
-        style.lineSpacing = spacing(font, paragraph.heading == 0 ? 22 : font.pointSize / Zoom.shared.scale * 1.5)
+        style.lineSpacing = spacing(paragraph)
         let start = paragraph.indent.zoomed, text = (paragraph.indent + paragraph.gutter).zoomed
         style.headIndent = text
         style.firstLineHeadIndent = text
@@ -307,7 +312,7 @@ enum MarkdownStyle {
     }
 
     static func code(_ text: String) -> NSAttributedString {
-        let font = NSFont.monospacedSystemFont(ofSize: 12.zoomed, weight: .regular), style = NSMutableParagraphStyle()
+        let font = Typeface.code(12), style = NSMutableParagraphStyle()
         style.lineSpacing = spacing(font, 19)
         return NSAttributedString(string: text, attributes: [.font: font, .paragraphStyle: style, .foregroundColor: NSColor(Palette.textPrimary)])
     }
@@ -353,6 +358,8 @@ private struct ParagraphsView: NSViewRepresentable {
             while same < min(state.shown.count, paragraphs.count), state.shown[same] == paragraphs[same] { same += 1 }
         }
         view.textContainer?.lineFragmentPadding = ReadingTextView.chipPadding.zoomed
+        // As in Figma, a line's extra height is above and below it; the last line has none of its own.
+        view.textContainerInset.height = (paragraphs.first.map(MarkdownStyle.spacing) ?? 0) / 2
         storage.beginEditing()
         if same < state.starts.count { storage.deleteCharacters(in: NSRange(location: state.starts[same], length: storage.length - state.starts[same])) }
         state.starts.removeSubrange(min(same, state.starts.count)...)
@@ -436,7 +443,7 @@ private struct CodeText: NSViewRepresentable {
         guard let textView = view.documentView as? ReadingTextView, let storage = textView.textStorage,
               state.text != text || state.language != language || state.scale != scale else { return }
         if state.language != language || state.scale != scale || !text.utf8.starts(with: state.text.utf8) { state.position = 0 }
-        textView.textContainerInset = NSSize(width: 16.zoomed, height: 16.zoomed)
+        textView.textContainerInset = NSSize(width: 16.zoomed, height: 16.zoomed + MarkdownStyle.spacing(Typeface.code(12), 19) / 2)
         let from = state.position
         storage.beginEditing()
         storage.replaceCharacters(in: NSRange(location: from, length: storage.length - from),
@@ -510,10 +517,25 @@ enum TableStyle {
     static func cells(_ table: Markdown.Table) -> [[NSAttributedString]] {
         table.rows.enumerated().map { row, cells in
             cells.enumerated().map { column, spans in
-                MarkdownStyle.inline(spans, font: .systemFont(ofSize: 13.zoomed, weight: row == 0 ? .medium : .regular),
-                                     color: row == 0 ? Palette.textMuted : column == 0 ? Palette.textPrimary : Palette.textSecondary,
+                let risk = row == 0 ? nil : risk(plain(spans), under: plain(table.rows[0][column]))
+                return MarkdownStyle.inline(spans, font: Typeface.text(13, row == 0 || risk != nil ? .medium : .regular),
+                                     color: row == 0 ? Palette.textMuted : risk ?? (column == 0 ? Palette.textPrimary : Palette.textSecondary),
                                      chip: Palette.popoverBackground)
             }
+        }
+    }
+
+    private static func plain(_ spans: [Markdown.Span]) -> String {
+        spans.map(\.text).joined().trimmingCharacters(in: .whitespaces).lowercased()
+    }
+
+    /// The colour of a level in a column about risk. Elsewhere "High" can be good.
+    nonisolated static func risk(_ level: String, under header: String) -> Color? {
+        guard ["risk", "severity", "priority", "impact"].contains(header) else { return nil }
+        return switch level {
+        case "critical", "high": Palette.error
+        case "medium": Palette.warning
+        default: nil
         }
     }
 
@@ -553,9 +575,9 @@ enum TableStyle {
                 let style = NSMutableParagraphStyle()
                 style.textBlocks = [block]
                 style.alignment = switch columns[column] { case .left: .left; case .center: .center; case .right: .right }
-                style.lineSpacing = max(0, 19.5.zoomed - NSLayoutManager().defaultLineHeight(for: .systemFont(ofSize: 13.zoomed)))
+                style.lineSpacing = max(0, 19.5.zoomed - NSLayoutManager().defaultLineHeight(for: Typeface.text(13)))
                 let text = NSMutableAttributedString(attributedString: cell)
-                text.append(NSAttributedString(string: "\n", attributes: [.font: NSFont.systemFont(ofSize: 13.zoomed), .copied: column < line.count - 1 ? "\t" : "\n"]))
+                text.append(NSAttributedString(string: "\n", attributes: [.font: Typeface.text(13), .copied: column < line.count - 1 ? "\t" : "\n"]))
                 text.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: text.length))
                 result.append(text)
             }

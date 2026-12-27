@@ -31,6 +31,9 @@ struct WorkspaceView: View {
                         ProjectItem(project: project, state: store.urgentState(of: project),
                                     missing: store.isMissing(project))
                             .contextMenu { Button("Remove Project…") { onRemoveProject(project) } }
+                            .listRowBackground(RoundedRectangle(cornerRadius: Theme.Radius.row)
+                                .fill(project.path == store.selectedPath ? Theme.Palette.selection : .clear)
+                                .padding(.horizontal, 10))
                         if project.path == store.selectedPath {
                             pastList(in: project, compact: true).selectionDisabled()
                         }
@@ -75,7 +78,7 @@ struct WorkspaceView: View {
                     .background(Theme.Palette.windowBackground)
                     .overlay(alignment: .leading) { Hairline(.vertical).ignoresSafeArea() }
                     .zoomedDefaults()
-                    .inspectorColumnWidth(min: 280, ideal: 420, max: 800)
+                    .inspectorColumnWidth(min: 280, ideal: max(280, min(340.zoomed, 420)), max: 800)
             }
         }
         // A folder may have been moved, deleted or put back in Finder.
