@@ -84,6 +84,7 @@ Verify: In a Claude and a Codex chat with worktrees on, change a file, and see t
 - Source: Mansour, 2026-12-27: see which branch or worktree we are in, and turn the worktree feature on or off.
 - Decision: 2026-12-27 — The switch is per chat and off at first, as in the Claude desktop app. Mansour asked for the recommendation and the default of the current desktop app.
 - Open question: How do the branch and the switch look? Recommended place: the row under the message box, as in the Claude desktop app. Not yet drawn for this ticket. Owner: Mansour, in Figma.
+- Decision: 2026-12-27 — A new worktree starts from the current branch of the project folder. Stated by Mansour. `claude --worktree` starts from the default branch unless its settings say otherwise, so the builder needs another way.
 - Decision: 2026-12-27 — Closing a worktree chat offers to remove its worktree. Stated by Mansour.
 - Decision: 2026-12-27 — The offer shows only when no work would be lost. Quitting AgentPier makes no offer, because the chat comes back. Confirmed by Mansour.
 - Decision: 2026-12-27 — Past conversations of worktree chats show under their main project. For worktrees this replaces the decision of 2026-12-26 in epic-history-and-resume, that a conversation belongs only to its exact folder. Subfolders stay as they are. Stated by Mansour.

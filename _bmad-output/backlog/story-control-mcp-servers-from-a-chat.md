@@ -74,7 +74,7 @@ Verify: In a Claude and a Codex chat, turn one server off with `/mcp`, see that 
 - Source: Mansour, 2026-12-27: control MCP as with `/mcp` in Claude, also in Codex, and keep Copilot in mind for later.
 - Decision: 2026-12-27 — Turning a server on or off is remembered. The CLI saves it when AgentPier asks; AgentPier never writes the file itself. Stated by Mansour; the rule is in the initiative's Notes.
 - Open question: How far does the saved choice reach? Claude Code saves it per project. `config.toml` of Codex may apply it to the whole account; the trial shows it.
-- Open question: Where does the list appear: in the side panel, a window or a menu? Figma draws nothing for it. Owner: Mansour, in Figma.
+- Decision: 2026-12-27 — The list is a third tab, "MCP", in the right side panel. Stated by Mansour. The look follows in Figma, after a draft in Google Stitch.
 - Assumption: "Control" means see, turn on or off, reconnect and sign in. Adding and removing servers stays in the CLIs.
 - Checked, not tried: Claude Code 2.1.358 contains the names `mcp_status` and `mcp_toggle`. Whether AgentPier's connection accepts them as requests is open.
 - Checked, not tried: codex-cli 0.180.0 has the requests `mcpServerStatus/list`, `mcpServer/oauth/login` and `config/mcpServer/reload`. It has no request of its own to turn a server on or off. Its general request `config/value/write` lets Codex change its own settings file, which may do it.
