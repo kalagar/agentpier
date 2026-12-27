@@ -25,3 +25,6 @@
 - source_plan: `_bmad-output/initiative-desktop-app/tickets/epic-history-and-resume/epic-history-and-resume-retrospective.md`
   summary: A Codex older than 0.180.0 may reject the sort order, and arrow keys under "Continue in" with several new tabs are not settled.
   evidence: Open points in the result of "Past conversations in each project", section Review.
+- source_plan: `_bmad-output/initiative-desktop-app/tickets/epic-smart-input/tickets/story-less-typing-in-every-chat-result.md`
+  summary: Text can be lost or reappear while an accent or dictation is unfinished in the message box.
+  evidence: Reproduced on 2026-12-27 with marked text set from code, not with real typing; the old text field did the same. A message that comes back from the agent is lost, and a sent text reappears. `PromptEditor.updateNSView` skips the new text while text is marked, and `textDidChange` then writes the old one back. To settle: send with the mouse during a real ⌥E or dictation.

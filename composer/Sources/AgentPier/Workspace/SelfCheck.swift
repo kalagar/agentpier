@@ -1969,6 +1969,26 @@ extension SessionHistory {
         session.suggestion = "idea"
         precondition(session.recall(earlier: true) == .show(long) && session.recall(earlier: false) == .show("") && session.suggestion == nil)
 
+        // A recalled message that comes back is not doubled; other text stays.
+        (session, fake) = tab([user("old")], in: project)
+        precondition(session.chat!.send("one"))
+        fake.items = [user("one"), user("two")]
+        precondition(session.recall(earlier: true) == .show("two"))
+        fake.onReturned?(["one", "two"], true)
+        precondition(session.chatDraft == "one\n\ntwo" && session.recalled == nil)
+        session.chatDraft = ""
+        precondition(session.recall(earlier: true) == .show("two"))
+        fake.onResumeFailed?(ResumeFailure(reason: "gone", unsent: "one\n\ntwo"))
+        precondition(session.chatDraft == "one\n\ntwo")
+        fake.items = []
+        session.chatDraft = ""
+        precondition(session.recall(earlier: true) == .show("old"))
+        fake.onReturned?(["older"], true)
+        precondition(session.chatDraft == "older\n\nold")
+        // A skipped question of Codex is no message, also after a restart.
+        let skipped = parseCodex(["turns": [["items": ["go", "No answer"].map { ["type": "userMessage", "content": [["type": "text", "text": $0]]] }]]])
+        precondition(skipped.items.map(\.isAnswer) == [false, true])
+
         // A refused message was not sent.
         (session, fake) = tab([user("old")], in: Project(path: "/nonexistent/a", lastOpened: nil, isFavorite: false))
         precondition(!session.chat!.send("refused") && session.recall(earlier: true) == .show("old"))
