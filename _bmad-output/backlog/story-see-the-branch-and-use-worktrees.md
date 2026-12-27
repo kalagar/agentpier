@@ -3,7 +3,7 @@ id: 15
 type: story
 title: "See the branch and turn worktrees on or off"
 invariants: ["INV-3", "INV-4", "INV-5", "INV-6", "INV-7"]
-context: ["_bmad-output/initiative-desktop-app/initiative-desktop-app.md", "_bmad-output/initiative-desktop-app/tickets/epic-history-and-resume/epic-history-and-resume.md"]
+context: ["_bmad-output/initiative-desktop-app/initiative-desktop-app.md", "_bmad-output/initiative-desktop-app/tickets/epic-history-and-resume/epic-history-and-resume.md", "_bmad-output/backlog/ux-quick-mcp-and-worktrees/EXPERIENCE.md"]
 after: []
 refined: false
 hitl: false
@@ -76,6 +76,11 @@ Verify: In a Claude and a Codex chat with worktrees on, change a file, and see t
 
 - parent — _bmad-output/initiative-desktop-app/initiative-desktop-app.md, section Invariants
 - related — _bmad-output/initiative-desktop-app/tickets/epic-history-and-resume/epic-history-and-resume.md, section Notes
+- design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=55-2065 (03d New Session / Worktree)
+- design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=55-2147 (04c Close Worktree Chat)
+- design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=55-2458 (04d Close Worktree Chat / Work Inside)
+- design — _bmad-output/backlog/ux-quick-mcp-and-worktrees/EXPERIENCE.md, section Branch and worktree
+- design — _bmad-output/backlog/ux-quick-mcp-and-worktrees/EXPERIENCE.md, section Closing a worktree chat
 - docs — https://code.claude.com/docs/en/worktrees.md
 - docs — https://code.claude.com/docs/en/desktop.md, section Run a session in its own worktree
 
@@ -83,7 +88,7 @@ Verify: In a Claude and a Codex chat with worktrees on, change a file, and see t
 
 - Source: Mansour, 2026-12-27: see which branch or worktree we are in, and turn the worktree feature on or off.
 - Decision: 2026-12-27 — The switch is per chat and off at first, as in the Claude desktop app. Mansour asked for the recommendation and the default of the current desktop app.
-- Open question: How do the branch and the switch look? Recommended place: the row under the message box, as in the Claude desktop app. Not yet drawn for this ticket. Owner: Mansour, in Figma.
+- Decision: 2026-12-27 — The branch and the switch are in the row under the message box. The look is Figma frames 03d, 04c and 04d. Approved by Mansour.
 - Decision: 2026-12-27 — A new worktree starts from the current branch of the project folder. Stated by Mansour. `claude --worktree` starts from the default branch unless its settings say otherwise, so the builder needs another way.
 - Decision: 2026-12-27 — Closing a worktree chat offers to remove its worktree. Stated by Mansour.
 - Decision: 2026-12-27 — The offer shows only when no work would be lost. Quitting AgentPier makes no offer, because the chat comes back. Confirmed by Mansour.

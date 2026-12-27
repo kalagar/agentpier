@@ -3,7 +3,7 @@ id: 14
 type: story
 title: "Control MCP servers from a chat"
 invariants: ["INV-2", "INV-3", "INV-5", "INV-6"]
-context: ["_bmad-output/initiative-desktop-app/initiative-desktop-app.md", "_bmad-output/initiative-desktop-app/tickets/epic-copilot-accounts/epic-copilot-accounts.md"]
+context: ["_bmad-output/initiative-desktop-app/initiative-desktop-app.md", "_bmad-output/initiative-desktop-app/tickets/epic-copilot-accounts/epic-copilot-accounts.md", "_bmad-output/backlog/ux-quick-mcp-and-worktrees/EXPERIENCE.md"]
 after: []
 refined: false
 hitl: false
@@ -67,6 +67,8 @@ Verify: In a Claude and a Codex chat, turn one server off with `/mcp`, see that 
 
 - parent — _bmad-output/initiative-desktop-app/initiative-desktop-app.md, section Invariants
 - related — _bmad-output/initiative-desktop-app/tickets/epic-copilot-accounts/epic-copilot-accounts.md, section Notes
+- design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=54-1942 (04b MCP Servers)
+- design — _bmad-output/backlog/ux-quick-mcp-and-worktrees/EXPERIENCE.md, section MCP list
 - docs — https://code.claude.com/docs/en/mcp.md
 
 ## Notes
@@ -74,7 +76,8 @@ Verify: In a Claude and a Codex chat, turn one server off with `/mcp`, see that 
 - Source: Mansour, 2026-12-27: control MCP as with `/mcp` in Claude, also in Codex, and keep Copilot in mind for later.
 - Decision: 2026-12-27 — Turning a server on or off is remembered. The CLI saves it when AgentPier asks; AgentPier never writes the file itself. Stated by Mansour; the rule is in the initiative's Notes.
 - Open question: How far does the saved choice reach? Claude Code saves it per project. `config.toml` of Codex may apply it to the whole account; the trial shows it.
-- Decision: 2026-12-27 — The list is a third tab, "MCP", in the right side panel. Stated by Mansour. The look follows in Figma, after a draft in Google Stitch.
+- Decision: 2026-12-27 — The list is a third tab, "MCP", in the right side panel. Stated by Mansour.
+- Decision: 2026-12-27 — The look is Figma frame 04b. Approved by Mansour.
 - Assumption: "Control" means see, turn on or off, reconnect and sign in. Adding and removing servers stays in the CLIs.
 - Checked, not tried: Claude Code 2.1.358 contains the names `mcp_status` and `mcp_toggle`. Whether AgentPier's connection accepts them as requests is open.
 - Checked, not tried: codex-cli 0.180.0 has the requests `mcpServerStatus/list`, `mcpServer/oauth/login` and `config/mcpServer/reload`. It has no request of its own to turn a server on or off. Its general request `config/value/write` lets Codex change its own settings file, which may do it.
