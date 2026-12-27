@@ -70,7 +70,7 @@ Verify: Choose Opus 5.5 in a new chat, send a message, and see that Opus 5.5 ans
 - Source: Mansour, in chat, 2026-12-27: Opus 5.6 is missing in AgentPier; versions must come from the provider for each new chat, and switching between versions must be possible.
 - Decision: 2026-12-27 — This is a ticket for the future. The build order does not change.
 - Checked: the `initialize` reply of Claude Code 2.1.358 lists the models, versions, efforts and older versions of the account. It took 0.3 to 1.3 seconds.
-- For the builder: a first version is on the local branch `feat/live-model-menu`, based on `feat/images-and-files`. It is not pushed. REQ-09 to REQ-11 are not built yet.
+- For the builder: a first version is on the branch `feat/live-model-menu`, also on GitHub. It has no PR yet. REQ-09 to REQ-11 are not built yet.
 - Checked, first version alone: it builds, the self-check passes (also with the file attachments), both Claude accounts and Codex return live lists, and images of the menu look right. Claude Code itself ran Opus 5.5 when asked for it.
 - Not checked: the menu in the running app, the keyboard, the launcher, `--cli`, and a missing list.
 - Decision: 2026-12-27 — A choice is an exact version. After picking 5.6, new chats stay on 5.6 until Mansour picks 5.7.
