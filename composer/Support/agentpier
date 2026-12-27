@@ -14,7 +14,8 @@ case ${1:-} in
   -h|--help)
     sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   --app)
-    exec open "$HOME/Applications/AgentPier.app" ;;
+    # open passes our environment on; with a pane's ID the app would act as the launcher.
+    exec env -u CMUX_SURFACE_ID -u HC_TERMINAL_ID open "$HOME/Applications/AgentPier.app" ;;
   --gui|-g)
     shift
     agent=${1:-}

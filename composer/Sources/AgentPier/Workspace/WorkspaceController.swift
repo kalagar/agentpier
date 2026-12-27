@@ -34,7 +34,6 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     func start() {
         // Before the window opens, so no message can be sent beside a leftover agent.
         blocked = AgentRecords.endLeftovers()
-        NSApp.setActivationPolicy(.regular)
         NSApp.mainMenu = makeMenu()
 
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 780),
