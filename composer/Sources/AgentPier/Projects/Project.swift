@@ -63,4 +63,14 @@ enum RelativeTime {
         style = style.day().month(.abbreviated)
         return date.formatted(calendar.isDate(date, equalTo: now, toGranularity: .year) ? style : style.year())
     }
+
+    /// The same where there is room for words: "3 days ago", "last week".
+    static func longAge(_ date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day ?? 0
+        return switch days {
+        case 2..<7: "\(days) days ago"
+        case 7..<14: "last week"
+        default: age(date, now: now, calendar: calendar)
+        }
+    }
 }

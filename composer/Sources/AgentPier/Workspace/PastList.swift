@@ -11,9 +11,14 @@ struct PastList: View {
     /// The key of the conversation that has the keyboard.
     let focus: FocusState<String?>.Binding
     let onOpen: (PastConversation) -> Void
+    let onShowAll: () -> Void
+    /// Has the keyboard like a conversation, whose keys contain a space.
+    private static let showAll = "show-all"
 
     var body: some View {
-        let latest = past.conversations(in: project, except: store.openConversations).prefix(3)
+        let all = past.conversations(in: project, except: store.openConversations), latest = all.prefix(3)
+        let more = compact && all.count > latest.count
+        let rows = latest.map(\.key) + (more ? [Self.showAll] : [])
         // Figma does not draw it here; once, where the list always shows.
         let failures = compact ? past.failures(in: project) : []
         if !latest.isEmpty || !failures.isEmpty {
@@ -44,18 +49,22 @@ struct PastList: View {
                                 .focusable(interactions: compact ? .automatic : .activate)
                                 .focused(focus, equals: conversation.key)
                                 .onKeyPress(keys: [.return, .space]) { _ in onOpen(conversation); return .handled }
-                                .onKeyPress(keys: [.upArrow, .downArrow]) { press in
-                                    guard let index = latest.firstIndex(where: { $0.key == conversation.key }) else { return .ignored }
-                                    let next = index + (press.key == .upArrow ? -1 : 1)
-                                    if latest.indices.contains(next) { focus.wrappedValue = latest[next].key }
-                                    return .handled
-                                }
+                                .onKeyPress(keys: [.upArrow, .downArrow]) { move(from: conversation.key, $0, in: rows) }
                                 .help("\(conversation.title)\n\(conversation.agent.label)")
                                 .accessibilityLabel("\(conversation.agent.label), \(conversation.title)")
                                 .accessibilityValue(RelativeTime.age(conversation.last))
                             }
                         }
                     }
+                }
+                if more {
+                    Button(action: onShowAll) { ShowAllLabel() }
+                        .buttonStyle(.plain)
+                        .focusable()
+                        .focused(focus, equals: Self.showAll)
+                        .onKeyPress(keys: [.return, .space]) { _ in onShowAll(); return .handled }
+                        .onKeyPress(keys: [.upArrow, .downArrow]) { move(from: Self.showAll, $0, in: rows) }
+                        .help("Search all past conversations of \(project.name)")
                 }
                 ForEach(failures, id: \.self) { reason in
                     NoticeBox(text: reason) { EmptyView() }
@@ -68,6 +77,27 @@ struct PastList: View {
             // With the space of the note above it, Figma's 32 points.
             .padding(.top, compact ? 0 : 22.zoomed)
         }
+    }
+
+    private func move(from row: String, _ press: KeyPress, in rows: [String]) -> KeyPress.Result {
+        guard let index = rows.firstIndex(of: row) else { return .ignored }
+        let next = index + (press.key == .upArrow ? -1 : 1)
+        if rows.indices.contains(next) { focus.wrappedValue = rows[next] }
+        return .handled
+    }
+}
+
+private struct ShowAllLabel: View {
+    @State private var hovering = false
+
+    var body: some View {
+        Text("Show all")
+            .font(Theme.Typeface.caption)
+            .foregroundStyle(hovering ? Theme.Palette.textPrimary : Theme.Palette.textMuted)
+            .padding(.horizontal, 8.zoomed)
+            .frame(maxWidth: .infinity, minHeight: 26.zoomed, alignment: .leading)
+            .contentShape(Rectangle())
+            .onHover { hovering = $0 }
     }
 }
 

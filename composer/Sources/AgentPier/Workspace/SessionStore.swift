@@ -157,10 +157,10 @@ final class SessionStore {
     }
 
     var selectedProject: Project? { projects.first { $0.path == selectedPath } }
-    var selected: Session? {
-        guard let selectedPath else { return nil }
-        return sessions.first { $0.id == selectedTabs[selectedPath] }
-    }
+    var selected: Session? { selectedProject.flatMap(front) }
+
+    /// The tab that comes to the front with the project.
+    func front(in project: Project) -> Session? { sessions.first { $0.id == selectedTabs[project.path] } }
 
     /// The keys of the conversations that are open in a tab.
     var openConversations: Set<String> {

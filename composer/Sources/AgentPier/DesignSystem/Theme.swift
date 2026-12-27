@@ -25,6 +25,8 @@ enum Theme {
         static let border = Color(hex: 0x2A2E37)
         static let borderStrong = Color(hex: 0x3A404C)
         static let divider = border
+        /// Over the workspace while the search is open.
+        static let scrim = Color.black.opacity(0.6)
 
         static let success = Color(hex: 0xA6DA95)
         static let warning = Color(hex: 0xE5C890)
