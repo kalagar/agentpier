@@ -6,11 +6,12 @@ updated: "2026-12-27"
 
 # MCP list and worktree switch: behaviour
 
-The look is in Figma: [MCP list](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=54-1942), [new chat](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=55-2065), [closing, nothing to lose](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=55-2147), [closing, unsaved work](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=55-2458).
+The look is in Figma: [MCP list](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=62-3339), [new chat](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=55-2065), [closing, nothing to lose](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=55-2147), [closing, unsaved work](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=55-2458).
 
 ## MCP list
 
-- `/mcp` selects the chat's MCP tab in the side panel, or opens one. The "+" menu of the side panel opens one too. Each chat has its own side panel tabs.
+- `/mcp` shows the side panel, also when it was hidden, and selects the chat's MCP tab: the one used last if there are several, a new one if there is none. Several MCP tabs show the same states. The "+" menu of the side panel opens one too. Each chat has its own side panel tabs.
+- The tab always shows the list: connected servers and those that are not. In new and reopened chats too, before a message is sent.
 - Each row has a state dot, the server's name, its state in words, a switch, and at most one action: Sign In or Reconnect.
 - The state is always in words, never only in the colour of the dot.
 - WHILE a change is running, the row shall show its progress and disable its switch.
@@ -45,7 +46,6 @@ The look is in Figma: [MCP list](https://www.figma.com/design/3lMyNqR2qQTzEpqTg4
 | MCP | Off | Off |
 | MCP | On, starts when first used (Codex) | On |
 | MCP | Server from the project's Codex file | Its state, the switch unavailable, and below the name: Set in this project's .codex/config.toml. Change it there. |
-| MCP | New chat, before the first message | The MCP servers appear after your first message. |
 | MCP | No servers | No MCP servers. Claude has none for this project. Add them with `claude mcp add`. |
 | MCP | No answer | Cannot read the MCP servers. Claude did not answer. Button "Try Again" |
 | MCP | Below the list, Claude | Saved by Claude for this project. |
@@ -61,13 +61,12 @@ In Codex chats the texts say "Codex" and `codex mcp add`.
 
 ## Decisions
 
-- **MCP list, texts:** Mansour approved the line below the Codex list, the text of the unavailable switch and the text in a new chat on 2026-12-27.
+- **MCP list, texts:** Mansour approved the line below the Codex list and the text of the unavailable switch on 2026-12-27. The text for new chats is gone, because the list always shows.
+- **MCP list, changes:** the row shows progress and disables its switch while a change runs. If the change fails, the switch goes back and the reason shows below the name. Approved with the ticket on 2026-12-27.
 
 ## Assumptions
 
 Not drawn in Figma and not confirmed by Mansour one by one:
 
-- **MCP list, running change:** the row shows progress and its switch is disabled.
-- **MCP list, failed change:** the switch goes back and the reason shows below the name.
 - **MCP list, order:** servers keep the provider's order.
 - **Branch and worktree, little room:** the branch is shortened in the middle, and hovering shows the full name.

@@ -49,7 +49,7 @@ Mansour approved these Figma frames on 2026-12-27. Figma is the source of truth.
 
 | Frame | Shows |
 |---|---|
-| [04b MCP Servers](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=54-1942) | The MCP tab in the side panel |
+| [04m MCP Servers](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=62-3339) | The MCP tab in the side panel |
 | [03d New Session / Worktree](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=55-2065) | A new chat with the worktree on |
 | [04c Close Worktree Chat](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=55-2147) | Closing with nothing to lose |
 | [04d Close Worktree Chat / Work Inside](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=55-2458) | Closing with unsaved work |
