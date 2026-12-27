@@ -14,8 +14,6 @@ enum SessionHistory {
     private static let limit = 200
     /// The name of an image whose own name is not saved.
     static let image = "Image"
-    /// The output of a tool that ran when its turn ended.
-    static let unfinished = "Stopped before finishing."
 
     static func load(id: String, agent: AgentID) async -> Loaded {
         guard agent.isKnown else { return Loaded(unreadable: true) }
@@ -24,10 +22,7 @@ enum SessionHistory {
             var loaded = agent.provider == .claude
                 ? claude(id: id, home: agent.claudeConfigDirectory)
                 : self.codex(id: id, path: codex, environment: agent.processEnvironment)
-            for index in loaded.items.indices where loaded.items[index].kind == .tool && loaded.items[index].output == nil {
-                loaded.items[index].output = unfinished
-                loaded.items[index].failed = true
-            }
+            loaded.items.stopTools()
             if loaded.items.count > limit {
                 loaded.items = [ChatItem(kind: .notice, text: "Showing the latest part of this conversation.")]
                     + loaded.items.suffix(limit)
@@ -66,22 +61,29 @@ enum SessionHistory {
 
     static func parseCodex(_ thread: [String: Any]) -> Loaded {
         let turns = thread["turns"] as? [[String: Any]] ?? []
-        let items = turns.flatMap { $0["items"] as? [[String: Any]] ?? [] }
-            .compactMap { codexItem($0, done: $0["status"] as? String != "inProgress") }
+        let items = turns.flatMap { turn in
+            (turn["items"] as? [[String: Any]] ?? []).compactMap {
+                codexItem($0, done: $0["status"] as? String != "inProgress", stopped: turn["status"] as? String == "interrupted")
+            }
+        }
         let name = [thread["name"], thread["preview"]].compactMap { $0 as? String }.first { !$0.isEmpty }.map(Draft.title)
         return Loaded(items: items, name: name)
     }
 
     /// Shared by the live chat and saved conversations. Nil for what stays hidden.
-    static func codexItem(_ item: [String: Any], done: Bool) -> ChatItem? {
+    /// `stopped`: its turn was.
+    static func codexItem(_ item: [String: Any], done: Bool, stopped: Bool = false) -> ChatItem? {
         let id = item["id"] as? String, status = item["status"] as? String
         func text(_ kind: ChatItem.Kind, _ text: String?) -> ChatItem? {
             text.flatMap { $0.isEmpty ? nil : ChatItem(kind: kind, text: $0, toolID: id) }
         }
         func tool(_ name: String, _ input: [String: Any], output: String = "") -> ChatItem {
-            let failed = status == "failed" || status == "declined" || (item["exitCode"] as? Int ?? 0) != 0
-            return ChatItem(kind: .tool, text: "", toolID: id, toolName: name, input: input,
-                            output: done ? output : nil, failed: done && failed)
+            let code = item["exitCode"] as? Int ?? 0
+            let failed = status == "failed" || status == "declined" || code != 0
+            // Codex has no state for a command that it ended, only these codes.
+            let ended = stopped && [-1, 130, 137, 143].contains(code)
+            return ChatItem(kind: .tool, text: "", toolID: id, toolName: name, input: input, output: done ? output : nil,
+                            state: !done ? .running : ended ? .stopped : failed ? .failed : .done)
         }
         switch item["type"] as? String {
         case "userMessage":
@@ -101,17 +103,32 @@ enum SessionHistory {
         case "agentMessage":
             return text(.assistant, item["text"] as? String)
         case "commandExecution":
-            return tool("Bash", ["command": item["command"] as? String ?? ""], output: item["aggregatedOutput"] as? String ?? "")
+            let command = item["command"] as? String ?? ""
+            var shown = tool("Bash", ["command": command], output: item["aggregatedOutput"] as? String ?? "")
+            shown.activity = .shell(command, in: item["cwd"] as? String)
+            // `rg` and `grep` end with 1 when nothing matches.
+            if case .looks(let looks) = shown.activity, looks.last?.kind == .searched, shown.state == .failed, status != "declined",
+               item["exitCode"] as? Int == 1, shown.output?.allSatisfy(\.isWhitespace) == true { shown.state = .done }
+            return shown
         case "fileChange":
             let changes = item["changes"] as? [[String: Any]] ?? []
             let paths = changes.compactMap { $0["path"] as? String }
             let lines = changes.map { change in
                 "\((change["kind"] as? [String: Any])?["type"] as? String ?? "update") \(change["path"] as? String ?? "")"
             }
-            return tool("Edit", ["file_path": paths.joined(separator: ", ")], output: lines.joined(separator: "\n"))
+            var shown = tool("Edit", ["file_path": paths.joined(separator: ", ")], output: lines.joined(separator: "\n"))
+            let edits = changes.compactMap { FileEdit.codex($0, done: shown.state == .done) }
+            if !edits.isEmpty { shown.activity = .edits(edits) }
+            return shown
         case "mcpToolCall":
-            return tool("\(item["server"] as? String ?? "mcp"):\(item["tool"] as? String ?? "tool")",
-                        item["arguments"] as? [String: Any] ?? [:])
+            var shown = tool("\(item["server"] as? String ?? "mcp"):\(item["tool"] as? String ?? "tool")",
+                             item["arguments"] as? [String: Any] ?? [:])
+            shown.activity = .tool(shown.toolName, shown.input)
+            guard done, shown.activity != nil else { return shown }
+            let result = (item["result"] as? [String: Any])?["content"] as? [[String: Any]] ?? []
+            shown.output = (item["error"] as? [String: Any])?["message"] as? String ?? result.compactMap { $0["text"] as? String }.joined(separator: "\n")
+            if case .command = shown.activity, shown.state == .done, ToolActivity.saysFailed(shown.output ?? "") { shown.state = .failed }
+            return shown
         case "webSearch":
             return tool("Search", ["query": item["query"] as? String ?? ""])
         default:
@@ -148,7 +165,7 @@ enum SessionHistory {
             case "ai-title": aiTitle = entry["aiTitle"] as? String
             case "assistant": ClaudeChat.appendAssistant(body, text: true, to: &items)
             case "user":
-                ClaudeChat.applyToolResults(body, to: &items)
+                ClaudeChat.applyToolResults(entry, to: &items)
                 items += userItems(body)
             default: break
             }

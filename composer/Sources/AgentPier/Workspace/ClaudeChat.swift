@@ -8,6 +8,8 @@ struct ChatItem: Identifiable {
         case stopped
         /// A quiet message; `gone` also offers a new chat.
         case info, gone
+        /// How long a turn took.
+        case time
     }
     let id = UUID()
     let kind: Kind
@@ -16,7 +18,9 @@ struct ChatItem: Identifiable {
     var toolName = ""
     var input: [String: Any] = [:]
     var output: String?
-    var failed = false
+    var state = ToolState.running
+    var activity: ToolActivity?
+    var failed: Bool { state == .failed }
     /// The answer on a card, which was not written in the message box.
     var isAnswer = false
     /// The names of the files and images of the user's message.
@@ -354,6 +358,7 @@ final class ClaudeChat: AgentChat {
         }
         turn.busy = false
         approvals = []
+        items.stopTools()
         let detail = errorTail.trimmingCharacters(in: .whitespacesAndNewlines)
         notice(detail.isEmpty ? "Session ended." : "Session ended.\n\(detail)")
     }
@@ -378,6 +383,7 @@ final class ClaudeChat: AgentChat {
                 item.toolID = block["id"] as? String
                 item.toolName = block["name"] as? String ?? "Tool"
                 item.input = block["input"] as? [String: Any] ?? [:]
+                item.activity = .tool(item.toolName, item.input)
                 items.append(item)
             } else if includeText, let text = block["text"] as? String {
                 items.append(ChatItem(kind: .assistant, text: text))
@@ -385,8 +391,15 @@ final class ClaudeChat: AgentChat {
         }
     }
 
-    nonisolated static func applyToolResults(_ body: [String: Any]?, to items: inout [ChatItem]) {
-        for block in body?["content"] as? [[String: Any]] ?? [] {
+    /// Takes the whole message: what Claude Code notes beside its body has another
+    /// name in a saved conversation than in the stream.
+    nonisolated static func applyToolResults(_ message: [String: Any], to items: inout [ChatItem]) {
+        let blocks = (message["message"] as? [String: Any])?["content"] as? [[String: Any]] ?? []
+        // Belongs to the only result in the message.
+        let one = blocks.count { $0["type"] as? String == "tool_result" } == 1
+        let details = one ? (message["tool_use_result"] ?? message["toolUseResult"]) as? [String: Any] : nil
+        let ends = message["tool_result_meta"] as? [[String: Any]] ?? []
+        for block in blocks {
             guard block["type"] as? String == "tool_result",
                   let id = block["tool_use_id"] as? String,
                   let index = items.lastIndex(where: { $0.toolID == id }) else { continue }
@@ -396,7 +409,24 @@ final class ClaudeChat: AgentChat {
                 let parts = block["content"] as? [[String: Any]] ?? []
                 items[index].output = parts.compactMap { $0["text"] as? String }.joined(separator: "\n")
             }
-            items[index].failed = block["is_error"] as? Bool ?? false
+            // "stopped_during_run", for example, or "end_unknown" after a crash. The
+            // text is written for the model.
+            let end = (ends.first { $0["id"] as? String == id }?["call_ended"] ?? (one ? message["toolCallEnded"] : nil)) as? String
+            if end?.hasPrefix("stopped") == true || end == "end_unknown" || details?["interrupted"] as? Bool == true {
+                items[index].state = .stopped
+                if items[index].activity != nil, end != nil { items[index].output = nil }
+                continue
+            }
+            var failed = block["is_error"] as? Bool ?? false
+            if case .command = items[index].activity, items[index].toolName.hasSuffix("ctx_shell"),
+               ToolActivity.saysFailed(items[index].output ?? "") { failed = true }
+            items[index].state = failed ? .failed : .done
+            if failed, items[index].activity != nil {
+                items[index].output = items[index].output?.replacing(#/^<tool_use_error>|<\/tool_use_error>$/#, with: "")
+            } else if case .edits(var edits) = items[index].activity, let details {
+                edits[0].diff = FileEdit.claudeDiff(details)
+                items[index].activity = .edits(edits)
+            }
         }
     }
 
@@ -440,7 +470,7 @@ final class ClaudeChat: AgentChat {
             if !answered { answered = true }
 
         case "user" where !nested:
-            Self.applyToolResults(body, to: &items)
+            Self.applyToolResults(message, to: &items)
 
         case "control_request":
             guard let id = message["request_id"] as? String,
@@ -475,6 +505,8 @@ final class ClaudeChat: AgentChat {
                 return
             }
             settleInFlight(failed: failed)
+            items.stopTools()
+            if !failed, !turn.stopped { items.addTime(milliseconds: message["duration_ms"] as? Int) }
             turn.busy = false
             approvals = []
             if failed {

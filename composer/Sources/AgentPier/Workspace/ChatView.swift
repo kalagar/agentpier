@@ -52,12 +52,12 @@ struct ChatView: View {
         VStack(spacing: 0) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Theme.Space.sm) {
-                    ForEach(chat.items) { item in
-                        row(item)
+                    ForEach(ChatRow.rows(chat.items)) { shown in
+                        row(shown)
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(TranscriptPlace.space)) } action: {
-                                place.rows[item.id] = $0
+                                place.rows[shown.id] = $0
                             }
-                            .onDisappear { place.rows[item.id] = nil } // no longer kept up to date
+                            .onDisappear { place.rows[shown.id] = nil } // no longer kept up to date
                     }
                     // A question does not stop Codex; every card stops Claude.
                     if chat.busy && chat.approvals.allSatisfy({ agent.provider == .codex && $0.isQuestion }) {
@@ -205,7 +205,8 @@ struct ChatView: View {
     }
 
     @ViewBuilder
-    private func row(_ item: ChatItem) -> some View {
+    private func row(_ row: ChatRow) -> some View {
+        let item = row.items[0]
         switch item.kind {
         case .user:
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
@@ -219,8 +220,12 @@ struct ChatView: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
         case .assistant:
             MarkdownText(text: item.text)
+        case .tool where item.activity != nil:
+            ActivityView(row: row, folder: directory)
         case .tool:
             ToolCard(item: item)
+        case .time:
+            Text(item.text).font(Theme.Typeface.secondary).foregroundStyle(Palette.textMuted)
         case .notice:
             Text(item.text)
                 .font(Theme.Typeface.secondary)
@@ -475,23 +480,26 @@ private struct ToolDetail: View {
     }
 }
 
+/// A tool without a card of its own in `ActivityView`, such as a web search.
 private struct ToolCard: View {
     let item: ChatItem
     @State private var open = false
+    private var failed: Bool { item.state == .failed || item.state == .stopped }
+    private var output: String? { item.output ?? (item.state == .stopped ? "Stopped before finishing." : nil) }
 
     var body: some View {
         DisclosureGroup(isExpanded: $open) {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 ToolDetail(input: item.input)
-                if let output = item.output, !output.isEmpty {
-                    CodeBox(text: output, color: item.failed ? Palette.error : Palette.textSecondary)
+                if let output, !output.isEmpty {
+                    CodeBox(text: output, color: failed ? Palette.error : Palette.textSecondary)
                 }
             }
             .padding(.top, Theme.Space.xs)
         } label: {
             HStack(spacing: Theme.Space.xs) {
-                Image(systemName: item.output == nil ? "circle.dotted" : item.failed ? "xmark.circle" : "checkmark.circle")
-                    .foregroundStyle(item.failed ? Palette.error : item.output == nil ? Palette.textSecondary : Palette.success)
+                Image(systemName: output == nil ? "circle.dotted" : failed ? "xmark.circle" : "checkmark.circle")
+                    .foregroundStyle(failed ? Palette.error : output == nil ? Palette.textSecondary : Palette.success)
                 Text(item.toolName).font(Theme.Typeface.controlMedium)
                 Text(ApprovalRequest.summary(item.input))
                     .font(Theme.Typeface.path)

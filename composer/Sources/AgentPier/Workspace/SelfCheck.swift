@@ -11,8 +11,8 @@ extension SessionHistory {
     /// `AgentPier --self-check`: both parsers against made-up conversations, then
     /// the rows of the message box, tab states, project and tab selection, the saved state, stopped chats, failed
     /// resumes, both agents with stubs, permission modes, images and files, mentions, cards in a tab, provider looks, leftover agents, past
-    /// conversations, the search, the arrow keys in a chat, the days log, the zoom
-    /// and formatted answers.
+    /// conversations, the search, the arrow keys in a chat, the days log, the zoom,
+    /// formatted answers, and the cards of edits, commands and reads.
     static func selfCheck() {
         // Controls move to a new line before one is cut; the last stays at the right edge.
         let controls = [CGSize(width: 100, height: 34), CGSize(width: 80, height: 34), CGSize(width: 78, height: 36)]
@@ -60,6 +60,7 @@ extension SessionHistory {
         checkTabs()
         checkDaysLog()
         checkMarkdown()
+        checkTools()
         MainActor.assumeIsolated {
             // First: it runs the main queue, where a composer would look for real models.
             checkAgentProcesses()
@@ -75,6 +76,7 @@ extension SessionHistory {
             checkAttachments()
             checkMentions()
             checkMarkdownViews()
+            checkToolViews()
         }
         checkLeftovers()
         print("Self-check passed.")
@@ -417,6 +419,8 @@ extension SessionHistory {
         let offline = claude(#"echo '{"type":"result","is_error":true,"result":"API Error: Connection error."}'; exit 1"#)
         precondition(offline.failure == nil && offline.items.first?.text == "first")
 
+        checkToolTurns(in: folder, stub: stub, wait: wait)
+        wait { recorded().isEmpty }
         checkSuggestions(in: folder, stub: { stub("claude", $0) }, wait: wait)
         checkClaudeImages(in: folder, stub: { stub("claude", $0) }, wait: wait)
         checkPermissions(in: folder, stub: { stub("claude", $0) }, wait: wait)
@@ -683,7 +687,7 @@ extension SessionHistory {
         precondition(chat.busy)
         wait { !chat.busy }
         precondition(chat.turn.stopped && chat.turn.finished == 0 && texts(chat) == ["one", "A", ""])
-        precondition(chat.items[2].output == unfinished && chat.items[2].failed && accepted == nil && !chat.ended)
+        precondition(chat.items[2].output == nil && chat.items[2].state == .stopped && accepted == nil && !chat.ended)
         precondition(parameters("turn/interrupt")[0]["turnId"] as? String == "t1")
         codex("open; turn t2; text c C; finish t2; ask never")
         precondition(chat.send("two") && chat.busy && !chat.turn.stopped)

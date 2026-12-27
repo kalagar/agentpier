@@ -285,10 +285,7 @@ final class CodexChat: AgentChat {
     /// The turn ended early, by Stop or because Codex is gone.
     private func endTurn() {
         currentTurn = nil
-        for index in items.indices where items[index].kind == .tool && items[index].output == nil {
-            items[index].output = SessionHistory.unfinished
-            items[index].failed = true
-        }
+        items.stopTools()
     }
 
     private func finishStop(_ connection: Connection) {
@@ -453,6 +450,7 @@ final class CodexChat: AgentChat {
         connection.close()
         self.connection = nil
         if ended { return }
+        items.stopTools() // Also a command that went on after its turn.
         let asking = !asks.isEmpty
         close()
         if connection.stopping, !expected {
@@ -754,12 +752,13 @@ final class CodexChat: AgentChat {
                 asks.append(Ask(number: nil, request: request, card: card))
                 return
             }
-            guard let new = SessionHistory.codexItem(item, done: method == "item/completed") else { return }
+            guard let new = SessionHistory.codexItem(item, done: method == "item/completed", stopped: turn.stopped) else { return }
             if let id = new.toolID, let index = items.lastIndex(where: { $0.toolID == id }) {
                 items[index].text = new.text
                 items[index].input = new.input
                 items[index].output = new.output
-                items[index].failed = new.failed
+                items[index].state = new.state
+                items[index].activity = new.activity
             } else {
                 items.append(new)
             }
@@ -778,6 +777,7 @@ final class CodexChat: AgentChat {
             if status == "failed" { explain(ended["error"], turn: id) }
             if status == "completed" {
                 currentTurn = nil
+                if !turn.stopped { items.addTime(milliseconds: ended["durationMs"] as? Int) }
                 outbox.removeAll { $0.state == .accepted || $0.state == .taken }
             } else {
                 turn.stopped = true

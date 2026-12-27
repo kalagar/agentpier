@@ -31,6 +31,9 @@ enum Theme {
         static let success = Color(hex: 0xA6DA95)
         static let warning = Color(hex: 0xE5C890)
         static let error = Color(hex: 0xED8796)
+        /// Behind the changed lines of a file.
+        static let addedTint = success.opacity(0.08)
+        static let removedTint = error.opacity(0.08)
         /// Links.
         static let focus = Color(hex: 0x8FB4FF)
         /// Other colours in code are `success`, `warning` and `focus`.
