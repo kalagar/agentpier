@@ -1,7 +1,7 @@
 import AppKit
 import Observation
 
-enum PopoverKind: Hashable { case project, agent, model, effort }
+enum PopoverKind: Hashable { case project, agent, model, effort, permission }
 
 enum CatalogStatus: Equatable {
     case loading
@@ -19,6 +19,8 @@ final class ComposerModel {
     private(set) var project: Project?
     private(set) var model: String?
     private(set) var effort: String?
+    /// In the workspace only. Not saved: a new chat begins with the account's setting.
+    private(set) var permission: PermissionMode?
     var prompt: String = ""
     /// Workspace only.
     var attachments: [Attachment] = []
@@ -63,6 +65,7 @@ final class ComposerModel {
             if candidate.exists { project = candidate }
         }
         applyPreferences()
+        applyPermission()
         loadCatalog(self.agent)
     }
 
@@ -170,12 +173,6 @@ final class ComposerModel {
         return nil
     }
 
-    /// Only the workspace runs Codex through `CodexChat`; the launcher starts
-    /// the normal CLI, which has its own approvals.
-    var permissionNote: String? {
-        onLaunch != nil && agent.provider == .codex ? CodexChat.permissionNote : nil
-    }
-
     var canStart: Bool { blockingIssue == nil && !isLaunching }
 
     /// A tab needs a first message; the launcher also starts without one.
@@ -239,6 +236,7 @@ final class ComposerModel {
         withMotion { self.agent = agent }
         errorMessage = nil
         applyPreferences()
+        applyPermission()
         if catalogs[agent] == nil { loadCatalog(agent) }
     }
 
@@ -259,12 +257,34 @@ final class ComposerModel {
 
     func selectEffort(_ id: String?) { effort = id }
 
+    func selectPermission(_ mode: PermissionMode) {
+        permission = mode
+        picked = true
+    }
+    @ObservationIgnored private var picked = false
+
     /// The model picked last for the account, and the effort last used here.
     private func applyPreferences() {
         let pref = store.preference(for: agent, project: project?.path)
         model = pref.model
         effort = pref.effort
         dropLeftoverEffort()
+    }
+
+    /// The launcher starts the normal CLI, which has its own way to choose.
+    private func applyPermission() {
+        picked = false
+        guard hasFixedProject, let folder = project?.path else { return }
+        let agent = agent
+        permission = .accountSetting(for: agent, in: folder)
+        guard permission != nil, agent.provider == .codex else { return }
+        // The last answer may be outdated, so ask again. A pick made meanwhile stays.
+        let shown = permission
+        Task { [weak self] in
+            guard let answer = await PermissionMode.askCodex(agent, in: folder), let self,
+                  self.agent == agent, self.permission == shown, !self.picked else { return }
+            self.permission = answer
+        }
     }
 
     /// The model belongs to the account and the effort to the project, so they

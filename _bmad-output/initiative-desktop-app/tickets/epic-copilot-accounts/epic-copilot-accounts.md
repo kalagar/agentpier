@@ -55,6 +55,7 @@ A Copilot account is chosen and used like any other account. This epic moves no 
 - **E06-REQ-14 — Connection lost:** IF the Copilot process ends during a turn, THEN AgentPier shall show the reason in its tab.
 - **E06-REQ-15 — After a restart:** WHEN AgentPier opens again, AgentPier shall restore each Copilot tab with its conversation.
 - **E06-REQ-16 — Launcher:** The cmux toolbar and launcher shall leave out Copilot accounts.
+- **E06-REQ-20 — Permission level:** WHEN Mansour picks a permission level in a Copilot tab, AgentPier shall run that tab with it.
 
 **Past conversations**
 
@@ -67,7 +68,7 @@ A Copilot account is chosen and used like any other account. This epic moves no 
 | Story | Chunky Vertical Slice | Requirements Covered | Binding Invariants | OKRs Moved |
 |---|---|---|---|---|
 | **S1** | Trial: can two Copilot accounts run side by side? | None; it settles E06-REQ-05 | INV-2 | None |
-| **S2** | Work with Copilot in a tab | E06-REQ-01 to E06-REQ-16 | INV-1 to INV-7 | None |
+| **S2** | Work with Copilot in a tab | E06-REQ-01 to E06-REQ-16, E06-REQ-20 | INV-1 to INV-7 | None |
 | **S3** | Past Copilot conversations | E06-REQ-17 to E06-REQ-19 | INV-1, INV-2, INV-6, INV-7 | None |
 
 ## Done when
@@ -106,6 +107,8 @@ A Copilot account is chosen and used like any other account. This epic moves no 
 - Decision: 2026-12-26 — The accounts are "Copilot" and "Copilot Work", both with the logo and purple of Figma's frame 03c, and shortcuts after the last Codex account. Confirmed by Mansour, like the next two.
 - Decision: 2026-12-26 — Stop also ends a running command, as in Codex tabs.
 - Decision: 2026-12-26 — S2 and S3 have test cases but stay drafts until S1 has its result.
+- Decision: 2026-12-27 — Mansour can select the permission level in Copilot tabs too, from Copilot's own levels. Stated by Mansour.
+- Open question: Which permission levels does Copilot offer? The trial (S1) lists them; the CLI is not installed here.
 - Open question: Can two Copilot accounts run side by side? S1 answers it. IF they cannot, THEN E06-REQ-05 is dropped and AgentPier offers one Copilot account.
 - Known from GitHub's documentation: the sign-in is saved in the Keychain under one name, and the CLI remembers the last used account. `COPILOT_HOME` moves settings and conversations; whether it separates sign-ins is not documented.
 - Known from GitHub's changelog: since 1.0.129 (2026-12-18), switching the account in one session leaves other sessions on theirs. How to choose the account at the start is open.

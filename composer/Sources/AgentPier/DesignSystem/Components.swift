@@ -114,6 +114,7 @@ struct AgentTile: View {
 /// Row used inside picker popovers.
 struct PickerRowView<Leading: View, Trailing: View>: View {
     let title: String
+    var titleColor: Color? = nil
     var subtitle: String? = nil
     var tag: String? = nil
     var tagColor: Color = Theme.Palette.textSecondary
@@ -130,7 +131,7 @@ struct PickerRowView<Leading: View, Trailing: View>: View {
                 HStack(spacing: 6.zoomed) {
                     Text(title)
                         .font(Theme.Typeface.control)
-                        .foregroundStyle(isEnabled ? Theme.Palette.textPrimary : Theme.Palette.textMuted)
+                        .foregroundStyle(isEnabled ? titleColor ?? Theme.Palette.textPrimary : Theme.Palette.textMuted)
                         .lineLimit(1)
                     if let tag {
                         Text(tag)

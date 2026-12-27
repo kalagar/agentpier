@@ -3,7 +3,7 @@ id: 2
 type: story
 title: "Work with Copilot in a tab"
 parent: epic-copilot-accounts
-covers: ["E06-REQ-01", "E06-REQ-02", "E06-REQ-03", "E06-REQ-04", "E06-REQ-05", "E06-REQ-06", "E06-REQ-07", "E06-REQ-08", "E06-REQ-09", "E06-REQ-10", "E06-REQ-11", "E06-REQ-12", "E06-REQ-13", "E06-REQ-14", "E06-REQ-15", "E06-REQ-16"]
+covers: ["E06-REQ-01", "E06-REQ-02", "E06-REQ-03", "E06-REQ-04", "E06-REQ-05", "E06-REQ-06", "E06-REQ-07", "E06-REQ-08", "E06-REQ-09", "E06-REQ-10", "E06-REQ-11", "E06-REQ-12", "E06-REQ-13", "E06-REQ-14", "E06-REQ-15", "E06-REQ-16", "E06-REQ-20"]
 okrs: []
 invariants: ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5", "INV-6", "INV-7"]
 context: ["_bmad-output/initiative-desktop-app/tickets/epic-copilot-accounts/epic-copilot-accounts.md"]
@@ -45,6 +45,7 @@ Mansour chooses a Copilot account for a tab and works with it as with Claude or 
 - **E06-REQ-14 — Connection lost:** IF the Copilot process ends during a turn, THEN AgentPier shall show the reason in its tab.
 - **E06-REQ-15 — After a restart:** WHEN AgentPier opens again, AgentPier shall restore each Copilot tab with its conversation.
 - **E06-REQ-16 — Launcher:** The cmux toolbar and launcher shall leave out Copilot accounts.
+- **E06-REQ-20 — Permission level:** WHEN Mansour picks a permission level in a Copilot tab, AgentPier shall run that tab with it.
 
 ## Invariants & Boundaries
 
@@ -111,6 +112,7 @@ Mansour chooses a Copilot account for a tab and works with it as with Claude or 
 | E06-REQ-15, account removed | Take the Copilot accounts out of the accounts file and reopen | The tab names the missing account and starts nothing under another one | Self-check |
 | E06-REQ-16 | Install into a temporary home with two Copilot accounts; look at the cmux files, the launcher and the text launcher | No Copilot account anywhere, and Codex is not offered twice | By hand |
 | E06-REQ-16, only Copilot | Install into a temporary home whose accounts file holds only a Copilot account | The installer finishes; the launcher says that it has no account and does not crash | By hand |
+| E06-REQ-20 | Pick each level that the trial lists, then ask for a file change | Copilot asks, or does not ask, as the level says | By hand in a test project |
 | Not in Copilot tabs | Look for suggestions, the paperclip and the `@` list in a Copilot tab; paste an image | None of them is there, and pasting an image does nothing. ↑ recalls messages if this is built | By hand in the app |
 | Claude and Codex | Chat, approve, stop and restart in a Claude and a Codex tab | Everything as before | By hand in the app |
 | INV-1 | Send a made-up word, leave another one unsent and quit. Search `preferences.json` in `~/.config/session-composer/` for both | No match | By hand |

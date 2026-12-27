@@ -67,7 +67,7 @@ enum AppServerSession {
     typealias Call = (_ method: String, _ params: [String: Any]) throws -> [String: Any]
 
     /// Starts the server, signs on, runs `body` and stops the server.
-    static func run<T>(codexPath: String, environment: [String: String], timeout: TimeInterval,
+    static func run<T>(codexPath: String, environment: [String: String], directory: String? = nil, timeout: TimeInterval,
                        _ body: (Call) throws -> T) throws -> T {
         let process = Process()
         if !environment.isEmpty {
@@ -75,6 +75,7 @@ enum AppServerSession {
         }
         process.executableURL = URL(fileURLWithPath: codexPath)
         process.arguments = ["app-server"]
+        if let directory { process.currentDirectoryURL = URL(fileURLWithPath: directory) }
         let input = Pipe(), output = Pipe()
         process.standardInput = input
         process.standardOutput = output

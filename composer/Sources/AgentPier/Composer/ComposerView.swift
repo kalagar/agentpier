@@ -17,6 +17,11 @@ struct ComposerView: View {
                     ComposerCard(model: model, dropTargeted: dropTargeted)
                     // As high as the space above, so a note does not move the message box.
                     VStack(spacing: 0) {
+                        if let mode = model.permission {
+                            PermissionButton(mode: mode, isOpen: model.popover == .permission) { model.toggle(.permission) }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.top, Theme.Space.xs)
+                        }
                         StatusLine(model: model)
                         past
                         if !model.hasFixedProject {
@@ -76,22 +81,14 @@ private struct FolderDrop: ViewModifier {
 private struct DropdownHost: View {
     @Bindable var model: ComposerModel
     let anchors: [PopoverKind: Anchor<CGRect>]
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
                 if let kind = model.popover, let anchor = anchors[kind] {
-                    // The control itself may be scrolled out of view.
-                    let rect = geo[anchor].clamped(to: geo.size.height)
-                    Color.black.opacity(0.001)
-                        .contentShape(Rectangle())
-                        .onTapGesture { model.popover = nil }
-                        .accessibilityHidden(true)
-                    panel(kind, rect: rect, size: geo.size)
-                        .id(kind)
-                        .transition(reduceMotion ? .opacity
-                                    : .opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
+                    DropdownPanel(anchor: anchor, geo: geo, width: width(kind), onClose: { model.popover = nil }) {
+                        content(kind).id(kind)
+                    }
                 }
             }
             .motion(Theme.Motion.quick, value: model.popover)
@@ -104,6 +101,7 @@ private struct DropdownHost: View {
         case .agent: return 290.zoomed
         case .model: return 340.zoomed
         case .effort: return 340.zoomed
+        case .permission: return PermissionPicker.width(for: model.agent).zoomed
         }
     }
 
@@ -113,19 +111,44 @@ private struct DropdownHost: View {
         case .agent: AgentPicker(model: model)
         case .model: ModelPicker(model: model)
         case .effort: EffortPicker(model: model)
+        case .permission:
+            if let mode = model.permission {
+                PermissionPicker(account: model.agent, directory: model.project?.path ?? "", current: mode, onSelect: model.selectPermission) { model.popover = nil }
+            }
         }
     }
+}
 
-    private func panel(_ kind: PopoverKind, rect: CGRect, size: CGSize) -> some View {
+/// One open dropdown over its window. A click beside it closes it.
+struct DropdownPanel<Content: View>: View {
+    let anchor: Anchor<CGRect>
+    let geo: GeometryProxy
+    let width: CGFloat
+    let onClose: () -> Void
+    @ViewBuilder let content: () -> Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Color.black.opacity(0.001)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onClose)
+            .accessibilityHidden(true)
+        // The control itself may be scrolled out of view.
+        panel(rect: geo[anchor].clamped(to: geo.size.height), size: geo.size)
+            .transition(reduceMotion ? .opacity
+                        : .opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
+    }
+
+    private func panel(rect: CGRect, size: CGSize) -> some View {
         let margin: CGFloat = 10
-        let w = min(width(kind), size.width - 2 * margin)
+        let w = min(width, size.width - 2 * margin)
         let x = max(min(rect.minX, size.width - w - margin), margin)
         let below = size.height - rect.maxY - 6 - margin
         let above = rect.minY - 6 - margin
         let placeBelow = below >= 300 || below >= above
         return VStack(spacing: 0) {
             if !placeBelow { Spacer(minLength: 0) }
-            content(kind)
+            content()
             if placeBelow { Spacer(minLength: 0) }
         }
         .frame(width: w, height: max(placeBelow ? below : above, 120))
@@ -404,9 +427,6 @@ private struct StatusLine: View {
             } else if let issue = model.blockingIssue, model.project != nil {
                 Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.Palette.warning)
                 Text(issue).foregroundStyle(Theme.Palette.textSecondary)
-            } else if let note = model.permissionNote {
-                Image(systemName: "lock.open")
-                Text(note)
             }
             Spacer()
         }

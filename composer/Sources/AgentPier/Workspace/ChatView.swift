@@ -24,6 +24,7 @@ struct ChatView: View {
     @State private var dropTargeted = false
     /// How often the window came back, perhaps with a card.
     @State private var returns = 0
+    @State private var choosesPermission = false
     /// False for sessions hidden behind the selected one.
     @Environment(\.isEnabled) private var active
     @State private var height: CGFloat = .infinity
@@ -103,12 +104,10 @@ struct ChatView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
                 VStack(spacing: Theme.Space.xs) {
                     inputBar
-                    if agent.provider == .codex && !chat.ended {
-                        HStack(spacing: 6.zoomed) {
-                            Image(systemName: "lock.open").font(Theme.font(11)).frame(width: 13.zoomed, height: 13.zoomed)
-                            Text(CodexChat.permissionNote).font(Theme.Typeface.caption)
-                        }
-                        .foregroundStyle(Palette.textMuted)
+                    if let mode = chat.permission {
+                        PermissionButton(mode: mode, isOpen: choosesPermission) { choosesPermission.toggle() }
+                            .disabled(chat.ended)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -121,9 +120,13 @@ struct ChatView: View {
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .bottom)
         .background(Palette.windowBackground)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        .overlayPreferenceValue(PopoverAnchorKey.self, permissionMenu)
         .onAppear(perform: takeFocus)
         .onChange(of: active, takeFocus)
         .onChange(of: chat.approvals.first?.id, focusAfterCard)
+        // Not for a new card: a Return meant for the menu would then allow it.
+        .onChange(of: active, closePermissionMenu)
+        .onChange(of: chat.ended, closePermissionMenu)
         .task(id: [active ? chat.approvals.first?.shownID : nil, "\(returns)"], cardAppears)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { change in
             if let window = change.object as? NSWindow, window.occlusionState.contains(.visible) { cardReturns(in: window) }
@@ -171,6 +174,25 @@ struct ChatView: View {
 
     private func takeFocus() {
         if active { focusToken += 1 }
+    }
+
+    private func permissionMenu(_ anchors: [PopoverKind: Anchor<CGRect>]) -> some View {
+        GeometryReader { geo in
+            ZStack(alignment: .topLeading) {
+                if choosesPermission, let mode = chat.permission, let anchor = anchors[.permission] {
+                    DropdownPanel(anchor: anchor, geo: geo, width: PermissionPicker.width(for: agent).zoomed, onClose: closePermissionMenu) {
+                        PermissionPicker(account: agent, directory: directory, current: mode, onSelect: chat.setPermission, onClose: closePermissionMenu)
+                    }
+                }
+            }
+            .motion(Theme.Motion.quick, value: choosesPermission)
+        }
+    }
+
+    private func closePermissionMenu() {
+        guard choosesPermission else { return }
+        choosesPermission = false
+        takeFocus()
     }
 
     /// The answer field may have had the cursor and is gone now. Only then, so

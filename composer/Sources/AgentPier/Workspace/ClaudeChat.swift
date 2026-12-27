@@ -99,6 +99,9 @@ final class ClaudeChat: AgentChat {
     private(set) var ended = false
     private(set) var sessionID: String?
     private(set) var answered = false
+    /// The chosen mode, then whatever Claude reports.
+    private(set) var permission: PermissionMode?
+    @ObservationIgnored private var permissionRequests = Set<String>()
     @ObservationIgnored var onResumeFailed: ((ResumeFailure) -> Void)?
     @ObservationIgnored var onReturned: ((_ drafts: [Draft], _ accepted: Bool) -> Void)?
     @ObservationIgnored var onSuggestion: ((String?) -> Void)?
@@ -133,14 +136,18 @@ final class ClaudeChat: AgentChat {
     @ObservationIgnored private var openPipes = 2
     @ObservationIgnored private var outputClosed = false
 
-    init(agent: AgentID, directory: String, arguments: [String], prompt: Draft, tab: UUID, resuming id: String? = nil) {
+    init(agent: AgentID, directory: String, arguments: [String], permission: PermissionMode = .manual,
+         prompt: Draft, tab: UUID, resuming id: String? = nil) {
+        self.permission = permission
         sessionID = id
         resuming = id != nil
         let binary = ExecutableLocator.find("claude") ?? "claude"
         let command = agent.executablePrefix.dropLast() + [SessionLauncher.quote(binary)]
         let flags = ["-p", "--input-format", "stream-json", "--output-format", "stream-json",
                      "--verbose", "--include-partial-messages", "--prompt-suggestions", "true",
-                     "--permission-prompts", "host", "--permission-prompt-tool", "stdio"]
+                     "--permission-prompts", "host", "--permission-prompt-tool", "stdio",
+                     // The last one turns nothing on. Without it, Claude refuses a later change to Bypass permissions.
+                     "--permission-mode", permission.rawValue, "--allow-dangerously-skip-permissions"]
         let words = command + (flags + (id.map { ["--resume", $0] } ?? []) + arguments).map(SessionLauncher.quote)
 
         // A login shell, so hooks and tools see the same PATH as in a terminal.
@@ -253,6 +260,14 @@ final class ClaudeChat: AgentChat {
         if busy { turn.stopped = true }
         write(["type": "control_request", "request_id": UUID().uuidString,
                "request": ["subtype": "interrupt"]])
+    }
+
+    func setPermission(_ mode: PermissionMode) {
+        guard !ended, mode != permission || !permissionRequests.isEmpty else { return }
+        let id = UUID().uuidString
+        permissionRequests.insert(id)
+        write(["type": "control_request", "request_id": id,
+               "request": ["subtype": "set_permission_mode", "mode": mode.rawValue]])
     }
 
     func stop() {
@@ -390,6 +405,10 @@ final class ClaudeChat: AgentChat {
         let nested = message["parent_tool_use_id"] is String
         let body = message["message"] as? [String: Any]
 
+        if message["type"] as? String == "system", !nested, let mode = message["permissionMode"] as? String {
+            permission = PermissionMode(reported: mode)
+        }
+
         switch message["type"] as? String {
         case "system" where message["subtype"] as? String == "init":
             sessionID = message["session_id"] as? String ?? sessionID
@@ -410,7 +429,7 @@ final class ClaudeChat: AgentChat {
                       (event["content_block"] as? [String: Any])?["type"] as? String == "text" {
                 items.append(ChatItem(kind: .assistant, text: ""))
             } else if let delta = event["delta"] as? [String: Any], let text = delta["text"] as? String,
-                      let last = items.indices.last, items[last].kind == .assistant {
+                      let last = items.lastIndex(where: { $0.kind == .assistant }) { // A notice may follow it.
                 items[last].text += text
             }
 
@@ -431,6 +450,19 @@ final class ClaudeChat: AgentChat {
                                              toolName: request["tool_name"] as? String ?? "Tool",
                                              input: request["input"] as? [String: Any] ?? [:],
                                              suggestions: request["permission_suggestions"] as? [Any] ?? []))
+
+        case "control_response":
+            guard let reply = message["response"] as? [String: Any] else { return }
+            let details = reply["response"] as? [String: Any]
+            if let mode = details?["current_permission_mode"] as? String { // Of `initialize`.
+                permission = PermissionMode(reported: mode)
+            }
+            guard let id = reply["request_id"] as? String, permissionRequests.remove(id) != nil else { return }
+            if reply["subtype"] as? String == "error" {
+                notice("The permissions did not change. \(reply["error"] as? String ?? "Claude gave no reason.")")
+            } else if let mode = details?["mode"] as? String {
+                permission = PermissionMode(reported: mode)
+            }
 
         case "control_cancel_request":
             approvals.removeAll { $0.id == message["request_id"] as? String }

@@ -453,6 +453,8 @@ final class DeferredChat: AgentChat {
     private var gone: ChatItem?
     /// When the app closed while the agent worked, until a message is accepted.
     private(set) var stopped: Date?
+    /// Restored sessions only: the mode to continue with.
+    private var nextPermission: PermissionMode?
     /// The last `stopped`, in case the conversation does not take the message.
     private var stoppedBefore: Date?
     private static let readyNote = ChatItem(
@@ -474,12 +476,14 @@ final class DeferredChat: AgentChat {
 
     /// A session from before a restart. `make` must resume `id`.
     init(restoring id: String, agent: AgentID, project: Project, stopped: Date? = nil, unavailable: String? = nil,
+         permission: PermissionMode? = nil,
          make: @escaping (Draft) throws -> any AgentChat) {
         self.project = project
         self.make = make
         savedID = id
         self.unavailable = unavailable
         self.stopped = stopped
+        nextPermission = permission
         agentName = agent.provider == .claude ? "Claude" : "Codex"
         name = "Loading…"
         loading = true
@@ -593,6 +597,15 @@ final class DeferredChat: AgentChat {
             if let index = sent.lastIndex(where: { same($0, draft) }) { sent.remove(at: index) }
         }
         onReturned?(drafts, accepted)
+    }
+
+    var permission: PermissionMode? { inner?.permission ?? nextPermission }
+    func setPermission(_ mode: PermissionMode) {
+        if let inner { inner.setPermission(mode) } else { nextPermission = mode }
+    }
+    /// Codex's answer, unless the user has picked a level or the chat runs.
+    func accountPermission(_ mode: PermissionMode) {
+        if nextPermission == .account { nextPermission = mode }
     }
 
     func interrupt() { inner?.interrupt() }

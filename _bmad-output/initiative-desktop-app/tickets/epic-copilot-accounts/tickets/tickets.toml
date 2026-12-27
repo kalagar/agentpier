@@ -20,7 +20,7 @@ type = "story"
 title = "Work with Copilot in a tab"
 description = "Mansour chooses a Copilot account for a new tab, chats, and answers its approvals as in a Claude tab. The tab comes back after a restart."
 verify = "Open a Copilot tab beside a Claude tab, ask it to change a file and run a command, answer the approval, restart, and continue."
-covers = ["E06-REQ-01", "E06-REQ-02", "E06-REQ-03", "E06-REQ-04", "E06-REQ-05", "E06-REQ-06", "E06-REQ-07", "E06-REQ-08", "E06-REQ-09", "E06-REQ-10", "E06-REQ-11", "E06-REQ-12", "E06-REQ-13", "E06-REQ-14", "E06-REQ-15", "E06-REQ-16"]
+covers = ["E06-REQ-01", "E06-REQ-02", "E06-REQ-03", "E06-REQ-04", "E06-REQ-05", "E06-REQ-06", "E06-REQ-07", "E06-REQ-08", "E06-REQ-09", "E06-REQ-10", "E06-REQ-11", "E06-REQ-12", "E06-REQ-13", "E06-REQ-14", "E06-REQ-15", "E06-REQ-16", "E06-REQ-20"]
 invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5", "INV-6", "INV-7"]
 references = ["design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=1-1478", "design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=1-2605", "design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=11-342"]
 after = [1, "2.2"]

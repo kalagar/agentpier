@@ -10,7 +10,7 @@ extension Draft: ExpressibleByStringLiteral {
 extension SessionHistory {
     /// `AgentPier --self-check`: both parsers against made-up conversations, then
     /// the rows of the message box, tab states, project and tab selection, the saved state, stopped chats, failed
-    /// resumes, both agents with stubs, images and files, mentions, cards in a tab, provider looks, leftover agents, past
+    /// resumes, both agents with stubs, permission modes, images and files, mentions, cards in a tab, provider looks, leftover agents, past
     /// conversations, the search, the arrow keys in a chat, the days log, the zoom
     /// and formatted answers.
     static func selfCheck() {
@@ -419,6 +419,7 @@ extension SessionHistory {
 
         checkSuggestions(in: folder, stub: { stub("claude", $0) }, wait: wait)
         checkClaudeImages(in: folder, stub: { stub("claude", $0) }, wait: wait)
+        checkPermissions(in: folder, stub: { stub("claude", $0) }, wait: wait)
         checkCodex(in: folder, stub: { stub("codex", $0) }, wait: wait, running: { !recorded().isEmpty })
     }
 
@@ -544,9 +545,9 @@ extension SessionHistory {
             """#)
         }
         var returned: [String] = [], accepted: Bool?, failure: ResumeFailure?
-        func start(_ prompt: Draft = "one", resuming id: String? = "c1") -> CodexChat {
+        func start(_ prompt: Draft = "one", resuming id: String? = "c1", _ permission: PermissionMode = .askForApproval) -> CodexChat {
             (returned, accepted, failure) = ([], nil, nil)
-            let chat = CodexChat(agent: AgentID(rawValue: "codex"), directory: folder.path, model: "m", effort: "high",
+            let chat = CodexChat(agent: AgentID(rawValue: "codex"), directory: folder.path, model: "m", effort: "high", permission: permission,
                                  prompt: prompt, tab: UUID(), resuming: id)
             chat.onReturned = { returned += $0.map(\.text); accepted = $1 }
             chat.onResumeFailed = { failure = $0 }
@@ -869,7 +870,76 @@ extension SessionHistory {
             wait { !chat.busy && !running() }
             precondition(parameters("turn/start").isEmpty && returned == ["one"] && !chat.ended && chat.items.count == 1)
             precondition(chat.items[0].kind == .notice && chat.items[0].text.contains(wrong.split(separator: " ").last!))
+            precondition(chat.permission == (wrong == "auto_review" ? .approveForMe : .custom))
         }
+
+        // Each level at the start, as Codex confirms it.
+        let levels: [(PermissionMode, String, [String])] = [
+            (.readOnly, "user on-request readOnly", ["on-request", "user", "read-only"]),
+            (.askForApproval, "user", ["on-request", "user", "workspace-write"]),
+            (.approveForMe, "auto_review", ["on-request", "auto_review", "workspace-write"]),
+            (.fullAccess, "user never dangerFullAccess", ["never", "user", "danger-full-access"]),
+        ]
+        func asked(_ values: [String: Any]) -> [String?] { ["approvalPolicy", "approvalsReviewer", "sandbox"].map { values[$0] as? String } }
+        for (level, reply, values) in levels {
+            codex("ask initialize; reply '{}'; ask 'thread??start'; opened \(reply); turn t1; finish t1; ask never")
+            chat = start(resuming: nil, level)
+            wait { !chat.busy }
+            precondition(asked(parameters("thread/start")[0]) == values && chat.permission == level && texts(chat) == ["one"])
+            precondition(parameters("turn/start")[0]["sandboxPolicy"] == nil)
+            end(chat)
+        }
+
+        // The account's own setting: nothing is asked for, and the report shows.
+        codex("ask initialize; reply '{}'; ask 'thread??start'; opened user never; turn t1; finish t1; ask never")
+        chat = start(resuming: nil, .account)
+        wait { !chat.busy }
+        precondition(parameters("thread/start")[0].isEmpty && chat.permission == .custom)
+        end(chat)
+
+        // Continued with it: named, because Codex would keep the conversation's last level.
+        codex("ask initialize; reply '{}'; ask 'thread??start'; opened user never; ask 'thread??resume'; opened user never; turn t1; finish t1; ask never")
+        chat = start("one", resuming: "c1", .account)
+        wait { !chat.busy }
+        precondition(parameters("thread/start")[0] as? [String: Bool] == ["ephemeral": true])
+        precondition(asked(parameters("thread/resume")[0]) == ["never", "user", "workspace-write"])
+        precondition(chat.permission == .custom && chat.sessionID == "c1" && texts(chat) == ["one"])
+        end(chat)
+
+        // Picked while a turn runs: the message waits for the turn's end, and another chat keeps its level.
+        codex(#"""
+        open; turn t1; text a A; ask never
+        """#)
+        let second = start()
+        wait { texts(second) == ["one", "A"] }
+        let turnEnd = folder.appendingPathComponent("turn-end").path
+        codex(#"""
+        open; turn t1; text a A; while [ ! -e '\#(turnEnd)' ]; do IFS= read -t 1 -r line && printf '%s\n' "$line" >> "$log"; done; finish t1
+        ask 'turn??start'; refuse no; turn t2; finish t2
+        ask 'turn??start'; tell thread/settings/updated '"threadSettings":{"approvalPolicy":"on-request","approvalsReviewer":"user","sandboxPolicy":{"type":"workspaceWrite"}}'
+        reply '{"turn":{"id":"t3"}}'; begin t3; took; finish t3; ask never
+        """#)
+        chat = start()
+        wait { texts(chat) == ["one", "A"] }
+        chat.setPermission(.readOnly)
+        precondition(chat.send("two") && chat.permission == .readOnly && second.permission == .askForApproval)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        precondition(parameters("turn/start").count == 1 && chat.undelivered == ["two"])
+        FileManager.default.createFile(atPath: turnEnd, contents: nil)
+        func sandbox(_ index: Int) -> String? { (parameters("turn/start")[index]["sandboxPolicy"] as? [String: Any])?["type"] as? String }
+        // Refused, so the next message asks for the level again.
+        wait { returned == ["two"] && !chat.busy }
+        precondition(sandbox(1) == "readOnly" && chat.permission == .readOnly)
+        precondition(chat.send("three"))
+        wait { !chat.busy }
+        precondition(sandbox(2) == "readOnly" && chat.permission == .readOnly)
+        // Codex reports another level than the one asked for.
+        chat.setPermission(.fullAccess)
+        precondition(chat.send("four"))
+        wait { !chat.busy }
+        precondition(sandbox(3) == "dangerFullAccess" && chat.permission == .askForApproval)
+        second.stop()
+        end(chat)
 
         /// AgentPier's reply to a request from Codex, whose number is unchanged.
         func answer(_ number: NSObject) -> [String: Any]? {
@@ -1304,7 +1374,7 @@ extension SessionHistory {
         // and effort. A card marks the tab, and is named before it is lost.
         let home = folder.appendingPathComponent("account").path
         AccountRegistry.accounts += [AccountConfig(id: "check-codex", provider: .codex, label: "Check", home: home)]
-        codex("printf '{\"home\":\"%s\",\"folder\":\"%s\"}\\n' \"$CODEX_HOME\" \"$(pwd -P)\" >> \"$log\"; open; turn t1; question q; command 1 one c2 s1; finish t1; ask never")
+        codex("printf '{\"home\":\"%s\",\"folder\":\"%s\"}\\n' \"$CODEX_HOME\" \"$(pwd -P)\" >> \"$log\"; ask initialize; reply '{}'; ask 'thread??start'; opened auto_review; ask 'thread??resume'; opened auto_review; turn t1; question q; command 1 one c2 s1; finish t1; ask never")
         let saved = SavedTab(id: UUID(), project: project.path, agent: AgentID(rawValue: "check-codex"), model: "m7", effort: "low", conversation: "c9")
         tab = controller.session(for: saved, in: project, text: "")
         chat = tab.chat!
@@ -1314,8 +1384,10 @@ extension SessionHistory {
         wait { !chat.busy }
         let process = received()[0], turn = parameters("turn/start")[0]
         precondition(process["home"] as? String == home)
+        // The account's level, not the conversation's last one.
+        precondition(chat.permission == .approveForMe && parameters("thread/resume")[0]["approvalsReviewer"] as? String == "auto_review")
         precondition(process["folder"] as? String == realpath(folder.path, nil).map { String(cString: $0) })
-        precondition(parameters("thread/resume")[0]["threadId"] as? String == "c9" && parameters("thread/start").isEmpty)
+        precondition(parameters("thread/resume")[0]["threadId"] as? String == "c9" && parameters("thread/start") as? [[String: Bool]] == [["ephemeral": true]])
         precondition(turn["model"] as? String == "m7" && turn["effort"] as? String == "low")
         precondition(store.state(of: tab) == .needsYou && !controller.isWorking)
         precondition(tab.openCard == "Check is waiting for an answer to its question in “plum”, with 1 more behind it.")

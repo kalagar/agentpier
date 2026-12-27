@@ -49,25 +49,26 @@ protocol AgentChat: AnyObject {
     func stop()
     func allow(_ request: ApprovalRequest, always: Bool, answers: [String: String]?)
     func deny(_ request: ApprovalRequest)
+    /// What the agent may do without asking. Nil if it has no such modes.
+    var permission: PermissionMode? { get }
+    /// For Claude, `permission` changes when it has confirmed it. For Codex it counts from the next message.
+    func setPermission(_ mode: PermissionMode)
 }
 
 extension AgentChat {
     var busy: Bool { turn.busy }
+    var permission: PermissionMode? { nil }
+    func setPermission(_ mode: PermissionMode) {}
     // Codex makes no suggestions.
     var onSuggestion: ((String?) -> Void)? { get { nil } set {} }
 }
 
 /// Drives one `codex app-server` process, started by the first message. After
 /// Stop or a crash, the next message starts another one, which resumes the
-/// conversation. Commands run in the workspace-write sandbox (project folder and
-/// temporary folders); Codex asks here before it goes beyond that.
+/// conversation. What runs without a question depends on `permission`.
 @MainActor
 @Observable
 final class CodexChat: AgentChat {
-    /// Shown by the message field. Keep in step with `permissions`.
-    static let permissionNote = "Codex can edit files in this project without asking"
-    /// The reviewer is named, because Codex may otherwise approve its own requests.
-    private static let permissions: [String: Any] = ["approvalPolicy": "on-request", "approvalsReviewer": "user", "sandbox": "workspace-write"]
     /// What Codex gets for a question that was skipped.
     nonisolated static let noAnswer = "No answer"
     /// Changed only by the self-check.
@@ -86,6 +87,8 @@ final class CodexChat: AgentChat {
     @ObservationIgnored private let model: String?
     @ObservationIgnored private let effort: String?
     @ObservationIgnored private let tab: UUID
+    /// For the next message. The connection has the level that counts now.
+    private(set) var permission: PermissionMode?
     private var threadID: String?
     var sessionID: String? { threadID }
 
@@ -129,7 +132,9 @@ final class CodexChat: AgentChat {
     /// Codex has the conversation on disk, so if it is missing, it is gone.
     @ObservationIgnored private var saved: Bool
 
-    init(agent: AgentID, directory: String, model: String?, effort: String?, prompt: Draft, tab: UUID, resuming id: String? = nil) {
+    init(agent: AgentID, directory: String, model: String?, effort: String?, permission: PermissionMode = .account,
+         prompt: Draft, tab: UUID, resuming id: String? = nil) {
+        self.permission = permission
         threadID = id
         saved = id != nil
         self.agent = agent
@@ -175,6 +180,10 @@ final class CodexChat: AgentChat {
         after(.milliseconds(1500)) { [weak self] in
             if !connection.closing { self?.finishStop(connection) }
         }
+    }
+
+    func setPermission(_ mode: PermissionMode) {
+        if !ended { permission = mode }
     }
 
     func stop() {
@@ -306,7 +315,7 @@ final class CodexChat: AgentChat {
 
     // MARK: Process
 
-    private enum Request { case initialize, start, resume, turn(UUID), interrupt }
+    private enum Request { case initialize, account, start, resume, turn(UUID, before: PermissionMode?), interrupt }
 
     @MainActor
     private final class Connection {
@@ -320,6 +329,10 @@ final class CodexChat: AgentChat {
         var lastRequest = 0
         /// The conversation is open and takes messages.
         var ready = false
+        /// The level asked for when the conversation was opened, then the one that counts.
+        var permission: PermissionMode?
+        /// The account's folders and network for the workspace sandbox, if Codex named them.
+        var workspace: [String: Any]?
         /// The latest version of each file change that has not ended.
         var fileChanges: [String: [[String: Any]]] = [:]
         /// Codex has announced the current turn; before that it cannot be interrupted.
@@ -472,12 +485,24 @@ final class CodexChat: AgentChat {
 
     /// Without the folder: naming it makes Codex mark the project as trusted in
     /// `config.toml`. The process already runs there.
-    private func startThread() { request(.start, "thread/start", Self.permissions) }
+    private func startThread() {
+        connection?.permission = permission
+        request(.start, "thread/start", permission?.codexStart ?? [:])
+    }
 
     private func openThread() {
-        guard let threadID else { return startThread() }
+        guard threadID != nil else { return startThread() }
+        connection?.permission = permission
+        // Without a level, Codex would go on with the last one, even Full access. So
+        // a conversation that is not saved tells the account's setting first.
+        guard let level = permission?.codexStart else { return request(.account, "thread/start", ["ephemeral": true]) }
+        resumeThread(level)
+    }
+
+    private func resumeThread(_ level: [String: Any]) {
+        guard let threadID else { return }
         let conversation: [String: Any] = ["threadId": threadID, "cwd": directory, "excludeTurns": true]
-        request(.resume, "thread/resume", Self.permissions.merging(conversation) { $1 })
+        request(.resume, "thread/resume", level.merging(conversation) { $1 })
     }
 
     /// One at a time, so that messages keep their order. Codex adds a message to
@@ -486,6 +511,9 @@ final class CodexChat: AgentChat {
         guard let connection, connection.ready, !connection.stopping, !connection.closing, let threadID,
               !outbox.contains(where: { $0.state == .sent }),
               let index = outbox.firstIndex(where: { $0.state == .waiting }) else { return }
+        let level = permission == connection.permission ? nil : permission?.codexTurn(workspace: connection.workspace)
+        // A message that joins a turn runs with the level of that turn.
+        if level != nil, currentTurn != nil { return }
         let message = outbox[index], text = message.draft.message
         // Codex would go on without a missing image.
         if let problem = message.draft.problem {
@@ -501,7 +529,12 @@ final class CodexChat: AgentChat {
         var params: [String: Any] = ["threadId": threadID, "clientUserMessageId": message.id.uuidString, "input": input]
         params["model"] = model
         params["effort"] = effort
-        request(.turn(message.id), "turn/start", params)
+        let before = connection.permission
+        if let level {
+            params.merge(level) { $1 }
+            connection.permission = permission
+        }
+        request(.turn(message.id, before: before), "turn/start", params)
     }
 
     private func interruptTurn(on connection: Connection) {
@@ -593,12 +626,17 @@ final class CodexChat: AgentChat {
         }
     }
 
-    /// Codex may have been set up to decide for itself, or never to ask.
-    private static func refusesToAsk(_ result: [String: Any]) -> String? {
+    /// Codex may have been set up to use another level than the one asked for.
+    /// Nothing is sent then; the next message goes with the level that shows.
+    private func otherLevel(_ result: [String: Any], _ connection: Connection) -> String? {
+        let asked = connection.permission, reported = PermissionMode(codex: result)
+        connection.permission = reported
+        if let sandbox = result["sandbox"] as? [String: Any], sandbox["type"] as? String == "workspaceWrite" { connection.workspace = sandbox }
+        if permission == asked { permission = reported } // Else picked since then.
+        guard let asked, asked != .account, asked != reported else { return nil }
         let policy = result["approvalPolicy"] as? String, reviewer = result["approvalsReviewer"] as? String
         let sandbox = (result["sandbox"] as? [String: Any])?["type"] as? String
-        if policy == "on-request", reviewer == "user", sandbox == "workspaceWrite" { return nil }
-        return "Nothing was sent, because Codex did not confirm that it asks you first. "
+        return "Nothing was sent, because Codex did not confirm \"\(asked.title)\". "
             + "It reports approval \"\(policy ?? "unknown")\", reviewer \"\(reviewer ?? "unknown")\" and sandbox \"\(sandbox ?? "unknown")\"."
     }
 
@@ -608,6 +646,12 @@ final class CodexChat: AgentChat {
             if let error { return fail(error) }
             connection.write(["method": "initialized"])
             openThread()
+        case .account:
+            if let error { return fail(error) }
+            guard let level = PermissionMode.codexStart(like: result) else {
+                return fail("Nothing was sent, because Codex did not report the account's permissions.")
+            }
+            resumeThread(level)
         case .start, .resume:
             if let error {
                 guard case .resume = request, SessionHistory.isGone(error) else { return fail(error) }
@@ -625,12 +669,13 @@ final class CodexChat: AgentChat {
             guard let id = (result["thread"] as? [String: Any])?["id"] as? String else {
                 return fail("Codex did not open the conversation.")
             }
-            if let reason = Self.refusesToAsk(result) { return fail(reason) }
+            if let reason = otherLevel(result, connection) { return fail(reason) }
             if threadID != id { threadID = id }
             connection.ready = true
             sendNext()
-        case .turn(let message):
+        case .turn(let message, let before):
             if let error {
+                connection.permission = before // So the next message asks for the level again.
                 giveBack { $0.id == message }
                 notice(error)
                 if currentTurn == nil, outbox.isEmpty { turn.stopped = true }
@@ -662,6 +707,13 @@ final class CodexChat: AgentChat {
 
     private func notified(_ method: String, _ params: [String: Any], _ connection: Connection) {
         switch method {
+        case "thread/settings/updated":
+            guard let settings = params["threadSettings"] as? [String: Any] else { return }
+            let reported = PermissionMode(codex: settings)
+            // Not over a level that was picked for the next message.
+            if permission == connection.permission { permission = reported }
+            connection.permission = reported
+
         case "turn/started":
             guard let id = (params["turn"] as? [String: Any])?["id"] as? String, id != lastTurn else { return }
             currentTurn = id
@@ -737,6 +789,7 @@ final class CodexChat: AgentChat {
             // While stopping, a message on its way may still start a turn.
             if connection.stopping, !outbox.contains(where: { $0.state == .sent }) { return finishStop(connection) }
             updateBusy()
+            sendNext() // One that waited for its own level.
 
         default:
             break
