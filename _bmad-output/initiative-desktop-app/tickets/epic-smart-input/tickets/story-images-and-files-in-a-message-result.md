@@ -1,7 +1,7 @@
 ---
 title: "Images and files in a message"
 ticket: 2
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "c0b62174c61f3aa2628a619963303f4d04b18494"
@@ -43,6 +43,8 @@ Paths are below `composer/Sources/AgentPier/`.
 | INV-6 | none | None: this Mac has no second Codex account | NOT VERIFIED |
 | INV-7 | none | Live: restored tabs with attachments, 62 seconds | No chat started |
 | OKR-1 | none | Mansour's daily tally | NOT VERIFIED |
+
+Accepted: 2026-12-27 — Mansour tried the installed version (`ce7279b`), reported "it works" and asked to mark the story as done. They did not say which cases they tried, so the items marked NOT VERIFIED stay open.
 
 ## Found while building
 
