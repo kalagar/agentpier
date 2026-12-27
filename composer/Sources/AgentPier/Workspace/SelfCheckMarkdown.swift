@@ -168,7 +168,12 @@ extension SessionHistory {
 
         // Back at an earlier width, all of the text fits again.
         show(String(repeating: "Some words to wrap. ", count: 60) + "\n\n- " + String(repeating: "And more of them. ", count: 40))
-        for width in [500, 640, 500, 640, 760, 500, 640] as [CGFloat] {
+        // A zoomed chat is rarely a whole number of points wide: also where the
+        // last part of a point decides whether a word fits.
+        let probe = texts()[0], edges = 2 * ReadingTextView.chipPadding
+        let close = (500...760).map { CGFloat($0) }.filter { probe.size(width: $0 - 0.4).height > probe.size(width: $0).height }.map { $0 - 0.4 - edges }
+        precondition(!close.isEmpty)
+        for width in close.prefix(3) + [500, 640, 500, 640, 760, 500, 640] {
             shown.width = width
             show(shown.text)
             let view = texts()[0], used = view.layoutManager!.usedRect(for: view.textContainer!)

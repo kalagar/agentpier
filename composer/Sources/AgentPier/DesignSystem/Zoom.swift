@@ -11,8 +11,8 @@ final class Zoom {
     static let step = 10
     /// Posted while the old size still shows, so a view can note its place.
     static let willChange = Notification.Name("AgentPierZoomWillChange")
-    /// The self-check uses its own instances, which save nothing.
-    static let shared = Zoom(saved: PreferencesStore().data.zoom?.percent) { PreferencesStore().recordZoom($0) }
+    /// The self-check measures at 100%, whatever the user has chosen, and saves nothing.
+    static let shared = CommandLine.arguments.contains("--self-check") ? Zoom(saved: nil) : Zoom(saved: PreferencesStore().data.zoom?.percent) { PreferencesStore().recordZoom($0) }
 
     private(set) var percent: Int
     @ObservationIgnored private let save: (Int) -> Void

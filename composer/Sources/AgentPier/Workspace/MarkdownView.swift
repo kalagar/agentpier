@@ -367,7 +367,9 @@ private struct ParagraphsView: NSViewRepresentable {
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: ReadingTextView, context: Context) -> CGSize? {
         // SwiftUI also asks for the smallest and largest sizes.
         guard let width = proposal.width, width > 40, width.isFinite else { return CGSize(width: proposal.width == 0 ? 0 : 600.zoomed, height: 22.zoomed) }
-        return CGSize(width: width, height: nsView.size(width: width).height)
+        // The system draws at whole points, where the lines could break elsewhere than measured.
+        let whole = width.rounded(.down)
+        return CGSize(width: whole, height: nsView.size(width: whole).height)
     }
 }
 
