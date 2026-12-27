@@ -1,0 +1,68 @@
+---
+id: 8
+type: story
+title: "The model menu lists the real versions"
+invariants: ["INV-2", "INV-3", "INV-5", "INV-6"]
+context: ["_bmad-output/initiative-desktop-app/initiative-desktop-app.md"]
+after: []
+refined: false
+hitl: false
+risk: low
+---
+
+# The model menu lists the real versions
+
+## Description
+
+The model menu shows the models and versions that Claude Code itself reports, so nobody has to type them into AgentPier again. Today the names are fixed text: the menu says "Opus 5.5" while Claude runs Opus 5.6.
+
+- **Current:** each new chat gets the list again, for the account of that chat.
+- **Choice:** older versions, such as Opus 5.5, can be chosen too.
+- **When:** this is for the future. A first version of the code exists; see Notes.
+
+## Requirements
+
+- **REQ-01 — Live list:** WHEN Mansour opens a new chat with a Claude account, AgentPier shall get the model list from the installed Claude Code.
+- **REQ-02 — Real names:** The model menu shall show each model with the name and version that Claude Code reports.
+- **REQ-03 — Older versions:** The model menu shall offer the older versions that Claude Code reports, apart from the current ones.
+- **REQ-04 — Same model runs:** WHEN Mansour starts a chat with a chosen version, AgentPier shall run that version.
+- **REQ-05 — Own list:** AgentPier shall keep a separate model list for each account.
+- **REQ-06 — No message:** AgentPier shall get the model list without sending a message to a model.
+- **REQ-07 — List unavailable:** IF Claude Code does not report its models, THEN AgentPier shall show the last saved list of that account.
+- **REQ-08 — Nothing saved:** IF there is no saved list either, THEN AgentPier shall show the model families without a version.
+
+## Invariants & Boundaries
+
+- Binding invariants: `INV-2` (Hands off logins), `INV-3` (Agent settings are read-only), `INV-5` (Launcher keeps working), `INV-6` (Right account, right folder)
+- Must not change: the live Codex model list, and the slash commands offered while typing.
+- Out: Copilot models; owner: epic-copilot-accounts.
+
+## Verification
+
+| Case / ID | Input / Condition | Expected Observable Output | Check Method |
+|---|---|---|---|
+| REQ-01, REQ-02 | Open a new chat, then the model menu; compare with `/model` in Claude Code | The same current models and versions; the footer says the list is live | By hand in the app |
+| REQ-03 | Open "Older versions" with the mouse, then with the arrow keys and Return | The older versions appear and can be chosen | By hand in the app |
+| REQ-04 | Start a chat with Opus 5.5 | The conversation file names `claude-opus-5-5` | By hand in the app |
+| REQ-05 | Switch between both Claude accounts and Codex | Each shows its own list | By hand in the app |
+| REQ-06 | Read the request that gets the list | It holds no user message | Code read |
+| REQ-07 | Make `claude` unavailable after a list was saved, then open a new chat | The saved list, with a note that it may be outdated | Scratch app with a stub |
+| REQ-08 | The same with no saved list | "Opus", "Sonnet", "Fable" and "Haiku" without a version | Scratch app with a stub |
+| INV-3 | Compare the agents' settings files before and after | Unchanged | By hand |
+| INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`, then choose a model in the launcher and in `agentpier --cli` | All work | By hand |
+
+Verify: Choose Opus 5.5 in a new chat, send a message, and see that Opus 5.5 answered.
+
+## References
+
+- parent — _bmad-output/initiative-desktop-app/initiative-desktop-app.md, section Invariants
+
+## Notes
+
+- Source: Mansour, in chat, 2026-12-27: Opus 5.6 is missing in AgentPier; versions must come from the provider for each new chat, and switching between versions must be possible.
+- Decision: 2026-12-27 — This is a ticket for the future. The build order does not change.
+- Checked: the `initialize` reply of Claude Code 2.1.358 lists the models, versions, efforts and older versions of the account. It took 0.3 to 1.3 seconds.
+- For the builder: on 2026-12-27 a first version was in the working folder of `feat/images-and-files`, not committed and mixed with "Images and files in a message". Look for `ClaudeHandshake` in `ClaudeProvider.swift`. If it is there, check and finish it; if not, build it from the requirements.
+- Checked, first version alone: it builds, the self-check passes, both Claude accounts and Codex return live lists, and images of the menu look right. Claude Code itself ran Opus 5.5 when asked for it.
+- Not checked: the menu in the running app, the keyboard, the launcher, `--cli`, a missing list, and the self-check together with the file attachments.
+- Open question: Should the latest version also be offered as a fixed choice? "Opus 5.6" in the menu means the latest Opus and moves on with the next release. Owner: Mansour.
