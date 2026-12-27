@@ -19,13 +19,13 @@ updated: "2026-12-27"
 - [Key flow](#key-flow): both features in use
 - [States and microcopy](#states-and-microcopy): where the exact texts are
 - [Visual direction and mockups](#visual-direction-and-mockups): the approved screens
-- [Open questions](#open-questions): what the trial decides
+- [Open questions](#open-questions): how they were settled
 
 ## Goal and surfaces
 
 Two additions to the Mac app, for the tickets [Control MCP servers from a chat](../story-control-mcp-servers-from-a-chat.md) and [See the branch and turn worktrees on or off](../story-see-the-branch-and-use-worktrees.md). The behaviour is in [EXPERIENCE.md](EXPERIENCE.md), which wins over the sketch and the drafts. Figma wins on the look.
 
-- **MCP list:** a third tab, "MCP", in the right side panel. Chosen by Mansour, 2026-12-27.
+- **MCP list:** a tab of the type MCP in the right side panel, beside the other tabs of the chat. Decided by Mansour, 2026-12-27; it replaces the fixed third tab.
 - **Branch and worktree:** the right end of the row under the message box.
 - **Closing a worktree chat:** a dialog.
 
@@ -58,6 +58,7 @@ Colours come from `Theme`. Earlier steps, for reference only: the [clickable ske
 
 ## Open questions
 
-- How far does the saved on/off choice reach in Codex? Owner: the builder of the MCP ticket, in its first trial. The text "Saved by Codex." depends on it.
+- Settled 2026-12-27: in Codex the saved on/off choice counts for the whole account. Accepted by Mansour.
+- The other questions about the MCP list were settled the same day, in the Notes of [its ticket](../story-control-mcp-servers-from-a-chat.md).
 
 Smaller assumptions are in [EXPERIENCE.md](EXPERIENCE.md#assumptions).

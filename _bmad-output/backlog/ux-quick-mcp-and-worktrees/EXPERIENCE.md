@@ -10,7 +10,7 @@ The look is in Figma: [MCP list](https://www.figma.com/design/3lMyNqR2qQTzEpqTg4
 
 ## MCP list
 
-- `/mcp` opens the side panel on MCP. The list belongs to the selected chat and follows it.
+- `/mcp` selects the chat's MCP tab in the side panel, or opens one. The "+" menu of the side panel opens one too. Each chat has its own side panel tabs.
 - Each row has a state dot, the server's name, its state in words, a switch, and at most one action: Sign In or Reconnect.
 - The state is always in words, never only in the colour of the dot.
 - WHILE a change is running, the row shall show its progress and disable its switch.
@@ -43,10 +43,13 @@ The look is in Figma: [MCP list](https://www.figma.com/design/3lMyNqR2qQTzEpqTg4
 | MCP | Connecting | Connecting… |
 | MCP | Failed | Failed: {reason}, button "Reconnect" |
 | MCP | Off | Off |
+| MCP | On, starts when first used (Codex) | On |
+| MCP | Server from the project's Codex file | Its state, the switch unavailable, and below the name: Set in this project's .codex/config.toml. Change it there. |
+| MCP | New chat, before the first message | The MCP servers appear after your first message. |
 | MCP | No servers | No MCP servers. Claude has none for this project. Add them with `claude mcp add`. |
 | MCP | No answer | Cannot read the MCP servers. Claude did not answer. Button "Try Again" |
 | MCP | Below the list, Claude | Saved by Claude for this project. |
-| MCP | Below the list, Codex | Saved by Codex. |
+| MCP | Below the list, Codex | Saved by Codex for this account, in all projects. |
 | New chat | Worktree on | Works in its own copy, from {branch}. |
 | New chat | Not created | Could not create the worktree: {reason} |
 | Chat | No branch checked out | The short commit id |
@@ -56,6 +59,10 @@ The look is in Figma: [MCP list](https://www.figma.com/design/3lMyNqR2qQTzEpqTg4
 
 In Codex chats the texts say "Codex" and `codex mcp add`.
 
+## Decisions
+
+- **MCP list, texts:** Mansour approved the line below the Codex list, the text of the unavailable switch and the text in a new chat on 2026-12-27.
+
 ## Assumptions
 
 Not drawn in Figma and not confirmed by Mansour one by one:
@@ -63,5 +70,4 @@ Not drawn in Figma and not confirmed by Mansour one by one:
 - **MCP list, running change:** the row shows progress and its switch is disabled.
 - **MCP list, failed change:** the switch goes back and the reason shows below the name.
 - **MCP list, order:** servers keep the provider's order.
-- **MCP list, "Saved by Codex.":** the final text waits for the builder's trial, which shows how far the choice reaches.
 - **Branch and worktree, little room:** the branch is shortened in the middle, and hovering shows the full name.
