@@ -52,7 +52,8 @@ struct Usage: Equatable, Sendable {
         guard agent.isConfigured else { throw ProcessError.failed(agent.missingText) }
         return try await Task.detached(priority: .userInitiated) {
             if agent.provider == .claude {
-                guard let reply = ClaudeHandshake.run(agent, request: "get_usage", directory: NSTemporaryDirectory(), timeout: 30),
+                guard let reply = ClaudeHandshake.run(agent, request: "get_usage", options: ClaudeHandshake.accountOnly,
+                                                      directory: NSTemporaryDirectory(), timeout: 30),
                       let usage = Usage(claude: reply) else { throw Unavailable() }
                 return usage
             }

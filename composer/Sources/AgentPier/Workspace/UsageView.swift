@@ -14,6 +14,8 @@ final class UsageModel {
     private(set) var state = State.loading
     /// Also while the last values still show.
     private(set) var reading = false
+    /// When the last read ended, also a failed one.
+    @ObservationIgnored private var readAt: Date?
     @ObservationIgnored private let load: (AgentID) async throws -> Usage
 
     init(agent: AgentID, load: @escaping (AgentID) async throws -> Usage = Usage.load) {
@@ -24,10 +26,12 @@ final class UsageModel {
     func refresh() async {
         guard !reading else { return }
         reading = true
-        defer { reading = false }
+        defer { reading = false; readAt = .now }
         // Old values must not pass for current ones, so a failure replaces them.
         do { state = .loaded(try await load(agent)) } catch { state = .failed(error.localizedDescription) }
     }
+
+    func isOlder(than age: TimeInterval) -> Bool { readAt.map { Date.now.timeIntervalSince($0) >= age } ?? false }
 
     var usage: Usage? { if case .loaded(let usage) = state { usage } else { nil } }
 }

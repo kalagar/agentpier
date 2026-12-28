@@ -15,11 +15,8 @@ struct ClaudeProvider: ModelProvider {
     func discover(for agent: AgentID) async throws -> ModelCatalog {
         guard agent.isConfigured else { throw ProcessError.failed(agent.missingText) }
         guard ExecutableLocator.find("claude") != nil else { throw ProcessError.notFound("claude") }
-        // Only the user's settings count here: no hooks, MCP servers or saved session.
-        let options = ["--no-session-persistence", "--strict-mcp-config", "--setting-sources", "user",
-                       "--settings", SessionLauncher.quote(#"{"disableAllHooks":true}"#)]
         let catalog = await Task.detached(priority: .userInitiated) {
-            ClaudeHandshake.run(agent, options: options, directory: NSTemporaryDirectory(), timeout: 20)
+            ClaudeHandshake.run(agent, options: ClaudeHandshake.accountOnly, directory: NSTemporaryDirectory(), timeout: 20)
                 .flatMap(Self.parse)
         }.value
         guard let catalog else { throw ProcessError.failed("Claude Code did not report its models.") }
@@ -98,6 +95,10 @@ struct ClaudeProvider: ModelProvider {
 /// Claude Code's control requests: `initialize` lists the account's models and
 /// the commands of a project, `get_usage` its limits. No model call is made.
 enum ClaudeHandshake {
+    /// For questions about the account: only the user's settings, and no hooks, MCP servers or saved session.
+    static let accountOnly = ["--no-session-persistence", "--strict-mcp-config", "--setting-sources", "user",
+                              "--settings", SessionLauncher.quote(#"{"disableAllHooks":true}"#)]
+
     /// Blocks until the reply; nil when there is none.
     static func run(_ agent: AgentID, request name: String = "initialize", options: [String] = [], directory: String, timeout: TimeInterval) -> [String: Any]? {
         let binary = ExecutableLocator.find("claude") ?? "claude"

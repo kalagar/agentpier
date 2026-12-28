@@ -44,7 +44,7 @@ extension SessionHistory {
         wait { !auth.checking }
         precondition(isIn(auth, one) == true && isIn(auth, two) == true)
 
-        // Each account shows its own usage. Only Refresh and a newly opened window read it again.
+        // Each account shows its own usage. Recent values are read again only by Refresh and a newly opened window.
         settle(2)
         precondition(titles() == ["one", "two"] && reads.count == 2)
         auth.refresh()
@@ -96,5 +96,16 @@ extension SessionHistory {
             wait { auth.failure != nil }
             precondition(auth.failure == .init(title: "Could not sign out of one", reason: reason) && isIn(auth, one) == true)
         }
+
+        // Old usage is read again by a plain check, which an open window repeats.
+        wait { !auth.checking && !auth.readingUsage }
+        let before = reads.count
+        auth.refresh()
+        settle(before)
+        precondition(reads.count == before)
+        auth.usageAge = 0
+        auth.refresh()
+        settle(before + 2)
+        precondition(reads.count == before + 2 && Set(reads.suffix(2)) == [one, two])
     }
 }

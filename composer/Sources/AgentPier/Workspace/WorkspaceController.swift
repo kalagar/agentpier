@@ -15,6 +15,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     /// app quits by itself behind a closed window.
     private var cardsGivenUp = false
     private var settingsWindow: NSWindow?
+    /// Keeps the usage in the Settings window current while it is open.
+    private var settingsRefresh: Task<Void, Never>?
     private var search: PalettePanel?
     private var usage: OverlayPanel?
     private var restOfPress: Any?
@@ -592,6 +594,13 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         w.center()
         w.makeKeyAndOrderFront(nil)
         settingsWindow = w
+        settingsRefresh = Task { [weak self] in
+            while (try? await Task.sleep(for: .seconds(60))) != nil {
+                guard let self, let settingsWindow else { return }
+                // Not while it is covered or minimized.
+                if settingsWindow.occlusionState.contains(.visible) { auth.refresh() }
+            }
+        }
     }
 
     /// Runs the login command in its own window, one per account.
@@ -651,7 +660,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     func windowWillClose(_ notification: Notification) {
         guard let closing = notification.object as? NSWindow else { return }
         if closing === window { windowClosed = true; closeSearch(); closeUsage() }
-        if closing === settingsWindow { settingsWindow = nil }
+        if closing === settingsWindow { settingsWindow = nil; settingsRefresh?.cancel() }
         if let agent = signIns.first(where: { $0.value.window === closing })?.key {
             signIns.removeValue(forKey: agent)?.terminal.stop()
             auth.refresh()

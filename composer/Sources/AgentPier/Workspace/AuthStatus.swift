@@ -85,6 +85,9 @@ final class AuthModel {
     @ObservationIgnored private var signingOut: Set<AgentID> = []
     /// Accounts whose usage is read again once their sign-in is known.
     @ObservationIgnored private var usageWanted: Set<AgentID> = []
+    /// Usage older than this is read again with the next check. Shorter than the
+    /// time between the checks of an open Settings window.
+    @ObservationIgnored var usageAge: TimeInterval = 45
     @ObservationIgnored private let loadUsage: (AgentID) async throws -> Usage
 
     init(loadUsage: @escaping (AgentID) async throws -> Usage = Usage.load) { self.loadUsage = loadUsage }
@@ -109,7 +112,7 @@ final class AuthModel {
         refresh()
     }
 
-    /// Reads the usage only of accounts that have none yet, or of all with `usage`.
+    /// Reads the usage of accounts whose values are missing or old, or of all with `usage`.
     func refresh(usage: Bool = false) {
         if usage { usageWanted.formUnion(AgentID.allCases) }
         for agent in AgentID.allCases where !signingOut.contains(agent) { check(agent) }
@@ -133,7 +136,7 @@ final class AuthModel {
         if !status.loggedIn || statuses[agent].map({ $0 != status }) == true { usage[agent] = nil }
         statuses[agent] = status
         let wanted = usageWanted.remove(agent) != nil
-        guard status.loggedIn, wanted || usage[agent] == nil else { return }
+        guard status.loggedIn, wanted || usage[agent]?.isOlder(than: usageAge) != false else { return }
         let model = usage[agent] ?? UsageModel(agent: agent, load: loadUsage)
         usage[agent] = model
         Task { await model.refresh() }
