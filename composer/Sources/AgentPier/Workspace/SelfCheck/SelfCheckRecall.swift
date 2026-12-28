@@ -1,0 +1,241 @@
+import AppKit
+import SwiftUI
+import os
+
+extension SessionHistory {
+    /// The arrow keys in a chat's empty message box, without and with its view.
+    @MainActor
+    static func checkRecall() {
+        let folder = FileManager.default.temporaryDirectory
+        let project = Project(path: folder.path, lastOpened: nil, isFavorite: false)
+        let agent = AgentID.fallback
+        func tab(_ items: [ChatItem], in project: Project) -> (Session, Fake) {
+            let fake = Fake()
+            let chat = DeferredChat(restoring: "c1", agent: agent, project: project) { _ in fake }
+            chat.restored(Loaded(items: items))
+            return (
+                Session(
+                    id: UUID(), agent: agent, project: project, preference: LaunchPreference(),
+                    chat: chat), fake
+            )
+        }
+        func user(_ text: String) -> ChatItem { ChatItem(kind: .user, text: text) }
+        let long = "Fix this:\n\n```\n\tlet a = \"👩🏻‍💻\"\n```\n– done"
+        let items = [
+            user("same"), ChatItem(kind: .assistant, text: "no"), user("same"),
+            ChatItem(kind: .tool, text: "", toolName: "Bash"),
+            ChatItem(kind: .user, text: "No answer", isAnswer: true), user(long),
+            ChatItem(kind: .notice, text: "no"),
+        ]
+
+        var (session, fake) = tab(items, in: project)
+        precondition(session.recall(earlier: false) == .stay && session.chatDraft.isEmpty)
+        // To the oldest and back; the same text twice counts twice.
+        precondition(
+            (0..<4).map { _ in session.recall(earlier: true) } == [
+                .show(long), .show("same"), .show("same"), .stay,
+            ])
+        precondition(session.recalled == items[0].id)
+        precondition(
+            (0..<4).map { _ in session.recall(earlier: false) } == [
+                .show("same"), .show(long), .show(""), .stay,
+            ])
+        precondition(session.recalled == nil && session.recall(earlier: true) == .show(long))
+        // A message from the running agent comes after those from before.
+        precondition(session.chat.send("go"))
+        fake.items = [user("go")]
+        precondition(session.recall(earlier: false) == .show("go"))
+        // The agent did not take it, so it is the user's text again.
+        fake.items = []
+        precondition(session.recall(earlier: true) == .moveCursor && session.chatDraft == "go")
+        // Changed, also back to what it was, and only spaces.
+        session.chatDraft = ""
+        precondition(session.recall(earlier: true) == .show(long))
+        session.chatDraft += "x"
+        session.chatDraft = long
+        for text in [long, " "] {
+            session.chatDraft = text
+            precondition(
+                [true, false].allSatisfy { session.recall(earlier: $0) == .moveCursor }
+                    && session.chatDraft == text)
+        }
+        // A suggestion does not come back.
+        session.chatDraft = ""
+        session.suggestion = "idea"
+        precondition(
+            session.recall(earlier: true) == .show(long)
+                && session.recall(earlier: false) == .show("") && session.suggestion == nil)
+
+        // A recalled message that comes back is not doubled; other text stays.
+        (session, fake) = tab([user("old")], in: project)
+        precondition(session.chat.send("one"))
+        fake.items = [user("one"), user("two")]
+        precondition(session.recall(earlier: true) == .show("two"))
+        fake.onReturned?(["one", "two"], true)
+        precondition(session.chatDraft == "one\n\ntwo" && session.recalled == nil)
+        session.chatDraft = ""
+        precondition(session.recall(earlier: true) == .show("two"))
+        fake.onResumeFailed?(ResumeFailure(reason: "gone", unsent: "one\n\ntwo"))
+        precondition(session.chatDraft == "one\n\ntwo")
+        fake.items = []
+        session.chatDraft = ""
+        precondition(session.recall(earlier: true) == .show("old"))
+        fake.onReturned?(["older"], true)
+        precondition(session.chatDraft == "older\n\nold")
+        // A skipped question of Codex is no message, also after a restart.
+        let skipped = parseCodex([
+            "turns": [
+                [
+                    "items": ["go", "No answer"].map {
+                        ["type": "userMessage", "content": [["type": "text", "text": $0]]]
+                    }
+                ]
+            ]
+        ])
+        precondition(skipped.items.map(\.isAnswer) == [false, true])
+
+        // A refused message was not sent.
+        (session, fake) = tab(
+            [user("old")], in: Project(path: "/nonexistent/a", lastOpened: nil, isFavorite: false))
+        precondition(!session.chat.send("refused") && session.recall(earlier: true) == .show("old"))
+        (session, fake) = tab([], in: project)
+        precondition(session.recall(earlier: true) == .stay)
+
+        // The view, with keys as the window gets them.
+        (session, fake) = tab([user("/cost"), user("one"), user("a\nb\nc")], in: project)
+        struct Host: View {
+            let session: Session
+            var body: some View {
+                ChatView(
+                    chat: session.chat, agent: session.agent, directory: "/nonexistent",
+                    draft: Bindable(session).chatDraft,
+                    attachments: Bindable(session).chatAttachments,
+                    suggestion: Bindable(session).suggestion, recalled: session.recalled != nil,
+                    onArrow: session.recall,
+                    onAttach: session.attach, onNewChat: {})
+            }
+        }
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 600, height: 500), styleMask: .titled,
+            backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: Host(session: session))
+        func settle() { RunLoop.main.run(until: .now + 0.03) }
+        var field: PromptTextView { window.firstResponder as! PromptTextView }
+        for _ in 0..<100 where !(window.firstResponder is PromptTextView) { settle() }
+        func press(_ code: UInt16, _ text: String, _ flags: NSEvent.ModifierFlags = []) {
+            window.sendEvent(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
+                    windowNumber: window.windowNumber,
+                    context: nil, characters: text, charactersIgnoringModifiers: text,
+                    isARepeat: false, keyCode: code)!)
+            settle()
+            precondition(field.string == session.chatDraft || field.hasMarkedText())
+        }
+        func up(_ flags: NSEvent.ModifierFlags = []) {
+            press(126, "\u{F700}", flags.union([.function, .numericPad]))
+        }
+        func down() { press(125, "\u{F701}", [.function, .numericPad]) }
+        func left() { press(123, "\u{F702}", [.function, .numericPad]) }
+        var cursor: NSRange { field.selectedRange() }
+
+        up()
+        precondition(
+            session.chatDraft == "a\nb\nc" && cursor == NSRange(location: 5, length: 0)
+                && !session.chat.started)
+        left()  // The cursor alone changes nothing.
+        up()
+        precondition(session.chatDraft == "one")
+        // One Undo goes back to before the recall, and Redo returns.
+        field.undoManager!.undo()
+        precondition(session.chatDraft.isEmpty && field.string.isEmpty && session.recalled == nil)
+        field.undoManager!.redo()
+        precondition(session.chatDraft == "one" && field.string == "one")
+        field.undoManager!.undo()
+        for _ in 0..<3 { up() }
+        precondition(session.chatDraft == "/cost")
+        for _ in 0..<3 { down() }
+        precondition(session.chatDraft.isEmpty)
+        // Own text: only the cursor moves. Undo takes the typing back first.
+        up()
+        press(7, "x")
+        precondition(session.chatDraft == "a\nb\ncx" && session.recalled == nil)
+        up()
+        precondition(session.chatDraft == "a\nb\ncx" && cursor.location == 3)
+        field.undoManager!.undo()
+        precondition(session.chatDraft == "a\nb\nc")
+        field.undoManager!.undo()
+        precondition(session.chatDraft.isEmpty)
+        // With Shift, Option and Command the text view's own commands run.
+        up()
+        up(.shift)
+        precondition(session.chatDraft == "a\nb\nc" && cursor.length > 0)
+        up(.command)
+        precondition(session.chatDraft == "a\nb\nc" && cursor == NSRange(location: 0, length: 0))
+        // Return sends; Option-Return is a new line; Tab takes a suggestion.
+        press(36, "\r")
+        precondition(
+            session.chatDraft.isEmpty && session.chat.started && !field.undoManager!.canUndo)
+        session.suggestion = "idea"
+        settle()
+        press(48, "\t")
+        precondition(
+            session.chatDraft == "idea" && session.suggestion == nil && cursor.location == 4)
+        press(36, "\r", .option)
+        precondition(session.chatDraft == "idea\n")
+        // More lines than fit: the last one, with the cursor, is in view.
+        session.chatDraft = (0..<40).map(String.init).joined(separator: "\n")
+        for _ in 0..<5 { settle() }
+        precondition(
+            field.visibleRect.minY > 0 && abs(field.visibleRect.maxY - field.frame.maxY) < 2)
+        // A narrower window breaks the lines anew, and the box grows with them.
+        let tall = field.enclosingScrollView!.frame.height
+        session.chatDraft = String(repeating: "word ", count: 30)
+        for _ in 0..<100 where field.enclosingScrollView!.frame.height == tall { settle() }
+        let before = field.enclosingScrollView!.frame.height
+        window.setContentSize(NSSize(width: 300, height: 500))
+        for _ in 0..<5 { settle() }
+        precondition(field.enclosingScrollView!.frame.height > before)
+        // An unfinished accent removes a suggestion, and the arrows leave it alone.
+        session.chatDraft = ""
+        session.suggestion = "idea"
+        settle()
+        field.setMarkedText(
+            "´", selectedRange: NSRange(location: 1, length: 0),
+            replacementRange: NSRange(location: NSNotFound, length: 0))
+        settle()
+        precondition(session.suggestion == nil && field.hasMarkedText())
+        session.suggestion = "late"
+        settle()
+        up()
+        precondition(session.suggestion == nil && session.recalled == nil)
+
+        // The prompt field of the launcher and of a new chat: the arrows only
+        // move the cursor, and Return is a new line.
+        final class Text { var value = "" }
+        let text = Text()
+        window.contentView = NSHostingView(
+            rootView: PromptEditor(
+                text: Binding {
+                    text.value
+                } set: {
+                    text.value = $0
+                }, height: .constant(80), isFocused: .constant(true), scale: 1, accent: .white,
+                focusToken: 0, onSubmit: { preconditionFailure("started") }, onCancel: {}))
+        window.makeFirstResponder(nil)
+        for _ in 0..<100 where !(window.firstResponder is PromptTextView) { settle() }
+        session.chatDraft = ""
+        up()
+        for (code, key) in [(7, "x"), (36, "\r"), (7, "x")] as [(UInt16, String)] {
+            session.chatDraft += key == "\r" ? "\n" : key
+            press(code, key)
+        }
+        up()
+        precondition(text.value == "x\nx" && cursor.location == 1)
+        down()
+        precondition(text.value == "x\nx" && cursor.location == 3)
+        window.close()
+    }
+
+}
