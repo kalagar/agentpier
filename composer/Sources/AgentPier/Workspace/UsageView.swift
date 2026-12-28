@@ -246,16 +246,82 @@ private struct LimitCard: View {
     }
 }
 
+/// The limits in an account's row in Settings, as in Figma's frame 08a.
+struct AccountUsage: View {
+    let state: UsageModel.State
+    let accent: Color
+
+    var body: some View {
+        switch state {
+        case .loading:
+            note("Reading usage…") { ProgressView().controlSize(.mini).zoomedControl() }
+        case .failed(let reason):
+            note(Usage.Unavailable().localizedDescription) { Image(systemName: "info.circle").accessibilityHidden(true) }
+                .help(reason)
+        case .loaded(let usage):
+            // One column where two would cut the texts.
+            ViewThatFits(in: .horizontal) {
+                rows(usage.limits, columns: 2)
+                rows(usage.limits, columns: 1)
+            }
+        }
+    }
+
+    private func note(_ text: String, @ViewBuilder icon: () -> some View) -> some View {
+        HStack(spacing: 6.zoomed) { icon(); Text(text) }
+            .font(Theme.Typeface.caption).foregroundStyle(Palette.textMuted)
+            .frame(minHeight: 14.zoomed)
+    }
+
+    private func rows(_ limits: [Usage.Limit], columns: Int) -> some View {
+        VStack(spacing: Theme.Space.sm) {
+            ForEach(Array(stride(from: 0, to: limits.count, by: columns)), id: \.self) { index in
+                HStack(alignment: .top, spacing: Theme.Space.md) {
+                    ForEach(0..<columns, id: \.self) { column in
+                        Group {
+                            if index + column < limits.count { bar(limits[index + column]) } else { Color.clear.frame(height: 0) }
+                        }
+                        .frame(minWidth: columns > 1 ? 180.zoomed : nil, maxWidth: .infinity)
+                    }
+                }
+            }
+        }
+    }
+
+    private func bar(_ limit: Usage.Limit) -> some View {
+        let high = limit.level != .normal
+        return VStack(alignment: .leading, spacing: 5.zoomed) {
+            HStack(spacing: Theme.Space.xs) {
+                Text(limit.title).foregroundStyle(Palette.textSecondary)
+                Spacer(minLength: 0)
+                Text("\(limit.percent)% used").foregroundStyle(Palette.textPrimary).layoutPriority(1)
+            }
+            Meter(percent: limit.percent, color: high ? Palette.warning : accent, height: 4, track: Palette.border)
+            HStack(spacing: 5.zoomed) {
+                if high {
+                    Image(systemName: "exclamationmark.triangle").font(Theme.font(10)).foregroundStyle(Palette.warning)
+                        .accessibilityLabel("Almost used up")
+                }
+                if let reset = limit.resetText() { Text(reset).foregroundStyle(Palette.textMuted) }
+            }
+        }
+        .font(Theme.Typeface.caption)
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct Meter: View {
     let percent: Int
     let color: Color
     let height: CGFloat
+    var track = Palette.sidebarBackground
 
     var body: some View {
-        Palette.sidebarBackground
+        track
             .overlay {
-                GeometryReader { track in
-                    Capsule().fill(color).frame(width: track.size.width * CGFloat(percent) / 100)
+                GeometryReader { area in
+                    Capsule().fill(color).frame(width: area.size.width * CGFloat(percent) / 100)
                 }
             }
             .frame(height: height.zoomed)

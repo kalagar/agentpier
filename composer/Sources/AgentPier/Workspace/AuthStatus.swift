@@ -73,18 +73,27 @@ final class AuthModel {
     }
 
     private(set) var statuses: [AgentID: AuthStatus] = [:]
+    /// Only of accounts that are signed in.
+    private(set) var usage: [AgentID: UsageModel] = [:]
     /// Why the last sign-in or sign-out failed, until the user has read it.
     var failure: Failure?
     var checking: Bool { running > 0 }
+    var readingUsage: Bool { usage.values.contains(where: \.reading) }
     private var running = 0
     /// Counts the checks of each account: only the newest answer is shown.
     @ObservationIgnored private var newest: [AgentID: Int] = [:]
     @ObservationIgnored private var signingOut: Set<AgentID> = []
+    /// Accounts whose usage is read again once their sign-in is known.
+    @ObservationIgnored private var usageWanted: Set<AgentID> = []
+    @ObservationIgnored private let loadUsage: (AgentID) async throws -> Usage
+
+    init(loadUsage: @escaping (AgentID) async throws -> Usage = Usage.load) { self.loadUsage = loadUsage }
 
     func signOut(_ agent: AgentID) {
         guard signingOut.insert(agent).inserted else { return }
         newest[agent, default: 0] += 1 // A check that already runs may still say "signed in".
         statuses[agent] = nil
+        usage[agent] = nil
         Task {
             var reason = await AuthChecker.signOut(agent)
             signingOut.remove(agent)
@@ -94,7 +103,15 @@ final class AuthModel {
         }
     }
 
-    func refresh() {
+    /// For a Settings window that opens: values from an earlier one must not pass for current.
+    func open() {
+        usage = [:]
+        refresh()
+    }
+
+    /// Reads the usage only of accounts that have none yet, or of all with `usage`.
+    func refresh(usage: Bool = false) {
+        if usage { usageWanted.formUnion(AgentID.allCases) }
         for agent in AgentID.allCases where !signingOut.contains(agent) { check(agent) }
     }
 
@@ -106,7 +123,19 @@ final class AuthModel {
         return Task {
             let status = await AuthChecker.check(agent)
             running -= 1
-            if newest[agent] == number { statuses[agent] = status }
+            if newest[agent] == number { show(status, of: agent) }
         }
+    }
+
+    private func show(_ status: AuthStatus, of agent: AgentID) {
+        // Another person's usage must not stay. Codex names no person, so a switch
+        // outside the app shows only after Refresh.
+        if !status.loggedIn || statuses[agent].map({ $0 != status }) == true { usage[agent] = nil }
+        statuses[agent] = status
+        let wanted = usageWanted.remove(agent) != nil
+        guard status.loggedIn, wanted || usage[agent] == nil else { return }
+        let model = usage[agent] ?? UsageModel(agent: agent, load: loadUsage)
+        usage[agent] = model
+        Task { await model.refresh() }
     }
 }

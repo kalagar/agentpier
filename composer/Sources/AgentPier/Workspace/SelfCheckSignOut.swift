@@ -30,10 +30,40 @@ extension SessionHistory {
 
         signedIn.forEach { set($0, true) }
         use(logout: "rm signed-in")
-        let auth = AuthModel()
+        var reads: [AgentID] = [], offline = false
+        let auth = AuthModel { agent in
+            try await MainActor.run {
+                reads.append(agent)
+                if offline { throw Usage.Unavailable() }
+                return Usage(limits: [.init(title: agent.rawValue, percent: reads.count)])
+            }
+        }
+        func titles() -> [String?] { [one, two].map { auth.usage[$0]?.usage?.limits.first?.title } }
+        func settle(_ count: Int) { wait { !auth.checking && reads.count >= count && !auth.readingUsage } }
         auth.refresh()
         wait { !auth.checking }
         precondition(isIn(auth, one) == true && isIn(auth, two) == true)
+
+        // Each account shows its own usage. Only Refresh and a newly opened window read it again.
+        settle(2)
+        precondition(titles() == ["one", "two"] && reads.count == 2)
+        auth.refresh()
+        settle(2)
+        precondition(reads.count == 2)
+        auth.refresh(usage: true)
+        auth.refresh() // Takes over the check, but the usage is still read.
+        settle(4)
+        precondition(reads.count == 4 && Set(reads.suffix(2)) == [one, two])
+        // A failed read leaves no old value.
+        offline = true
+        auth.refresh(usage: true)
+        settle(6)
+        precondition(titles() == [nil, nil] && auth.usage.count == 2)
+        offline = false
+        auth.open()
+        precondition(auth.usage.isEmpty)
+        settle(8)
+        precondition(titles() == ["one", "two"] && reads.count == 8)
 
         // An older, slower check must not bring "signed in" back.
         set(slow, true)
@@ -44,6 +74,7 @@ extension SessionHistory {
         precondition(isIn(auth, one) == false)
         wait { !auth.checking }
         precondition(isIn(auth, one) == false && isIn(auth, two) == true && auth.failure == nil)
+        precondition(auth.usage[one] == nil && titles()[1] == "two")
 
         // The same for a sign-in that ends while a check runs.
         set(slow, true)
@@ -53,6 +84,8 @@ extension SessionHistory {
         auth.refresh()
         wait { !auth.checking }
         precondition(isIn(auth, one) == true)
+        settle(9)
+        precondition(titles() == ["one", "two"] && reads.count == 9) // Only of the account that came back.
 
         // A failed sign-out says why, and the account shows its real state.
         for (logout, reason) in [("echo 'No connection' >&2; exit 1", "No connection"), ("exit 3", "`claude` ended with error 3."),
