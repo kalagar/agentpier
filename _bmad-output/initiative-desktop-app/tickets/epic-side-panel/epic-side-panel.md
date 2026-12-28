@@ -65,6 +65,7 @@ Mansour runs commands, checks edits, looks at pages and asks side questions besi
 - **E07-REQ-14 — Adds nothing:** AgentPier shall not add side chat messages to the main chat.
 - **E07-REQ-15 — No interruption:** WHILE the agent of the main chat is working, AgentPier shall answer side chat questions without stopping that agent.
 - **E07-REQ-16 — Changes no files:** AgentPier shall prevent a side chat from changing files.
+- **E07-REQ-28 — Runs no commands:** AgentPier shall prevent a side chat from running commands.
 - **E07-REQ-22 — Same account:** AgentPier shall run a side chat under the account of its main chat.
 - **E07-REQ-23 — Not under Earlier:** AgentPier shall not list side chats as past conversations.
 - **E07-REQ-26 — No answer:** IF a side chat cannot answer, THEN AgentPier shall show the reason in the side chat.
@@ -86,7 +87,7 @@ Mansour runs commands, checks edits, looks at pages and asks side questions besi
 | **S1** | Terminals move into side panel tabs | E07-REQ-01, E07-REQ-02, E07-REQ-03, E07-REQ-04, E07-REQ-05, E07-REQ-06, E07-REQ-07, E07-REQ-08, E07-REQ-09, E07-REQ-10, E07-REQ-11, E07-REQ-12, E07-REQ-21, E07-REQ-20, E07-REQ-27, E07-REQ-25, E07-REQ-24 | INV-1, INV-4, INV-5, INV-6, INV-7 | OKR-1, OKR-2 |
 | **S2** | See this chat's edits | E07-REQ-17 | INV-5 | OKR-1 |
 | **S3** | Look at a page beside the chat | E07-REQ-18, E07-REQ-19 | INV-5 | OKR-1 |
-| **S4** | Ask on the side | E07-REQ-13, E07-REQ-14, E07-REQ-15, E07-REQ-16, E07-REQ-22, E07-REQ-23, E07-REQ-26 | INV-1, INV-2, INV-3, INV-5, INV-6, INV-7 | OKR-1 |
+| **S4** | Ask on the side | E07-REQ-13, E07-REQ-14, E07-REQ-15, E07-REQ-16, E07-REQ-28, E07-REQ-22, E07-REQ-23, E07-REQ-26 | INV-1, INV-2, INV-3, INV-5, INV-6, INV-7 | OKR-1 |
 
 ## Done when
 
@@ -120,8 +121,9 @@ Mansour runs commands, checks edits, looks at pages and asks side questions besi
 - Decision: 2026-12-27 — It replaces the terminal tabs and the one side panel terminal per project of E01 once S1 is built.
 - Decision: 2026-12-27 — The UX design is final, for all four stories. The new Figma frames replace the panel and the terminal tabs drawn in frames 01 to 04d. Approved by Mansour.
 - Decision: 2026-12-27 — A chat can have several side chats. They are gone after a restart, so no questions are stored (INV-1), and E07-REQ-12 now excludes them. Approved by Mansour.
-- Source conflict: The approved story "Ask a side question with /btw" (id 12, only on the branch `fix/settings-sign-in-out`) covers the same feature as S4. Like this epic it discards side questions, but it has one list per chat, while here a chat can have several side chats. It also forbids commands, which E07-REQ-16 does not say. Open: may a side chat run commands, and does S4 replace that story? Owner: Mansour, before S4.
-- Open question: Can Claude and Codex answer about a running conversation without adding to it? Settled by a trial at the start of S4; the `/btw` story names the requests to try.
+- Decision: 2026-12-28 — S4 replaces the story "Ask a side question with /btw" (id 12, only on the branch `fix/settings-sign-in-out`), which is not built. A side chat opens only from the side panel; typing `/btw` is not part of S4. Approved by Mansour.
+- Decision: 2026-12-28 — A side chat runs no commands, in Claude and in Codex (E07-REQ-28). Approved by Mansour.
+- Decision: 2026-12-28 — Claude and Codex can answer about a running conversation without adding to it. Settled by a trial; the details are in the Notes of S4.
 - Parked: OKR-1 has no measure of its own here. The days log of E01 (E01-REQ-21) measures it.
 - Assumption: A side chat uses the account of its main chat (E07-REQ-22).
 - Assumption: Terminal tabs saved by an earlier version move into the side panel (E07-REQ-24).
