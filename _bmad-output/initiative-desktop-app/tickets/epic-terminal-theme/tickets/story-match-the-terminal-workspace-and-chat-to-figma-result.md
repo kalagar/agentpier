@@ -1,7 +1,7 @@
 ---
 title: "Match the Terminal workspace and chat to Figma"
 ticket: 4
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "f012d5361d1c1bd09eb4b7a3956698d42d871a22"
