@@ -26,7 +26,10 @@ struct BrowserView: View {
             if focus != nil { panel.focusedContent = tab.id } else if panel.focusedContent == tab.id { panel.focusedContent = nil }
             if focus != .address { text = page.text }
         }
-        .onChange(of: panel.focusRequests, initial: true) { if panel.takesFocus(tab) { takeKeyboard() } }
+        // A step later: the address cannot take it while the panel is still opening.
+        .onChange(of: panel.focusRequests, initial: true) {
+            if panel.takesFocus(tab) { DispatchQueue.main.async { takeKeyboard() } }
+        }
         .onChange(of: page.failure) {
             // The page that had the keyboard is hidden.
             if page.failure != nil, page.opened, page.view.hasKeyboard { focus = .content }

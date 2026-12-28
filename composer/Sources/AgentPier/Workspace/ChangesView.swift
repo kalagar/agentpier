@@ -41,7 +41,10 @@ struct ChangesView: View {
         .focused($focused)
         .simultaneousGesture(TapGesture().onEnded { focused = true })
         .onChange(of: focused) { panel.focusedContent = focused ? tab.id : nil }
-        .onChange(of: panel.focusRequests, initial: true) { if panel.takesFocus(tab) { focused = true } }
+        // A step later: it cannot take it while the panel is still opening.
+        .onChange(of: panel.focusRequests, initial: true) {
+            if panel.takesFocus(tab) { DispatchQueue.main.async { focused = true } }
+        }
         .onDisappear { if panel.focusedContent == tab.id { panel.focusedContent = nil } }
         .task { await chat.readPastEdits() }
     }

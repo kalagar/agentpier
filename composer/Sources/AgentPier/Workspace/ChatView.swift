@@ -221,22 +221,14 @@ struct ChatView: View {
         let item = row.items[0]
         switch item.kind {
         case .user:
-            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            MessageBubble {
                 if !item.text.isEmpty { Text(item.text).textSelection(.enabled) }
                 if !item.attachments.isEmpty {
                     ForEach(Array(item.attachments.enumerated()), id: \.offset) { _, name in AttachmentChip(label: name) }
                 }
             }
-                .font(Theme.Typeface.body)
-                // Lines of 22 points, and the border outside the padding.
-                .lineSpacing(5.zoomed)
-                .padding(.horizontal, 17.zoomed)
-                .padding(.vertical, 13.5.zoomed)
-                .background(Palette.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.popover))
-                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.popover).strokeBorder(Palette.border))
                 // 24 points between a message and its answer.
                 .padding(.vertical, Theme.Space.xs)
-                .frame(maxWidth: .infinity, alignment: .trailing)
         case .assistant:
             MarkdownText(text: item.text)
         case .tool where item.activity != nil:
@@ -390,8 +382,25 @@ struct ChatView: View {
     }
 }
 
+/// Figma's "User Message".
+struct MessageBubble<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) { content }
+            .font(Theme.Typeface.body)
+            // Lines of 22 points, and the border outside the padding.
+            .lineSpacing(5.zoomed)
+            .padding(.horizontal, 17.zoomed)
+            .padding(.vertical, 13.5.zoomed)
+            .background(Palette.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.popover))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.popover).strokeBorder(Palette.border))
+            .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+}
+
 /// Figma's "Icon Button" and "Send button" in the message box.
-private struct BoxButtonStyle: ButtonStyle {
+struct BoxButtonStyle: ButtonStyle {
     var tint = Palette.textSecondary
     var fill = Color.clear
     @State private var hovering = false

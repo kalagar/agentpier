@@ -108,6 +108,8 @@ final class ClaudeChat: AgentChat {
     /// The chosen mode, then whatever Claude reports.
     private(set) var permission: PermissionMode?
     @ObservationIgnored private var permissionRequests = Set<String>()
+    /// The side questions without an answer yet, by request.
+    @ObservationIgnored private var asides: [String: CheckedContinuation<String, Error>] = [:]
     @ObservationIgnored var onResumeFailed: ((ResumeFailure) -> Void)?
     @ObservationIgnored var onReturned: ((_ drafts: [Draft], _ accepted: Bool) -> Void)?
     @ObservationIgnored var onSuggestion: ((String?) -> Void)?
@@ -280,6 +282,27 @@ final class ClaudeChat: AgentChat {
         if process.isRunning { process.terminate() }
     }
 
+    /// Still takes requests.
+    var running: Bool { !ended && !outputClosed }
+
+    /// Claude answers beside its work, and the conversation does not get it.
+    func askAside(_ question: String, _ past: [SideChat.Past]) async throws -> String {
+        let id = UUID().uuidString
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { answer in
+                guard running else { return answer.resume(throwing: ProcessError.failed("Claude stopped before it answered.")) }
+                asides[id] = answer
+                write(["type": "control_request", "request_id": id, "request": ConversationCopy.claudeRequest(question, past)])
+            }
+        } onCancel: {
+            Task { @MainActor in
+                guard let answer = self.asides.removeValue(forKey: id) else { return }
+                self.write(["type": "control_cancel_request", "request_id": id])
+                answer.resume(throwing: CancellationError())
+            }
+        }
+    }
+
     func allow(_ request: ApprovalRequest, always: Bool, answers: [String: String]?) {
         var updated = request.input
         if let answers { updated["answers"] = answers }
@@ -315,6 +338,8 @@ final class ClaudeChat: AgentChat {
     private func receive(_ data: Data) {
         if data.isEmpty {
             outputClosed = true
+            asides.values.forEach { $0.resume(throwing: ProcessError.failed("Claude stopped before it answered.")) }
+            asides = [:]
             onSuggestion?(nil)
             pipeClosed()
             // A child process can keep the errors open after the agent ended.
@@ -488,6 +513,9 @@ final class ClaudeChat: AgentChat {
 
         case "control_response":
             guard let reply = message["response"] as? [String: Any] else { return }
+            if let id = reply["request_id"] as? String, let answer = asides.removeValue(forKey: id) {
+                return answer.resume(with: ConversationCopy.claudeAnswer(reply))
+            }
             let details = reply["response"] as? [String: Any]
             if let mode = details?["current_permission_mode"] as? String { // Of `initialize`.
                 permission = PermissionMode(reported: mode)

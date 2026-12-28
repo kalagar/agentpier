@@ -83,13 +83,16 @@ final class Session: Identifiable {
         return "\(agent.label) is waiting for \(card.isQuestion ? "an answer to its question" : "your approval") in “\(name)”\(cards.count > 1 ? ", with \(cards.count - 1) more behind it" : "")."
     }
 
+    /// Side chats are not kept, so that no question is stored.
+    private var savedSideTabs: [SavedSideTab] { sideTabs.filter { $0.kind != .sideChat }.map(\.saved) }
+
     /// What is needed to reopen this tab, without its unsent text.
     var saved: SavedTab {
         SavedTab(id: id, project: project.path, agent: agent,
                  model: setup?.model ?? fixedPreference?.model,
                  effort: setup?.effort ?? fixedPreference?.effort,
                  conversation: chat.resumableID, stopped: chat.savedStop,
-                 side: sideTabs.isEmpty ? nil : sideTabs.map(\.saved), sideFront: frontSideTab)
+                 side: savedSideTabs.isEmpty ? nil : savedSideTabs, sideFront: frontSideTab)
     }
 
     /// A tab whose conversation exists already.
@@ -549,6 +552,8 @@ final class DeferredChat: AgentChat {
     var undelivered: [Draft] { inner?.undelivered ?? [] }
 
     var started: Bool { inner != nil }
+    /// Nil also for a chat whose agent has not started or has ended.
+    var runningClaude: ClaudeChat? { (inner as? ClaudeChat).flatMap { $0.running ? $0 : nil } }
     var items: [ChatItem] {
         let ready = stopped != nil && !loading && !ended && unavailable == nil && project.exists
         return history + (inner?.items ?? []) + (ready ? [Self.readyNote] : []) + [gone, refusal].compactMap { $0 }

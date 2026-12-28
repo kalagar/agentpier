@@ -49,6 +49,7 @@ Medium: one independent reviewer, two passes. One medium and four low findings, 
 
 - **Fixed:** after a failure, an address that differs only after "#" left the tab empty; Back had the same gap in single-page apps; a file that a page makes itself hid the page; uninstalling left the browser's sign-ins. New checks cover the first three. The checks for "#" and for the file fail without the fix; for Back this was not tried separately.
 - **Added at Mansour's request:** `alert()`, `confirm()`, `prompt()` and file choosers. A second independent review of this part found one high, two medium and four low problems. All are fixed, with checks: endless dialogs that also blocked ⌘Q, a closed window that came back, long texts that pushed the buttons off the screen, dialogs behind a failure or under search and Usage, a file chooser that did not name the site, and a folder chooser that took files. The fixes had no further review.
+- **Fixed later, with 7.4:** a new browser tab did not take the cursor while the side panel was closed.
 - **Open:** none.
 - **Rejected:** none.
 
