@@ -5,7 +5,7 @@ parent: initiative-desktop-app
 covers: ["CAP-10"]
 okrs: ["OKR-1", "OKR-2"]
 invariants: ["INV-1","INV-2","INV-3","INV-4","INV-5","INV-6","INV-7"]
-sources: ["https://stitch.google.com/projects/13054764483836434486"]
+sources: ["https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=0-1"]
 after: []
 refined: true
 risk: medium
@@ -15,7 +15,7 @@ risk: medium
 
 ## Description
 
-Choose Terminal for a compact desktop and return to the current Default look at any time. This decision replaces the hybrid proposal. Keep Swift, SwiftUI, AppKit and SwiftTerm. The current app decides where each element sits and how it works. [Stitch](https://stitch.google.com/projects/13054764483836434486) guides style only.
+Choose Terminal for a compact desktop and return to the current Default look at any time. This decision replaces the hybrid proposal. Keep Swift, SwiftUI, AppKit and SwiftTerm. The current app decides where each element sits and how it works. The [Figma Terminal frames](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=0-1) replace Stitch for visual checks. Use the exact frame links in stories 10.3 to 10.6.
 
 ## Outcome
 
@@ -39,13 +39,27 @@ Use either theme for daily Claude and Codex work (OKR-1) with zero lost tabs or 
 - **E10-REQ-12:** When switching themes the panel shall keep its width, visibility, active tab and running shell. No process may restart or receive input from the switch.
 - **E10-REQ-13 (OKR-2) — Keep work:** After switching back to Default the app shall keep its existing close and resume behavior without sending a prompt or running a command on resume.
 
+- **E10-REQ-14 (OKR-1):** In Terminal the project tree shall show branches for earlier chats, a clear selected row and distinct status marks for working, finished and needs you. Keep tab numbers and status names available to VoiceOver.
+- **E10-REQ-15:** Settings shall show account names, sign-in state, color, usage and reset times with the compact labels and thin rules shown in Figma. Keep the existing theme picker and handle missing usage without made-up values.
+- **E10-REQ-16:** New and active chats shall use the Figma prompt mark, compact control labels and square borders for existing actions. Keep the current send shortcut and button positions.
+- **E10-REQ-17:** Tool rows, code edits and approvals shall show a clear action, result and focus using text as well as color. Keep code selectable and long answers readable.
+- **E10-REQ-18 (OKR-2):** Search, model and effort menus shall show their existing groups, active choice and keyboard focus clearly. Keep separate pickers and existing keyboard actions.
+
+- **E10-REQ-19 (OKR-1):** When no project is open, Terminal shall show a clear empty state and the existing Add Project action with ⌘O. An open inspector shall show its existing empty state without data from the last project.
+- **E10-REQ-20:** If a session fails to start, Terminal shall show the account, available reason and existing recovery actions. Distinguish a failed start from a session that already ran. Only say a message was not sent when the app knows this.
+- **E10-REQ-21 (OKR-2):** On a failed start the app shall preserve the unsent draft and attachments across a theme change. Never retry, sign in or send on a theme change. Keep ended sessions disabled and show the empty Changes state when applicable.
+
+- **E10-REQ-22 (OKR-1):** In Terminal the current suggestions menu shall show the skill name, available description and source when known. Distinguish duplicate names, highlight the keyboard selection and keep the typed filter visible.
+- **E10-REQ-23:** When discovery is running, empty or failed, the menu shall distinguish these states using accessible text. Show stale results as outdated only for the same account and project. Expose existing retry actions when supported.
+- **E10-REQ-24 (OKR-2):** When a user selects a skill, the composer shall keep the existing provider syntax and selection behavior. A refresh or theme switch shall never send the draft or replace the selection with a different skill.
+
 ## Invariants
 
 Keep INV-1 through INV-7 from the desktop initiative. Never save prompt text in preferences, touch credentials or change agent settings. Keep the launcher, account and folder links, safe close and user-led resume.
 
 ## Boundaries
 
-No web migration, Electron, second layout, theme editor or new commands. Map Command Palette to existing search. Leave web page content alone. No other epic must finish first. Work in order because all three stories share Theme and workspace state.
+No web migration, Electron, second layout, theme editor or new commands. Map Command Palette to existing search. Leave web page content alone. No other epic must finish first. Work in order because the stories share Theme and workspace state. Use only existing features. The sample status bar, account file, data, commands and key hints do not change the app contract.
 
 ## Story Coverage Matrix
 
@@ -54,7 +68,14 @@ No web migration, Electron, second layout, theme editor or new commands. Map Com
 | 10.1 | E10-REQ-01, E10-REQ-02, E10-REQ-03, E10-REQ-04, E10-REQ-05, E10-REQ-06 | Choose and keep a workspace theme |
 | 10.2 | E10-REQ-07, E10-REQ-08, E10-REQ-09, E10-REQ-10 | Read and write long chats in Terminal |
 | 10.3 | E10-REQ-11, E10-REQ-12, E10-REQ-13 | Keep side panel work running in Terminal |
+| 10.4 | E10-REQ-14, E10-REQ-15, E10-REQ-16, E10-REQ-17, E10-REQ-18 | Match the Terminal workspace and chat to Figma |
+| 10.5 | E10-REQ-19, E10-REQ-20, E10-REQ-21 | Start with no projects and recover from a failed session |
+| 10.6 | E10-REQ-22, E10-REQ-23, E10-REQ-24 | Choose skills and follow refresh in Terminal |
 
 ## Done when
 
-All six reference views have been compared in both themes. Default matches the old app. Terminal passes the story checks with keyboard, VoiceOver, increased zoom and missing JetBrains Mono. Switching loses no work.
+Compare all 13 Terminal frames with the native app. Record differences kept to preserve behavior. Default matches the old app. Terminal passes the story checks with keyboard, VoiceOver, increased zoom and missing JetBrains Mono. Switching loses no work.
+
+## Notes
+
+- Decision: 2026-12-28 — Use the 13 selected Figma frames for Terminal. Keep the original 10.1 and 10.2 records. Check their visual gaps in 10.4. Story 10.3 covers all five panel types. Stories 10.5 and 10.6 cover empty and failed sessions and skill discovery.

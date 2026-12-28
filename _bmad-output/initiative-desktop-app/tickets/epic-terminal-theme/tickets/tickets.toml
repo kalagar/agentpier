@@ -35,13 +35,61 @@ id = 3
 type = "story"
 title = "Keep side panel work running in Terminal"
 description = "Use the current right panel beside a live chat while changing themes."
-verify = "Run a clock in a side terminal beside Codex. Record the shell PID, resize, toggle twice and check continuous output, same PID, focus, selection and width. Repeat with a hidden panel. Open available Changes and browser tabs. Check keyboard navigation, diff selection and page state across switches. Force quit the scratch app and check restored chat tabs and idle resume. Do not expect processes to survive quit."
+verify = "Run a clock in a side terminal beside Codex. Record the shell PID, resize, toggle twice and check continuous output, same PID, focus, selection and width. Repeat with a hidden panel. Open available Changes and browser tabs. Check keyboard navigation, diff selection and page state across switches. Force quit the scratch app and check restored chat tabs and idle resume. Do not expect processes to survive quit. Switch with a side question pending. Check the draft, answer and parent chat stay separate. Check MCP loading, connected and failed rows with keyboard and VoiceOver. Switching must not reconnect, sign in, reload a page or repeat a question."
 covers = ["E10-REQ-11","E10-REQ-12","E10-REQ-13"]
 okrs = ["OKR-1", "OKR-2"]
 invariants = ["INV-1","INV-2","INV-3","INV-4","INV-5","INV-6","INV-7"]
-context = ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/AgentPier/DesignSystem/Theme.swift","composer/Sources/AgentPier/Workspace/SidePanel.swift","composer/Sources/AgentPier/Workspace/WorkspaceView.swift","_bmad-output/initiative-desktop-app/tickets/epic-side-panel/ux-epic-side-panel/EXPERIENCE.md"]
-references = ["Stitch — Codex & Terminal — https://stitch.google.com/projects/13054764483836434486"]
+context = ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/AgentPier/DesignSystem/Theme.swift","composer/Sources/AgentPier/Workspace/SidePanel.swift","composer/Sources/AgentPier/Workspace/WorkspaceView.swift","_bmad-output/initiative-desktop-app/tickets/epic-side-panel/ux-epic-side-panel/EXPERIENCE.md","composer/Sources/AgentPier/Workspace/ChangesView.swift","composer/Sources/AgentPier/Workspace/TerminalHost.swift","composer/Sources/AgentPier/Workspace/BrowserView.swift","composer/Sources/AgentPier/Workspace/SideChatView.swift","composer/Sources/AgentPier/Workspace/McpView.swift"]
+references = ["Terminal Workspace v2 — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-4806","Codex & Terminal v2 — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-5905","Inspector MCP — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-6469","Inspector Browser — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-6814","Inspector Side Chat — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-7193"]
 after = [2]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Match the Terminal workspace and chat to Figma"
+description = "Use the Figma details when choosing an account, starting a chat and reviewing a reply."
+verify = "Compare the five frames in a scratch app using Claude and Codex. Check account colors, unavailable usage, a long title, a nested history row and each tab state. At increased zoom in a narrow window, select a model, cancel effort, search with arrows and Escape, copy code and reach approval actions by keyboard. Check labels with VoiceOver. Switch back during a reply and check one stream, same scroll position, attachments and draft."
+covers = ["E10-REQ-14","E10-REQ-15","E10-REQ-16","E10-REQ-17","E10-REQ-18"]
+okrs = ["OKR-1", "OKR-2"]
+invariants = ["INV-1","INV-2","INV-3","INV-4","INV-5","INV-6","INV-7"]
+context = ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/AgentPier/DesignSystem/Theme.swift","composer/Sources/AgentPier/Workspace/WorkspaceView.swift","composer/Sources/AgentPier/Workspace/SettingsView.swift","composer/Sources/AgentPier/Workspace/ChatView.swift","composer/Sources/AgentPier/Workspace/SearchPalette.swift","composer/Sources/AgentPier/Composer/ComposerView.swift","composer/Sources/AgentPier/Pickers/ModelPicker.swift","composer/Sources/AgentPier/Pickers/EffortPicker.swift"]
+references = ["Terminal Workspace v2 — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-4806","New Chat v2 — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-5157","Command Palette v2 — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-5328","Model & Effort Picker v2 — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-5515","Settings (Accounts) v2 — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-6187"]
+after = [3]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "Start with no projects and recover from a failed session"
+description = "Understand how to add the first project and what happened when an agent failed to start."
+verify = "Use a fresh scratch home. Cancel Add Project, then add a folder by keyboard. Switch themes in each state and check the sidebar and inspector. Use a failing stub before acceptance, then one that stops after acceptance. Compare the messages. Check focus, draft and attachments after switching twice and count zero automatic retries. Check Default is unchanged."
+covers = ["E10-REQ-19","E10-REQ-20","E10-REQ-21"]
+okrs = ["OKR-1", "OKR-2"]
+invariants = ["INV-1","INV-2","INV-3","INV-4","INV-5","INV-6","INV-7"]
+context = ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/AgentPier/DesignSystem/Theme.swift","composer/Sources/AgentPier/Workspace/WorkspaceView.swift","composer/Sources/AgentPier/Workspace/SessionStore.swift","composer/Sources/AgentPier/Workspace/ChatView.swift","composer/Sources/AgentPier/Composer/ComposerView.swift","composer/Sources/AgentPier/Workspace/ChangesView.swift"]
+references = ["No Projects — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-7988","Session Failed — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-8079"]
+after = [4]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "Choose skills and follow refresh in Terminal"
+description = "Find the right skill for the current folder and tell when the list is still loading or out of date."
+verify = "Use Claude commands and two Codex skills with the same name but different paths. Filter, move by keyboard, select and dismiss. Check the draft, focus and VoiceOver labels. Delay a refresh, switch projects, then return an old result. Test an empty list, failure and retry. Check ordinary typing still works, no other project results appear and no message is sent."
+covers = ["E10-REQ-22","E10-REQ-23","E10-REQ-24"]
+okrs = ["OKR-1", "OKR-2"]
+invariants = ["INV-1","INV-2","INV-3","INV-4","INV-5","INV-6","INV-7"]
+context = ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/AgentPier/DesignSystem/Theme.swift","composer/Sources/AgentPier/Workspace/Suggestions.swift","composer/Sources/AgentPier/Workspace/SelfCheck/SelfCheckSkills.swift","composer/Sources/AgentPier/Workspace/ChatView.swift","composer/Sources/AgentPier/Composer/ComposerView.swift"]
+references = ["Skills List — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-7490","Skills List Refreshing — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-7728"]
+after = [5]
 hitl = false
 risk = "medium"
 refine = true

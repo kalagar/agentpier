@@ -6,7 +6,7 @@ parent: epic-terminal-theme
 covers: ["E10-REQ-11","E10-REQ-12","E10-REQ-13"]
 okrs: ["OKR-1", "OKR-2"]
 invariants: ["INV-1","INV-2","INV-3","INV-4","INV-5","INV-6","INV-7"]
-context: ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/AgentPier/DesignSystem/Theme.swift","composer/Sources/AgentPier/Workspace/SidePanel.swift","composer/Sources/AgentPier/Workspace/WorkspaceView.swift","_bmad-output/initiative-desktop-app/tickets/epic-side-panel/ux-epic-side-panel/EXPERIENCE.md"]
+context: ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/AgentPier/DesignSystem/Theme.swift","composer/Sources/AgentPier/Workspace/SidePanel.swift","composer/Sources/AgentPier/Workspace/WorkspaceView.swift","_bmad-output/initiative-desktop-app/tickets/epic-side-panel/ux-epic-side-panel/EXPERIENCE.md","composer/Sources/AgentPier/Workspace/ChangesView.swift","composer/Sources/AgentPier/Workspace/TerminalHost.swift","composer/Sources/AgentPier/Workspace/BrowserView.swift","composer/Sources/AgentPier/Workspace/SideChatView.swift","composer/Sources/AgentPier/Workspace/McpView.swift"]
 after: [2]
 refined: true
 hitl: false
@@ -17,7 +17,9 @@ risk: medium
 
 ## Description
 
-Use the current right panel beside a live chat while changing themes. Use [Codex & Terminal](https://stitch.google.com/projects/13054764483836434486) for style only.
+Use the existing panel. Match the app controls in these Figma views. Keep the current panel behavior.
+
+[Terminal Workspace v2](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-4806) · [Codex & Terminal v2](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-5905) · [Inspector MCP](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-6469) · [Inspector Browser](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-6814) · [Inspector Side Chat](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-7193)
 
 ## Requirements
 
@@ -30,6 +32,8 @@ Use the current right panel beside a live chat while changing themes. Use [Codex
 Keep INV-1 through INV-7. Use the same native views and layout in both themes. Only style existing features.
 
 ## Verification
+
+- Switch with a side question pending. Check the draft, answer and parent chat stay separate. Check MCP loading, connected and failed rows with keyboard and VoiceOver. Switching must not reconnect, sign in, reload a page or repeat a question.
 
 - Run a clock in a side terminal beside Codex. Record the shell PID, resize, toggle twice and check continuous output, same PID, focus, selection and width. Repeat with a hidden panel.
 - Open available Changes and browser tabs. Check keyboard navigation, diff selection and page state across switches. Force quit the scratch app and check restored chat tabs and idle resume. Do not expect processes to survive quit.
