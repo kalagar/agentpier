@@ -226,10 +226,36 @@ struct Attachment: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
+/// A Codex skill that the user chose from the list. Several can have the same
+/// name, so its path always goes with it. Never saved.
+struct Skill: Hashable, Sendable {
+    let name: String
+    let path: String
+
+    /// The text starts with `$name` as a whole word. A sentence can go on after
+    /// it, but `$name-more`, `$name:more` and `$name.more` are other names.
+    func leads(_ text: String) -> Bool {
+        let text = text.drop(while: \.isWhitespace), mention = "$" + name
+        guard text.hasPrefix(mention) else { return false }
+        return text.dropFirst(mention.count).drop { ".,;:!?".contains($0) }.first?.isWhitespace ?? true
+    }
+}
+
 /// A message as the user wrote it.
 struct Draft: Equatable, Sendable {
     var text: String
     var attachments: [Attachment] = []
+    /// Chosen for the name at the start of the text.
+    var skill: Skill?
+
+    /// The skill to send, unless the text no longer names it.
+    var namedSkill: Skill? { skill.flatMap { $0.leads(text) ? $0 : nil } }
+
+    /// Several messages as one. Only the name at the start keeps its skill.
+    static func joined(_ drafts: [Draft]) -> Draft {
+        let written = drafts.filter { !$0.text.isEmpty }
+        return Draft(text: written.map(\.text).joined(separator: "\n\n"), attachments: drafts.flatMap(\.attachments), skill: written.first?.namedSkill)
+    }
 
     var isEmpty: Bool { attachments.isEmpty && text.allSatisfy(\.isWhitespace) }
     var images: [Attachment] { attachments.filter(\.isImage) }

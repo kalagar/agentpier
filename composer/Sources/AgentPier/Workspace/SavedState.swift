@@ -102,11 +102,15 @@ struct SavedDraft: Codable, Equatable {
     var text: String
     /// Nil also in files of older versions.
     var attachments: [Attachment]?
+    /// Only for a tab that is reopened in the same run; never written to disk.
+    var skill: Skill?
+    private enum CodingKeys: CodingKey { case tab, text, attachments }
 
-    init(tab: SavedTab, text: String, attachments: [Attachment] = []) {
+    init(tab: SavedTab, text: String, attachments: [Attachment] = [], skill: Skill? = nil) {
         self.tab = tab
         self.text = text
         self.attachments = attachments.isEmpty ? nil : attachments
+        self.skill = skill
     }
 }
 

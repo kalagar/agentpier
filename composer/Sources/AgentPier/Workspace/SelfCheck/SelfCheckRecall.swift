@@ -110,6 +110,7 @@ extension SessionHistory {
                     chat: session.chat, agent: session.agent, directory: "/nonexistent",
                     draft: Bindable(session).chatDraft,
                     attachments: Bindable(session).chatAttachments,
+                    skill: Bindable(session).chatSkill,
                     suggestion: Bindable(session).suggestion, recalled: session.recalled != nil,
                     onArrow: session.recall,
                     onAttach: session.attach, onNewChat: {})

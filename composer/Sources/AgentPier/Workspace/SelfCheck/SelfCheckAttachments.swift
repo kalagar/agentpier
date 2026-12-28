@@ -363,7 +363,7 @@ extension SessionHistory {
             var enabled = true
             var body: some View {
                 ChatView(chat: session.chat, agent: session.agent, directory: session.project.path, draft: Bindable(session).chatDraft,
-                         attachments: Bindable(session).chatAttachments, suggestion: Bindable(session).suggestion, recalled: session.recalled != nil,
+                         attachments: Bindable(session).chatAttachments, skill: Bindable(session).chatSkill, suggestion: Bindable(session).suggestion, recalled: session.recalled != nil,
                          onArrow: session.recall, onAttach: session.attach, onNewChat: {})
                     .disabled(!enabled)
             }

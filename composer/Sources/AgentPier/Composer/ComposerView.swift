@@ -242,7 +242,8 @@ private struct ComposerCard: View {
             .padding(.top, (model.attachments.isEmpty ? 19 : 8).zoomed)
 
             SuggestionMenu(text: $model.prompt, agent: model.agent,
-                           directory: model.project?.path, focused: focused, link: model.hasFixedProject ? link : nil)
+                           directory: model.project?.path, focused: focused,
+                           link: model.hasFixedProject ? link : nil, skill: model.hasFixedProject ? $model.skill : nil)
                 .padding(.horizontal, 10.zoomed)
                 .padding(.top, 8.zoomed)
 
