@@ -74,6 +74,6 @@ Mansour does all daily Claude and Codex work in AgentPier and loses nothing when
 - Decision: 2026-12-27 — "Codex cards are safe to answer" (E02) is built before the open stories of E01. "New chat matches the approved layout" follows.
 - Decision: 2026-12-27 — INV-2 and INV-3 forbid AgentPier to write the agents' files itself. For MCP servers turned on or off by Mansour, it may ask the CLI to save the choice (backlog story "Control MCP servers from a chat"). Stated by Mansour.
 - Decision: 2026-12-27 — Past conversations of worktree chats show under their main project (backlog story "See the branch and turn worktrees on or off"). Stated by Mansour.
-- Open question: Does `claude -p` stay inside subscription limits? Owner: Mansour, before relying on the app daily.
+- Decision: 2026-12-28 — `claude -p` counts against the normal subscription limits when signed in with a plan (Anthropic help centre, https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan). Check again if Anthropic resumes the paused billing change. Approved by Mansour.
 - Open question: How are Codex suggestions triggered? Likely answer: the experimental request `thread/prediction/request`, sent after each turn. Not tried yet; the first story of E04 tests it.
 - Open question: Can personal and work Copilot sign-ins run side by side? Settled in E06.
