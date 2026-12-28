@@ -1,7 +1,7 @@
 ---
 title: "Choose and send the right Codex skill"
 ticket: 1
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "e2f43d6329ad181fc8656b7ed3ac8ce6d6a3fb18"
