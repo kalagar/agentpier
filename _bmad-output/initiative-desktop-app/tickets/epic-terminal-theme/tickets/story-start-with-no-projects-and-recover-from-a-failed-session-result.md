@@ -1,7 +1,7 @@
 ---
 title: "Start with no projects and recover from a failed session"
 ticket: 5
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "00978b8"
