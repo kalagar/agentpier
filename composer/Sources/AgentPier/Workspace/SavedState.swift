@@ -90,6 +90,8 @@ struct SavedSideTab: Codable, Equatable {
     var id: UUID
     /// A `SideTab.Kind`. Text, so that a type from a later version does not make the file unreadable.
     var type = SideTab.Kind.terminal.rawValue
+    /// The last one of a browser tab.
+    var address: String?
 }
 
 /// A tab with its unsent text and attachments.

@@ -297,8 +297,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     }
 
     @discardableResult
-    private func addSideTab(_ kind: SideTab.Kind, id: UUID = UUID(), beside chat: Session) -> SideTab {
-        let tab = SideTab(id: id, kind, in: chat.project)
+    private func addSideTab(_ kind: SideTab.Kind, id: UUID = UUID(), address: String? = nil, beside chat: Session) -> SideTab {
+        let tab = SideTab(id: id, kind, in: chat.project, address: address)
         tab.onEnd = { [weak self, weak chat, weak tab] in
             if let chat, let tab { self?.drop(tab, beside: chat) }
         }
@@ -458,7 +458,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     func session(for tab: SavedTab, in project: Project, text: String, attachments: [Attachment] = []) -> Session {
         let session = chat(for: tab, in: project, text: text, attachments: attachments)
         for side in tab.side ?? [] {
-            if let kind = SideTab.Kind(rawValue: side.type) { addSideTab(kind, id: side.id, beside: session) }
+            if let kind = SideTab.Kind(rawValue: side.type) { addSideTab(kind, id: side.id, address: side.address, beside: session) }
         }
         if let front = session.sideTabs.first(where: { $0.id == tab.sideFront }) { session.select(front) }
         return session

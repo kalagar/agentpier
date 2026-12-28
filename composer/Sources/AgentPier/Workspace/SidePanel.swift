@@ -49,32 +49,32 @@ final class SidePanel {
         guard shown else { return nil }
         if rowFocused { return chat.sideTabs.first { $0.id == ringed } ?? chat.sideTab }
         if let tab = chat.sideTab, tab.id == focusedContent { return tab }
-        guard let tab = chat.sideTab, let view = tab.shell?.view,
-            let focused = view.window?.firstResponder as? NSView, focused.isDescendant(of: view)
-        else { return nil }
+        guard let tab = chat.sideTab, tab.contentView?.hasKeyboard == true else { return nil }
         return tab
     }
 }
 
-/// A tab beside a chat. A terminal's shell lives here rather than in the views,
-/// so it keeps running while it is not shown.
+/// A tab beside a chat. A terminal's shell and a browser's page live here rather
+/// than in the views, so they stay as they are while they are not shown.
 @MainActor
 @Observable
 final class SideTab: Identifiable {
     /// The types in the order of the menu. The raw value is saved.
     enum Kind: String, CaseIterable {
-        case terminal, changes
+        case terminal, changes, browser
 
         var title: String {
             switch self {
             case .terminal: "Terminal"
             case .changes: "Changes"
+            case .browser: "Browser"
             }
         }
         var icon: String {
             switch self {
             case .terminal: "terminal"
             case .changes: "plus.forwardslash.minus"
+            case .browser: "globe"
             }
         }
         var shortcut: String? { self == .terminal ? "⌘T" : nil }
@@ -87,6 +87,8 @@ final class SideTab: Identifiable {
     var selectedFile: String?
     /// Nil in other tabs, and while the project folder is missing.
     private(set) var shell: TerminalProcess?
+    /// In a browser tab.
+    let page: BrowserPage?
     /// The program in front, unless the shell waits for a command. Never saved.
     private var program: String?
     /// The shell ended by itself, for example with `exit`.
@@ -95,17 +97,26 @@ final class SideTab: Identifiable {
     private static let shellName =
         ((ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh") as NSString).lastPathComponent
 
-    init(id: UUID = UUID(), _ kind: Kind = .terminal, in project: Project) {
+    init(id: UUID = UUID(), _ kind: Kind = .terminal, in project: Project, address: String? = nil) {
         self.id = id
         self.kind = kind
         self.project = project
+        page = kind == .browser ? BrowserPage(address: address) : nil
         openShell()
     }
 
-    var name: String { kind == .terminal ? program ?? Self.shellName : kind.title }
+    var name: String {
+        switch kind {
+        case .terminal: program ?? Self.shellName
+        case .changes: kind.title
+        case .browser: page?.name ?? kind.title
+        }
+    }
     /// With the type, unless that is the name.
-    var spokenName: String { kind == .terminal ? "\(kind.title), \(name)" : name }
-    var saved: SavedSideTab { SavedSideTab(id: id, type: kind.rawValue) }
+    var spokenName: String { name == kind.title ? name : "\(kind.title), \(name)" }
+    var saved: SavedSideTab { SavedSideTab(id: id, type: kind.rawValue, address: page?.savedAddress) }
+    /// Takes the keyboard without SwiftUI knowing.
+    var contentView: NSView? { shell?.view ?? (page?.opened == true ? page?.view : nil) }
     /// False for a terminal without a folder.
     var works: Bool { kind != .terminal || shell != nil }
 
@@ -123,6 +134,7 @@ final class SideTab: Identifiable {
     func stop() {
         onEnd = nil
         shell?.stop()
+        page?.stop()
     }
 }
 
@@ -153,6 +165,8 @@ struct SidePanelView: View {
                         }
                     case .changes:
                         ChangesView(tab: tab, chat: chat, panel: panel)
+                    case .browser:
+                        if let page = tab.page { BrowserView(tab: tab, page: page, panel: panel) }
                     }
                 }
                 .id(tab.id)
@@ -264,9 +278,9 @@ private struct SideTabRow: View {
                 width = $0
             }
             .onChange(
-                of: [chat?.sideTab?.id.uuidString, "\(width) \(Zoom.shared.percent)"], initial: true
+                of: [chat?.sideTab?.id.uuidString, chat?.sideTab?.page?.name, "\(width) \(Zoom.shared.percent)"], initial: true
             ) {
-                // Once a new tab has its place. In the middle, where no fade covers it.
+                // Once a new tab has its place, or a page's title. In the middle, where no fade covers it.
                 DispatchQueue.main.async {
                     if let id = chat?.sideTab?.id { proxy.scrollTo(id, anchor: .center) }
                 }
