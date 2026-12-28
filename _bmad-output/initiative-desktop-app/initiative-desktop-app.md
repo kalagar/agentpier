@@ -21,8 +21,8 @@ Mansour does all daily Claude and Codex work in AgentPier and loses nothing when
 
 | ID | Measure | Baseline | Passable | Good | Excellent | How Measured | Owning Children |
 |---|---|---|---|---|---|---|---|
-| OKR-1 | Working days in a row with all Claude and Codex work done in AgentPier | Not measured | 5 | 10 | 30 | A daily tally by Mansour, read weekly | E01 to E05, E07 |
-| OKR-2 | Tabs or conversations lost after an accidental close, over the same days | Every tab is lost | 0 | 0 | 0 | Same tally, plus a forced quit before each release | E01, E03, E07 |
+| OKR-1 | Working days in a row with all Claude and Codex work done in AgentPier | Not measured | 5 | 10 | 30 | A daily tally by Mansour, read weekly | E01 to E05, E07, E10 |
+| OKR-2 | Tabs or conversations lost after an accidental close, over the same days | Every tab is lost | 0 | 0 | 0 | Same tally, plus a forced quit before each release | E01, E03, E07, E10 |
 
 ## Capabilities
 
@@ -37,6 +37,7 @@ Mansour does all daily Claude and Codex work in AgentPier and loses nothing when
 | CAP-7 | Use a Copilot account | E06 | None yet |
 | CAP-8 | Ask, check edits and view pages beside a chat | E07 | OKR-1, OKR-2 |
 | CAP-9 | Let the agent use the built-in browser | E08 | None yet |
+| CAP-10 | Choose a native theme without losing work | E10 | OKR-1, OKR-2 |
 
 ## Invariants
 

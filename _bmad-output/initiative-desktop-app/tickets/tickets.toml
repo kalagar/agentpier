@@ -79,3 +79,12 @@ description = "Find and use the commands and skills available in each Claude and
 covers = ["CAP-3", "CAP-5"]
 okrs = ["OKR-1"]
 after = [{ epic = 2, needs = "live Codex turns" }, { epic = 4, needs = "the chat editor, file mentions and attachments" }]
+
+[[epic]]
+id = 10
+slug = "epic-terminal-theme"
+title = "Switch between Default and Terminal"
+description = "Choose Terminal for a compact desktop and return to the current Default look at any time."
+covers = ["CAP-10"]
+okrs = ["OKR-1", "OKR-2"]
+after = []
