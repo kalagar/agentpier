@@ -52,6 +52,8 @@ Use either theme for daily Claude and Codex work (OKR-1) with zero lost tabs or 
 - **E10-REQ-22 (OKR-1):** In Terminal the current suggestions menu shall show the skill name, available description and source when known. Distinguish duplicate names, highlight the keyboard selection and keep the typed filter visible.
 - **E10-REQ-23:** When discovery is running, empty or failed, the menu shall distinguish these states using accessible text. Show stale results as outdated only for the same account and project. Expose existing retry actions when supported.
 - **E10-REQ-24 (OKR-2):** When a user selects a skill, the composer shall keep the existing provider syntax and selection behavior. A refresh or theme switch shall never send the draft or replace the selection with a different skill.
+- **E10-REQ-25 (OKR-1):** In Terminal the composer path shall show the git branch of the chat's folder and its count of changed files. Where there is no repository or git cannot answer, show the path alone. Reading shall not change the repository.
+- **E10-REQ-26 (OKR-1):** In Terminal a status bar shall show the project, branch, context use, 5-hour limit and time, as in Figma. It shall follow the selected chat's account and folder. Leave out a value the app does not know; never make one up.
 
 ## Invariants
 
@@ -59,7 +61,7 @@ Keep INV-1 through INV-7 from the desktop initiative. Never save prompt text in 
 
 ## Boundaries
 
-No web migration, Electron, second layout, theme editor or new commands. Map Command Palette to existing search. Leave web page content alone. No other epic must finish first. Work in order because the stories share Theme and workspace state. Use only existing features. The sample status bar, account file, data, commands and key hints do not change the app contract.
+No web migration, Electron, second layout, theme editor or new commands. Map Command Palette to existing search. Leave web page content alone. No other epic must finish first. Work in order because the stories share Theme and workspace state. Use only existing features. The sample account file, data, commands and key hints do not change the app contract. The status bar and branch are in scope (E10-REQ-25, E10-REQ-26) and show real values only.
 
 ## Story Coverage Matrix
 
@@ -71,6 +73,7 @@ No web migration, Electron, second layout, theme editor or new commands. Map Com
 | 10.4 | E10-REQ-14, E10-REQ-15, E10-REQ-16, E10-REQ-17, E10-REQ-18 | Match the Terminal workspace and chat to Figma |
 | 10.5 | E10-REQ-19, E10-REQ-20, E10-REQ-21 | Start with no projects and recover from a failed session |
 | 10.6 | E10-REQ-22, E10-REQ-23, E10-REQ-24 | Choose skills and follow refresh in Terminal |
+| 10.7 | E10-REQ-25, E10-REQ-26 | See the branch and status bar in Terminal |
 
 ## Done when
 
@@ -79,3 +82,4 @@ Compare all 13 Terminal frames with the native app. Record differences kept to p
 ## Notes
 
 - Decision: 2026-12-28 — Use the 13 selected Figma frames for Terminal. Keep the original 10.1 and 10.2 records. Check their visual gaps in 10.4. Story 10.3 covers all five panel types. Stories 10.5 and 10.6 cover empty and failed sessions and skill discovery.
+- Decision: 2026-12-29 — Build the status bar and the git branch and context readings in a new story, 10.7. This ends the exclusion of the status bar. The full-width tab bar and Settings as a tab are not part of this. Stated by Mansour.
