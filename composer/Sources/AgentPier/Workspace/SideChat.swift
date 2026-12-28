@@ -82,7 +82,9 @@ extension Session {
         if let unavailable = chat.unavailable { throw ProcessError.failed(unavailable) }
         guard project.exists else { throw ProcessError.failed(project.missingText) }
         // A running Claude knows best what it is doing.
-        if let claude = chat.runningClaude { return try await claude.askAside(question, past) }
+        if let claude = chat.runningClaude {
+            do { return try await claude.askAside(question, past) } catch is ConversationCopy.NoSideQuestions {}
+        }
         guard let conversation = chat.sessionID else { throw ProcessError.failed("The conversation has not started yet.") }
         let copy = ConversationCopy(agent: agent, project: project, conversation: conversation, model: saved.model, effort: saved.effort, tab: id)
         return try await copy.ask(question, past)
@@ -121,6 +123,9 @@ struct ConversationCopy {
 
     // MARK: Claude
 
+    /// Claude Code does not document `side_question`, so a version may lack it.
+    struct NoSideQuestions: Error {}
+
     /// Claude Code answers this without any tools. It has a `history` for earlier
     /// side questions, but Claude often does not see them as such.
     static func claudeRequest(_ question: String, _ past: [SideChat.Past]) -> [String: Any] {
@@ -134,7 +139,8 @@ struct ConversationCopy {
         return """
             This message comes from the side chat, where the user asks about the main conversation above without adding to it. \
             The main conversation never shows side chat messages, and what it says about them can be wrong. \
-            These are the messages of the side chat so far, oldest first:
+            These are the messages of the side chat so far, oldest first. \
+            Words like "just", "last" and "earlier" are about them:
 
             <side_chat>
             \(past.map { "<user>\($0.question)</user>\n<you>\($0.answer)</you>" }.joined(separator: "\n"))
@@ -148,6 +154,9 @@ struct ConversationCopy {
 
     static func claudeAnswer(_ reply: [String: Any]) -> Result<String, Error> {
         let response = reply["response"] as? [String: Any]
+        // Older versions may give only the text.
+        if reply["error_code"] as? String == "unsupported_request"
+            || (reply["error"] as? String)?.hasPrefix("Unsupported control request subtype") == true { return .failure(NoSideQuestions()) }
         guard reply["subtype"] as? String == "success", let text = response?["response"] as? String, !text.isEmpty else {
             return .failure(ProcessError.failed(reply["error"] as? String ?? "Claude gave no answer."))
         }
@@ -162,13 +171,27 @@ struct ConversationCopy {
     private func askClaude(_ process: CopyProcess, _ question: String, _ past: [SideChat.Past]) async throws -> String {
         process.write(["type": "control_request", "request_id": "start", "request": ["subtype": "initialize"]])
         process.write(["type": "control_request", "request_id": "ask", "request": Self.claudeRequest(question, past)])
-        return try await process.first { message in
-            if message["type"] as? String == "result", message["is_error"] as? Bool == true, let errors = message["errors"] as? [String], !errors.isEmpty {
-                throw ProcessError.failed(errors.joined(separator: "\n"))
+        func failure(_ message: [String: Any]) -> Error? {
+            guard message["type"] as? String == "result", message["is_error"] as? Bool == true else { return nil }
+            let errors = message["errors"] as? [String] ?? []
+            return ProcessError.failed(errors.isEmpty ? message["result"] as? String ?? "Claude gave no answer." : errors.joined(separator: "\n"))
+        }
+        do {
+            return try await process.first { message in
+                if let error = failure(message) { throw error }
+                guard message["type"] as? String == "control_response", let reply = message["response"] as? [String: Any],
+                      reply["request_id"] as? String == "ask" else { return nil }
+                return try Self.claudeAnswer(reply).get()
             }
-            guard message["type"] as? String == "control_response", let reply = message["response"] as? [String: Any],
-                  reply["request_id"] as? String == "ask" else { return nil }
-            return try Self.claudeAnswer(reply).get()
+        } catch is NoSideQuestions {
+            // A normal message then: the copy has no tools either, and is not saved.
+            process.write(["type": "user", "message": ["role": "user", "content": Self.plainText(question, past)]])
+            return try await process.first { message in
+                if let error = failure(message) { throw error }
+                guard message["type"] as? String == "result" else { return nil }
+                guard let answer = message["result"] as? String, !answer.isEmpty else { throw ProcessError.failed("Claude gave no answer.") }
+                return answer
+            }
         }
     }
 
@@ -216,7 +239,7 @@ struct ConversationCopy {
         }
         // Without an environment, no command can run.
         var turn: [String: Any] = ["threadId": id, "environments": [Any](),
-                                   "input": [["type": "text", "text": Self.codexText(question, past)]]]
+                                   "input": [["type": "text", "text": Self.plainText(question, past)]]]
         turn["model"] = model
         turn["effort"] = effort
         _ = try await call("turn/start", turn)
@@ -240,7 +263,8 @@ struct ConversationCopy {
         }
     }
 
-    static func codexText(_ question: String, _ past: [SideChat.Past]) -> String {
+    /// For a copy that gets the question as a normal message.
+    static func plainText(_ question: String, _ past: [SideChat.Past]) -> String {
         """
         This is a side question about the conversation so far. Answer it from what you know, in text only. \
         You have no tools here. Do not continue the work of the conversation: it goes on elsewhere, and a step without a result may still be running.

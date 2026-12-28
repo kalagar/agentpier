@@ -156,6 +156,15 @@ extension SessionHistory {
         claude("*side_question*) exit 0;;")
         precondition(result(wait) { try await copy.ask("q", []) }.failure == "Claude stopped before it answered.")
 
+        // A Claude Code without side questions gets a normal message in the same copy.
+        let unsupported = #"echo '{"type":"control_response","response":{"subtype":"error","request_id":"'$id'","error":"Unsupported","error_code":"unsupported_request"}}';;"#
+        claude("*side_question*) \(unsupported)\n" + #"*'"type":"user"'*) echo '{"type":"result","subtype":"success","is_error":false,"result":"PLAIN"}';;"#)
+        precondition(result(wait) { try await copy.ask("q2", past) }.answer == "PLAIN")
+        let plain = (json(log).last!["message"] as! [String: Any])["content"] as! String
+        precondition(plain == ConversationCopy.plainText("q2", past) && plain.contains("You have no tools here."))
+        claude("*side_question*) \(unsupported)\n" + #"*'"type":"user"'*) echo '{"type":"result","subtype":"success","is_error":true,"result":"Limit reached"}';;"#)
+        precondition(result(wait) { try await copy.ask("q", []) }.failure == "Limit reached")
+
         // Quitting leaves no time for the main queue, so the process must end at once.
         claude("*side_question*) sleep 30;;")
         let quit = SideChat { try await copy.ask($0, $1) }
@@ -175,6 +184,8 @@ extension SessionHistory {
         claude(#"""
         *'"question":"wait"'*) ;;
               *'"question":"end"'*) exit 0;;
+              *'"question":"old"'*) echo '{"type":"control_response","response":{"subtype":"error","request_id":"'$id'","error":"Unsupported control request subtype: side_question"}}';;
+              *'side question about the conversation'*) echo '{"type":"result","subtype":"success","is_error":false,"result":"COPY"}';;
               *side_question*) answer "$id" BESIDE;;
               *cancel_request*) echo '{"type":"assistant","message":{"content":[{"type":"text","text":"cancelled"}]}}';;
               *'"type":"user"'*) echo '{"type":"system","subtype":"init","session_id":"c9"}'; echo '{"type":"assistant","message":{"content":[{"type":"text","text":"at work"}]}}';;
@@ -188,6 +199,12 @@ extension SessionHistory {
         precondition(result(wait) { try await session.askAside("what?", past) }.answer == "BESIDE")
         precondition(chat.items.map(\.text) == ["first", "at work"] && chat.busy && chat.approvals.isEmpty)
         precondition(!(try! String(contentsOf: started, encoding: .utf8)).contains("fork-session")) // No second process.
+
+        // A running chat that cannot do it leaves it to a copy, and does not get the message itself.
+        precondition(result(wait) { try await session.askAside("old", []) }.answer == "COPY")
+        precondition(try! String(contentsOf: started, encoding: .utf8).contains("[--resume]\n[c9]\n[--fork-session]"))
+        precondition(json(log).filter { $0["type"] as? String == "user" }.count == 2) // The first message, and one to the copy.
+        precondition(chat.items.map(\.text) == ["first", "at work"] && chat.busy)
 
         // Closing the tab takes the question back; the chat goes on.
         let side = SideTab(.sideChat, in: project, sideChat: session.newSideChat())
