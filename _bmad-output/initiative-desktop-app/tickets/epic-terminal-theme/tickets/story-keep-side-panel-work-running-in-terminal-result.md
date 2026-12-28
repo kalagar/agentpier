@@ -1,7 +1,7 @@
 ---
 title: "Keep side panel work running in Terminal"
 ticket: 3
-status: built
+status: done
 review: medium
 baseline_revision: "1f04509afe1612b4d2911a3e4b310fcfb6b733c5"
 ---
