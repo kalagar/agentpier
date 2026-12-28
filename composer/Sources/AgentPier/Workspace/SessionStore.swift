@@ -91,6 +91,7 @@ final class Session: Identifiable {
         SavedTab(id: id, project: project.path, agent: agent,
                  model: setup?.model ?? fixedPreference?.model,
                  effort: setup?.effort ?? fixedPreference?.effort,
+                 permission: (isNew ? setup?.permission : chat.permission)?.saved(for: agent.provider),
                  conversation: chat.resumableID, stopped: chat.savedStop,
                  side: savedSideTabs.isEmpty ? nil : savedSideTabs, sideFront: frontSideTab)
     }
@@ -216,6 +217,8 @@ final class SessionStore {
     var folderChecks = 0
     /// Takes keyboard focus from the tab being left, whose view stays alive.
     @ObservationIgnored var onLeave: (() -> Void)?
+    /// A chat or project was chosen, also the one already in front.
+    @ObservationIgnored var onSelect: (() -> Void)?
     /// Closed tabs, newest last. Kept until the app quits.
     @ObservationIgnored private var closed: [SavedDraft] = []
     @ObservationIgnored private let sessionsFile: StateFile
@@ -378,13 +381,17 @@ final class SessionStore {
         return listed ?? project
     }
 
-    func select(path: String) { change { selectedPath = path } }
+    func select(path: String) {
+        change { selectedPath = path }
+        onSelect?()
+    }
 
     func select(_ session: Session) {
         change {
             selectedPath = session.project.path
             selectedTabs[session.project.path] = session.id
         }
+        onSelect?()
     }
 
     /// Adds a tab to its project, which must be listed, and selects it.

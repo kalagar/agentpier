@@ -17,12 +17,17 @@ struct PreferencesData: Codable {
     var lastProjectPath: String?
     var recents: [RecentProject] = []
     var favorites: [String] = []
-    /// Per agent: the model picked last, for all new chats, and the last used effort.
+    /// Per agent: the model and effort picked last, for all new chats.
     var agentPreferences: [String: LaunchPreference] = [:]
-    /// Last launch per (agent, project). Only its effort is used again.
+    /// Written by earlier versions, which cannot read a file without it.
     var projectPreferences: [String: LaunchPreference] = [:]
     /// Last account used per project. Optional, so files from before it still decode.
     var projectAgents: [String: AgentID]?
+    /// Per agent: the `PermissionMode` picked last, for all new chats. Optional,
+    /// so files from before it still decode.
+    var agentPermissions: [String: String]?
+    /// Width of the side panel. Optional, so files from before it still decode.
+    var sidePanelWidth: Double?
     /// Size of the whole app. Optional, so files from before it still decode.
     var zoom: SavedZoom?
     /// Colours chosen in Settings. Optional, so files from before it still decode.
@@ -30,24 +35,23 @@ struct PreferencesData: Codable {
 
     // MARK: Model and effort of a new chat
 
-    private static func projectKey(_ agent: AgentID, _ path: String) -> String { "\(agent.rawValue)|\(path)" }
-
-    /// The model picked last for the agent, in any project, and the effort used
-    /// last in this project.
-    func preference(for agent: AgentID, project: String?) -> LaunchPreference {
-        let general = agentPreferences[agent.rawValue]
-        let here = project.flatMap { projectPreferences[Self.projectKey(agent, $0)] }
-        return LaunchPreference(model: general?.model, effort: (here ?? general)?.effort)
-    }
+    /// The model and effort picked last for the agent, in any project.
+    func preference(for agent: AgentID) -> LaunchPreference { agentPreferences[agent.rawValue] ?? LaunchPreference() }
 
     mutating func pick(model: String?, for agent: AgentID) {
         agentPreferences[agent.rawValue, default: LaunchPreference()].model = model
     }
 
-    /// A launch is no pick: an older tab may start with an older model.
-    mutating func launched(_ agent: AgentID, project: String, with choice: LaunchPreference) {
-        agentPreferences[agent.rawValue, default: LaunchPreference()].effort = choice.effort
-        projectPreferences[Self.projectKey(agent, project)] = choice
+    mutating func pick(effort: String?, for agent: AgentID) {
+        agentPreferences[agent.rawValue, default: LaunchPreference()].effort = effort
+    }
+
+    func permission(for agent: AgentID) -> PermissionMode? {
+        PermissionMode(saved: agentPermissions?[agent.rawValue], for: agent.provider)
+    }
+
+    mutating func pick(permission: PermissionMode, for agent: AgentID) {
+        agentPermissions = (agentPermissions ?? [:]).merging([agent.rawValue: permission.rawValue]) { $1 }
     }
 }
 
@@ -89,10 +93,9 @@ struct SavedColours: Codable {
 final class PreferencesStore {
     static let maxRecents = 10
 
-    static var fileURL: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".config/session-composer/preferences.json")
-    }
+    /// The self-check uses its own file.
+    static var fileURL = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".config/session-composer/preferences.json")
 
     private(set) var data: PreferencesData
 
@@ -121,24 +124,34 @@ final class PreferencesStore {
     // MARK: Model / effort resolution
 
     /// From the newest file: the model may have been picked in another tab.
-    func preference(for agent: AgentID, project: String?) -> LaunchPreference {
-        (Self.read() ?? data).preference(for: agent, project: project)
-    }
+    func preference(for agent: AgentID) -> LaunchPreference { (Self.read() ?? data).preference(for: agent) }
+    func permission(for agent: AgentID) -> PermissionMode? { (Self.read() ?? data).permission(for: agent) }
 
     func recordModel(_ model: String?, for agent: AgentID) {
         update { $0.pick(model: model, for: agent) }
     }
 
+    func recordEffort(_ effort: String?, for agent: AgentID) {
+        update { $0.pick(effort: effort, for: agent) }
+    }
+
+    func recordPermission(_ mode: PermissionMode, for agent: AgentID) {
+        update { $0.pick(permission: mode, for: agent) }
+    }
+
+    func recordSidePanelWidth(_ width: Double) {
+        update { $0.sidePanelWidth = width }
+    }
+
     /// Replaces a family name saved by an older AgentPier with the exact version.
     func pinModel(for agent: AgentID, in catalog: ModelCatalog) {
-        guard let saved = preference(for: agent, project: nil).model,
+        guard let saved = preference(for: agent).model,
               case let exact = catalog.exactID(saved), exact != saved else { return }
         recordModel(exact, for: agent)
     }
 
-    func recordLaunch(agent: AgentID, project: String, preference: LaunchPreference) {
+    func recordLaunch(agent: AgentID, project: String) {
         update { data in
-            data.launched(agent, project: project, with: preference)
             data.projectAgents = (data.projectAgents ?? [:]).merging([project: agent]) { $1 }
             data.lastAgent = agent
             data.lastProjectPath = project

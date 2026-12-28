@@ -19,7 +19,7 @@ final class ComposerModel {
     private(set) var project: Project?
     private(set) var model: String?
     private(set) var effort: String?
-    /// In the workspace only. Not saved: a new chat begins with the account's setting.
+    /// In the workspace only: the one picked last, or else the account's setting.
     private(set) var permission: PermissionMode?
     var prompt: String = ""
     /// Workspace only.
@@ -72,9 +72,10 @@ final class ComposerModel {
     }
 
     /// A tab from the last run: its own choices win over the project's.
-    func restore(_ choice: LaunchPreference, prompt: String, attachments: [Attachment]) {
+    func restore(_ choice: LaunchPreference, permission saved: PermissionMode? = nil, prompt: String, attachments: [Attachment]) {
         model = choice.model
         effort = choice.effort
+        if let saved { (permission, picked) = (saved, true) }
         self.prompt = prompt
         self.attachments = attachments
     }
@@ -257,17 +258,21 @@ final class ComposerModel {
         }
     }
 
-    func selectEffort(_ id: String?) { effort = id }
+    func selectEffort(_ id: String?) {
+        effort = id
+        if !agent.isPreview { store.recordEffort(id, for: agent) }
+    }
 
     func selectPermission(_ mode: PermissionMode) {
         permission = mode
         picked = true
+        store.recordPermission(mode, for: agent)
     }
     @ObservationIgnored private var picked = false
 
-    /// The model picked last for the account, and the effort last used here.
+    /// The model and effort picked last for the account.
     private func applyPreferences() {
-        let pref = store.preference(for: agent, project: project?.path)
+        let pref = store.preference(for: agent)
         model = pref.model
         effort = pref.effort
         dropLeftoverEffort()
@@ -278,6 +283,11 @@ final class ComposerModel {
         picked = false
         guard hasFixedProject, let folder = project?.path else { return }
         let agent = agent
+        if agent.isConfigured, let last = store.permission(for: agent) {
+            permission = last
+            picked = true
+            return
+        }
         permission = .accountSetting(for: agent, in: folder)
         guard permission != nil, agent.provider == .codex else { return }
         // The last answer may be outdated, so ask again. A pick made meanwhile stays.
@@ -289,8 +299,7 @@ final class ComposerModel {
         }
     }
 
-    /// The model belongs to the account and the effort to the project, so they
-    /// may not fit. The built-in list does not know the real efforts.
+    /// The effort may have been picked with another model, so they may not fit. The built-in list does not know the real efforts.
     private func dropLeftoverEffort() {
         if let catalog, catalog.source != .documented { dropUnsupportedEffort() }
     }
@@ -348,13 +357,12 @@ final class ComposerModel {
         isLaunching = true
         errorMessage = nil
         let request = LaunchRequest(agent: agent, project: project, model: model, effort: effort, prompt: prompt, attachments: attachments)
-        let preference = LaunchPreference(model: model, effort: effort)
         Task { [weak self] in
             do {
                 if let onLaunch = self?.onLaunch { try onLaunch(request) }
                 else { _ = try await SessionLauncher.launch(request) }
                 guard let self else { return }
-                self.store.recordLaunch(agent: request.agent, project: request.project.path, preference: preference)
+                self.store.recordLaunch(agent: request.agent, project: request.project.path)
                 self.prompt = ""
                 self.attachments = []
                 self.onFinished?(true)

@@ -12,8 +12,11 @@ extension SessionHistory {
     /// the rows of the message box, tab states, project and tab selection, the saved state, stopped chats, failed
     /// resumes, both agents with stubs, permission modes, images and files, mentions, cards in a tab, provider looks, leftover agents, past
     /// conversations, the search, the usage, the arrow keys in a chat, the days log, the zoom,
-    /// formatted answers, the cards of edits, commands and reads, the side panel, and its changes, browser and side chat tabs.
+    /// formatted answers, the cards of edits, commands and reads, the side panel and its layout, and its changes, browser and side chat tabs.
     static func selfCheck() {
+        // Neither the user's choices nor their file take part.
+        PreferencesStore.fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString)/preferences.json")
+        defer { try? FileManager.default.removeItem(at: PreferencesStore.fileURL.deletingLastPathComponent()) }
         // Controls move to a new line before one is cut; the last stays at the right edge.
         let controls = [CGSize(width: 100, height: 34), CGSize(width: 80, height: 34), CGSize(width: 78, height: 36)]
         func origins(_ width: CGFloat) -> [CGPoint] { WrappingRow(spacing: 10).frames(controls, width: width).map(\.origin) }
@@ -77,6 +80,7 @@ extension SessionHistory {
             checkChanges()
             checkBrowser()
             checkWindowHeader()
+            checkPanelLayout()
             checkProviders()
             checkRecall()
             checkAttachments()
@@ -1483,6 +1487,38 @@ extension SessionHistory {
         precondition(new !== old && store.sessions.count == 2 && new.project == project && new.agent == agent)
         precondition(new.saved.model == "m" && new.saved.effort == "high" && new.setup!.prompt == "unsent")
         precondition(old.chatDraft.isEmpty && !new.chat.started && !new.busy && !old.chat.started)
+
+        // Permission, model and effort of every tab come back, from the file as well.
+        for agent in [AgentID.allCases.first { $0.provider == .claude }!, AgentID.allCases.first { $0.provider == .codex }!] {
+            let modes = PermissionMode.offered(for: agent.provider)
+            for mode in modes {
+                for conversation in ["c2", nil] {
+                    let tab = SavedTab(id: UUID(), project: project.path, agent: agent, model: "m", effort: "high",
+                                       permission: mode.rawValue, conversation: conversation)
+                    let read = try! JSONDecoder().decode(SavedTab.self, from: JSONEncoder().encode(tab))
+                    let session = free.session(for: read, in: project, text: "")
+                    precondition((session.setup?.permission ?? session.chat.permission) == mode && session.saved == tab, "\(mode) \(session.saved)")
+                }
+            }
+            // A pick in either kind of tab is saved with it.
+            for conversation in ["c2", nil] {
+                let session = free.session(for: SavedTab(id: UUID(), project: project.path, agent: agent, conversation: conversation), in: project, text: "")
+                if let setup = session.setup { setup.selectPermission(modes.last!) } else { session.chat.setPermission(modes.last!) }
+                precondition(session.saved.permission == modes.last!.rawValue)
+            }
+            // The next new chat starts with the choices picked last. A reopened one keeps its own.
+            let first = ComposerModel(agent: agent, project: project)
+            precondition(first.permission == modes.last!)
+            first.selectPermission(modes[1])
+            first.selectEffort("high")
+            let next = ComposerModel(agent: agent, project: Project(path: "/nonexistent/other", lastOpened: nil, isFavorite: false))
+            precondition(next.permission == modes[1] && next.store.preference(for: agent).effort == "high")
+            let kept = free.session(for: SavedTab(id: UUID(), project: project.path, agent: agent, permission: modes[2].rawValue), in: project, text: "")
+            precondition(kept.setup!.permission == modes[2])
+        }
+        // A name from a later version, or none, is the account's setting.
+        precondition(PermissionMode(saved: "later", for: .claude) == nil && PermissionMode(saved: nil, for: .codex) == nil)
+        precondition(PermissionMode.account.saved(for: .codex) == nil && PermissionMode.custom.saved(for: .codex) == nil)
     }
 
     /// Which past conversations are listed, with made-up files and a stub of Codex.
@@ -1796,20 +1832,21 @@ extension SessionHistory {
         let released = reply("9-2", older: ["9-1", "9"])
         precondition(released.exactID("claude-opus-9-1") == "claude-opus-9-1" && released.model("claude-opus-9-1")?.isOlder == true)
 
-        // A pick counts for the account in every project, a launch does not; effort belongs to the project.
-        let (work, other) = (AgentID(rawValue: "w"), AgentID(rawValue: "o"))
+        // Picks count for the account in every project, and a mode of the other agent is none.
+        let (work, other) = (AgentID.allCases.first { $0.provider == .claude }!, AgentID(rawValue: "o"))
         var saved = PreferencesData()
-        saved.pick(model: "5-5", for: work)
-        saved.launched(work, project: "/a", with: LaunchPreference(model: "5-5", effort: "low"))
         saved.pick(model: "5-6", for: work)
-        saved.launched(work, project: "/b", with: LaunchPreference(model: "5-6", effort: "high"))
-        precondition(saved.preference(for: work, project: "/a") == LaunchPreference(model: "5-6", effort: "low"))
-        precondition(saved.preference(for: work, project: "/new") == LaunchPreference(model: "5-6", effort: "high"))
-        precondition(saved.preference(for: other, project: "/a") == LaunchPreference())
-        saved.launched(work, project: "/a", with: LaunchPreference(model: "5-5", effort: nil))
-        precondition(saved.preference(for: work, project: "/a") == LaunchPreference(model: "5-6", effort: nil))
+        saved.pick(effort: "high", for: work)
+        precondition(saved.preference(for: work) == LaunchPreference(model: "5-6", effort: "high"))
+        precondition(saved.preference(for: other) == LaunchPreference() && saved.permission(for: work) == nil)
         saved.pick(model: nil, for: work)
-        precondition(saved.preference(for: work, project: "/b") == LaunchPreference(model: nil, effort: "high"))
+        precondition(saved.preference(for: work) == LaunchPreference(model: nil, effort: "high"))
+        for mode in PermissionMode.offered(for: .claude) {
+            saved.pick(permission: mode, for: work)
+            precondition(saved.permission(for: work) == mode)
+        }
+        saved.pick(permission: .fullAccess, for: work)
+        precondition(saved.permission(for: work) == nil)
 
         // The long context of the account's default stays.
         precondition(ClaudeProvider.withContext("claude-opus-5-5", default: "opus[1m]") == "claude-opus-5-5[1m]")

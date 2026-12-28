@@ -40,7 +40,7 @@ Press **⌘K** to find a project, tab or past chat by name. AgentPier saves unse
 
 ## Run tests beside the chat
 
-Press **⌘T** to open a terminal beside the chat. Run your project's test command and compare the output with the agent's answer. Each chat keeps its own terminals. **⌘J** hides and shows the side panel.
+Press **⌘T** to open a terminal beside the chat. Run your project's test command and compare the output with the agent's answer. Each chat keeps its own terminals. **⌘J** hides and shows the side panel. Drag its edge to change its width, or use the arrows button at its top right to cover the chat with it. The same button brings the chat back.
 
 ![Codex reviews test coverage beside three terminal tabs and a failed test](docs/screenshots/terminals.png)
 

@@ -101,7 +101,7 @@ enum TerminalComposer {
     }
 
     private static func applyPreferences() {
-        let pref = store.preference(for: agent, project: project)
+        let pref = store.preference(for: agent)
         model = pref.model
         effort = pref.effort
     }
@@ -116,7 +116,7 @@ enum TerminalComposer {
         }
     }
 
-    /// The model belongs to the account and the effort to the project, so they may not fit.
+    /// The effort may have been picked with another model, so they may not fit.
     private static func dropUnsupportedEffort() {
         guard let effort, let catalog, catalog.source != .documented,
               catalog.model(model) != nil || !availableEfforts.isEmpty,
@@ -248,6 +248,7 @@ enum TerminalComposer {
         let current = effort.flatMap { id in efforts.firstIndex { $0.id == id }.map { $0 + 1 } } ?? 0
         guard let i = menu("Effort", rows, current: current) else { return }
         effort = i == 0 ? nil : efforts[i - 1].id
+        store.recordEffort(effort, for: agent)
     }
 
     private static func readPrompt() {
@@ -265,7 +266,7 @@ enum TerminalComposer {
                                 model: model, effort: effort, prompt: prompt)
         do {
             let script = try SessionLauncher.stage(req)
-            store.recordLaunch(agent: agent, project: project, preference: LaunchPreference(model: model, effort: effort))
+            store.recordLaunch(agent: agent, project: project)
             if newTab, Terminal.current != nil {
                 try? FileManager.default.removeItem(at: script)      // launch() stages its own
                 try await SessionLauncher.launch(req)

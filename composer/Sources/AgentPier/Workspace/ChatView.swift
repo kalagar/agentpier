@@ -193,12 +193,18 @@ struct ChatView: View {
             ZStack(alignment: .topLeading) {
                 if choosesPermission, let mode = chat.permission, let anchor = anchors[.permission] {
                     DropdownPanel(anchor: anchor, geo: geo, width: PermissionPicker.width(for: agent).zoomed, onClose: closePermissionMenu) {
-                        PermissionPicker(account: agent, directory: directory, current: mode, onSelect: chat.setPermission, onClose: closePermissionMenu)
+                        PermissionPicker(account: agent, directory: directory, current: mode, onSelect: pick, onClose: closePermissionMenu)
                     }
                 }
             }
             .motion(Theme.Motion.quick, value: choosesPermission)
         }
+    }
+
+    /// New chats of this account start with it too.
+    private func pick(_ mode: PermissionMode) {
+        chat.setPermission(mode)
+        PreferencesStore().recordPermission(mode, for: agent)
     }
 
     private func closePermissionMenu() {

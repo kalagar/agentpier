@@ -26,6 +26,13 @@ enum PermissionMode: String {
         PermissionMode(rawValue: name).flatMap { (offered(for: .claude) + [.dontAsk]).contains($0) ? $0 : nil }
     }
 
+    /// The name to save, for one that can be chosen again. Nil means the account's setting.
+    func saved(for provider: ProviderKind) -> String? { Self.offered(for: provider).contains(self) ? rawValue : nil }
+    init?(saved name: String?, for provider: ProviderKind) {
+        guard let mode = name.flatMap(PermissionMode.init(rawValue:)), Self.offered(for: provider).contains(mode) else { return nil }
+        self = mode
+    }
+
     /// Removes the limits.
     var isDangerous: Bool { self == .bypass || self == .fullAccess }
 

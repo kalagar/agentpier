@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor
 final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidation {
     private let store: SessionStore
-    private let panel = SidePanel()
+    private let panel = SidePanel(width: PreferencesStore().data.sidePanelWidth)
     private let past: PastConversations
     private var window: NSWindow?
     /// Closed by the user, not minimized or hidden with the app.
@@ -31,6 +31,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         self.store = store ?? SessionStore()
         self.past = past ?? PastConversations()
         self.blocked = blocked
+        super.init()
+        self.store.onSelect = { [weak panel] in panel?.maximized = false }
     }
 
     func start() {
@@ -103,6 +105,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
 
     func stopAll() {
         store.saveForQuit()
+        if let width = panel.latestWidth { PreferencesStore().recordSidePanelWidth(width) }
         store.sessions.forEach { $0.stop() }
         signIns.values.forEach { $0.terminal.stop() }
     }
@@ -275,7 +278,13 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     @objc func closeTab() {
         guard let key = NSApp.keyWindow, key !== window else {
             guard window?.isKeyWindow == true, let chat = store.selected else { return }
-            if let tab = panel.keyboardTab(of: chat) { close(tab, beside: chat) } else { close(chat) }
+            if let tab = panel.keyboardTab(of: chat) {
+                close(tab, beside: chat)
+            } else if panel.maximized {
+                panel.maximized = false // Without tabs. The hidden chat must not close.
+            } else {
+                close(chat)
+            }
             return
         }
         key.performClose(nil)
@@ -288,7 +297,9 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     func newSideTab(_ kind: SideTab.Kind) {
         guard let project = store.selectedProject else { return }
         store.folderChecks += 1
+        let maximized = panel.maximized
         if store.selected == nil { store.add(unstartedSession(in: project)) }
+        panel.maximized = maximized // The tab was asked for, not its new chat.
         guard let chat = store.selected, chat.offers(kind) else { return }
         let tab = addSideTab(kind, beside: chat)
         panel.shown = true
@@ -470,14 +481,14 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         let preference = LaunchPreference(model: tab.model, effort: tab.effort)
         guard let conversation = tab.conversation else {
             let session = unstartedSession(id: tab.id, agent: agent, in: project)
-            session.setup?.restore(preference, prompt: text, attachments: attachments)
+            session.setup?.restore(preference, permission: PermissionMode(saved: tab.permission, for: agent.provider), prompt: text, attachments: attachments)
             return session
         }
         // A removed account must not fall back to another one.
         let unavailable = blocked.contains(tab.id) ? Self.blockedText : agent.isConfigured ? nil : agent.missingText
-        // Always the account's own setting, so that Bypass permissions or Full access never comes back unnoticed.
-        let permission: PermissionMode? = agent.provider == .codex ? agent.isConfigured ? .account : nil
-            : .accountSetting(for: agent, in: project.path)
+        // As the chat was left, Bypass permissions and Full access too.
+        let permission: PermissionMode? = !agent.isConfigured ? nil
+            : PermissionMode(saved: tab.permission, for: agent.provider) ?? (agent.provider == .codex ? .account : .accountSetting(for: agent, in: project.path))
         weak var restored: DeferredChat?
         let chat = DeferredChat(restoring: conversation, agent: agent, project: project,
                                 stopped: tab.stopped, unavailable: unavailable, permission: permission) { prompt in

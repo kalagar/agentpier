@@ -83,6 +83,8 @@ struct Hairline: View {
 /// Figma's "Header": a row at the top edge of the window, which also moves it.
 struct WindowHeader: ViewModifier {
     static var height: CGFloat { 40.zoomed }
+    /// The room that the window's buttons take without the sidebar.
+    static let buttonsWidth: CGFloat = 72
 
     func body(content: Content) -> some View {
         content

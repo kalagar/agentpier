@@ -16,6 +16,8 @@ struct WorkspaceView: View {
     let onSearch: (Project?) -> Void
     let onSettings: () -> Void
     var onUsage: (AgentID) -> Void = { _ in }
+    /// Only the chat's own minimum limits the columns. AppKit crashes with infinity.
+    private static let anyWidth: CGFloat = 10_000
     @FocusState private var focusedPast: String?
     @FocusState private var focusedContinue: String?
     @FocusState private var listFocused: Bool
@@ -61,11 +63,19 @@ struct WorkspaceView: View {
             .zoomedDefaults()
             .background(Theme.Palette.sidebarBackground)
             .toolbar(removing: .sidebarToggle)
-            .navigationSplitViewColumnWidth(min: 200, ideal: max(200, min(256.zoomed, 360)), max: max(360, 360.zoomed))
+            .navigationSplitViewColumnWidth(min: 200, ideal: max(200, min(256.zoomed, 360)), max: Self.anyWidth)
         } detail: {
-            VStack(spacing: 0) {
-                header
-                tabContent
+            ZStack {
+                // Hidden rather than removed, so it stays as it is.
+                VStack(spacing: 0) {
+                    header
+                    tabContent
+                }
+                .opacity(panel.maximized ? 0 : 1)
+                .allowsHitTesting(!panel.maximized)
+                .disabled(panel.maximized)
+                .accessibilityHidden(panel.maximized)
+                if panel.maximized { sidePanel }
             }
             .ignoresSafeArea(.container, edges: .top)
             .background(Theme.Palette.windowBackground)
@@ -73,14 +83,19 @@ struct WorkspaceView: View {
             .overlay(alignment: .leading) { Hairline(.vertical).ignoresSafeArea() }
             .zoomedDefaults()
             .frame(minWidth: 360)
-            .inspector(isPresented: $panel.shown) {
-                SidePanelView(store: store, panel: panel, onOpen: onNewSideTab, onClose: onCloseSide)
+            .inspector(isPresented: Binding(get: { panel.shown && !panel.maximized },
+                                            set: { if !panel.maximized { panel.shown = $0 } })) {
+                // A terminal or page has one view, which can only be in one place.
+                Group { if !panel.maximized { sidePanel } else { Color.clear } }
                     .ignoresSafeArea(.container, edges: .top)
                     .background(Theme.Palette.windowBackground)
                     .overlay(alignment: .leading) { Hairline(.vertical).ignoresSafeArea() }
                     .zoomedDefaults()
-                    .inspectorColumnWidth(min: 280, ideal: max(280, min(340.zoomed, 420)), max: 800)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { panel.currentWidth = $0 } // Also while hidden: opening it may report nothing new.
+                    .inspectorColumnWidth(min: SidePanel.minWidth, ideal: panel.width ?? max(SidePanel.minWidth, min(340.zoomed, 420)), max: Self.anyWidth)
             }
+            // Or a wide sidebar pushes the side panel out of a small window.
+            .frame(minWidth: panel.shown && !panel.maximized ? 361 + SidePanel.minWidth : 360)
         }
         // A folder may have been moved, deleted or put back in Finder.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -90,6 +105,11 @@ struct WorkspaceView: View {
         .onChange(of: store.selectedPath, initial: true) { past.refresh(store.selectedProject) }
         // With less, the sidebar and the side panel would run out of the window.
         .frame(minWidth: panel.shown ? 900 : 640, minHeight: 540)
+    }
+
+    private var sidePanel: some View {
+        SidePanelView(store: store, panel: panel, onOpen: onNewSideTab,
+                      besideButtons: panel.maximized && columns == .detailOnly, onClose: onCloseSide)
     }
 
     /// The tabs, level with the window's buttons. An open side panel has its own
@@ -110,7 +130,7 @@ struct WorkspaceView: View {
             }
         }
         // Without the sidebar, the window's buttons are here.
-        .padding(.leading, columns == .detailOnly ? 72 : 0)
+        .padding(.leading, columns == .detailOnly ? WindowHeader.buttonsWidth : 0)
         .modifier(WindowHeader())
     }
 

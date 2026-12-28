@@ -6,7 +6,21 @@ import SwiftUI
 @MainActor
 @Observable
 final class SidePanel {
-    var shown = false
+    static let minWidth: CGFloat = 280
+    var shown = false {
+        willSet { if shown, !newValue { keepWidth() } }
+        didSet { if !shown { maximized = false } }
+    }
+    /// The panel covers the chat. Selecting a chat brings the chat back.
+    var maximized = false {
+        willSet { if !maximized, newValue { keepWidth() } }
+    }
+    /// The width to come back with. SwiftUI does not always remember it.
+    private(set) var width: CGFloat?
+    /// What to save when the app quits. Nil if the panel was never open.
+    var latestWidth: CGFloat? { shown && !maximized && currentWidth >= Self.minWidth ? currentWidth : width }
+    /// Of the column beside the chat, as last laid out.
+    @ObservationIgnored var currentWidth: CGFloat = 0
     /// The tab that takes the keyboard once it is on screen. Selecting a
     /// chat never sets it, so typing does not end up in a shell.
     @ObservationIgnored private var focusing: UUID?
@@ -19,10 +33,22 @@ final class SidePanel {
     /// Counts the times that such a tab was asked to take the keyboard.
     private(set) var focusRequests = 0
 
+    init(width: Double? = nil) { self.width = width.map { max(Self.minWidth, $0) } }
+
+    private func keepWidth() { width = latestWidth }
+
     func toggle(beside chat: Session?) {
         shown.toggle()
         // Only a terminal is for typing.
         if shown, let tab = chat?.sideTab, tab.kind == .terminal { focus(tab) }
+    }
+
+    /// The content moves to another place, so its keyboard has to be given again.
+    func toggleMaximized(beside chat: Session?) {
+        maximized.toggle()
+        guard let tab = chat?.sideTab, tab.works else { return }
+        focusing = tab.id
+        focusRequests += 1
     }
 
     func focus(_ tab: SideTab) {
@@ -49,6 +75,8 @@ final class SidePanel {
         guard shown else { return nil }
         if rowFocused { return chat.sideTabs.first { $0.id == ringed } ?? chat.sideTab }
         if let tab = chat.sideTab, tab.id == focusedContent { return tab }
+        // The chat is out of sight, so it cannot be meant.
+        if maximized { return chat.sideTab }
         guard let tab = chat.sideTab, tab.contentView?.hasKeyboard == true else { return nil }
         return tab
     }
@@ -170,6 +198,8 @@ struct SidePanelView: View {
     let store: SessionStore
     let panel: SidePanel
     let onOpen: (SideTab.Kind) -> Void
+    /// The window's buttons are above the panel.
+    var besideButtons = false
     let onClose: (SideTab, Session) -> Void
     @State private var menuShown = false
 
@@ -177,7 +207,9 @@ struct SidePanelView: View {
         VStack(spacing: 0) {
             SideTabRow(
                 panel: panel, chat: store.selected, canOpen: store.selectedProject != nil,
-                menuShown: $menuShown, onClose: onClose)
+                menuShown: $menuShown, onMaximize: maximize, onClose: onClose)
+                .padding(.leading, besideButtons ? WindowHeader.buttonsWidth : 0)
+                .modifier(WindowHeader())
             if store.selectedProject == nil {
                 EmptyState(
                     title: "No project", icon: "folder",
@@ -226,6 +258,11 @@ struct SidePanelView: View {
         }
         .onChange(of: store.selected?.id) { menuShown = false }
     }
+
+    private func maximize() {
+        store.onLeave?() // Or typing would go on in the hidden chat.
+        panel.toggleMaximized(beside: store.selected)
+    }
 }
 
 // MARK: Tabs
@@ -235,6 +272,7 @@ private struct SideTabRow: View {
     let chat: Session?
     let canOpen: Bool
     @Binding var menuShown: Bool
+    let onMaximize: () -> Void
     let onClose: (SideTab, Session) -> Void
     @FocusState private var focused: UUID?
     /// Whether tabs are hidden to the left and to the right.
@@ -247,13 +285,16 @@ private struct SideTabRow: View {
             Button("New Side Panel Tab", systemImage: "plus") { menuShown.toggle() }
                 .help("Open a tab beside the chat")
                 .disabled(!canOpen)
+            Button(panel.maximized ? "Restore Side Panel" : "Maximize Side Panel",
+                   systemImage: panel.maximized ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                   action: onMaximize)
+                .help(panel.maximized ? "Show the chat again" : "Cover the chat with the side panel")
             Button("Hide Side Panel", systemImage: "sidebar.right") { panel.toggle(beside: chat) }
                 .help("Hide the side panel (⌘J)")
         }
         .labelStyle(.iconOnly)
         .buttonStyle(IconButtonStyle(tint: Theme.Palette.textSecondary))
         .padding(.trailing, Theme.Space.xs)
-        .modifier(WindowHeader())
         // Programs start and end without telling anyone.
         .task(id: chat?.id) {
             while !Task.isCancelled {
