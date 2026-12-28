@@ -122,7 +122,7 @@ struct BrowserView: View {
 }
 
 /// Places the page's own view.
-private struct WebHost: NSViewRepresentable {
+struct WebHost: NSViewRepresentable {
     let view: WKWebView
     let zoom: CGFloat
 

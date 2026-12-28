@@ -27,12 +27,19 @@ struct FileEdit: Equatable {
     var created = false
     /// Nil when the agent sent none, and until the edit is done.
     var diff: FileDiff?
+    /// How many lines changed, when the agent told only that.
+    var counts: LineCount?
 }
 
-struct FileDiff: Equatable {
-    struct Line: Equatable {
+struct LineCount: Equatable, Sendable {
+    var added = 0
+    var removed = 0
+}
+
+struct FileDiff: Equatable, Sendable {
+    struct Line: Equatable, Sendable {
         /// `gap`: unchanged lines that the agent did not send.
-        enum Kind { case same, added, removed, gap }
+        enum Kind: Sendable { case same, added, removed, gap }
         let kind: Kind
         /// In the old file for a removed line, otherwise in the new one. 0 if the
         /// agent did not say.
@@ -194,6 +201,38 @@ extension FileEdit {
         case "Write" where created: return (input["content"] as? String).flatMap { FileDiff(content: $0, .added) }
         default: return nil
         }
+    }
+
+    /// The files that changed while a command of Claude ran. Claude Code shows
+    /// the lines of only a few of them.
+    static func claudeShell(_ result: [String: Any]) -> [FileEdit] {
+        guard let changes = result["bashEditDiff"] as? [String: Any] else { return [] }
+        func paths(_ key: String) -> [String] { changes[key] as? [String] ?? [] }
+        var edits: [FileEdit] = [], places: [String: Int] = [:]
+        func place(_ path: String) -> Int {
+            if let index = places[path] { return index }
+            edits.append(FileEdit(path: path))
+            places[path] = edits.count - 1
+            return edits.count - 1
+        }
+        let changed = paths("changedFiles"), counts = changes["changedLines"] as? [Any] ?? []
+        for (index, path) in changed.enumerated() {
+            let edit = place(path)
+            // A file that is not text has none.
+            guard counts.count == changed.count, let count = counts[index] as? [String: Any],
+                  let added = count["added"] as? Int, let removed = count["removed"] as? Int, added + removed > 0 else { continue }
+            edits[edit].counts = LineCount(added: added, removed: removed)
+        }
+        for file in changes["files"] as? [[String: Any]] ?? [] {
+            guard let path = file["filePath"] as? String else { continue }
+            let edit = place(path)
+            edits[edit].diff = (file["hunks"] as? [[String: Any]]).flatMap(FileDiff.init(patch:))
+            edits[edit].created = file["created"] as? Bool == true
+            edits[edit].deleted = file["deleted"] as? Bool == true
+        }
+        for path in paths("createdFiles") { edits[place(path)].created = true }
+        for path in paths("deletedFiles") { edits[place(path)].deleted = true }
+        return edits
     }
 
     static func codex(_ change: [String: Any], done: Bool) -> FileEdit? {

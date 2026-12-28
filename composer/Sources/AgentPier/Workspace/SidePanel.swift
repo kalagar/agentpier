@@ -119,6 +119,8 @@ final class SideTab: Identifiable {
     private(set) var shell: TerminalProcess?
     /// In a browser tab.
     let page: BrowserPage?
+    /// In a changes tab.
+    let diffPage: DiffPage?
     /// In a side chat tab.
     let sideChat: SideChat?
     /// Tells the side chats of one chat apart.
@@ -137,6 +139,7 @@ final class SideTab: Identifiable {
         self.kind = kind
         self.project = project
         page = kind == .browser ? BrowserPage(address: address) : nil
+        diffPage = kind == .changes ? DiffPage() : nil
         self.sideChat = sideChat?.chat
         number = sideChat?.number ?? 1
         openShell()
@@ -155,7 +158,7 @@ final class SideTab: Identifiable {
     var spokenName: String { name == kind.title || kind == .sideChat ? name : "\(kind.title), \(name)" }
     var saved: SavedSideTab { SavedSideTab(id: id, type: kind.rawValue, address: page?.savedAddress) }
     /// Takes the keyboard without SwiftUI knowing.
-    var contentView: NSView? { shell?.view ?? (page?.opened == true ? page?.view : nil) }
+    var contentView: NSView? { shell?.view ?? (page?.opened == true ? page?.view : nil) ?? (diffPage?.shown == true ? diffPage?.view : nil) }
     /// False for a terminal without a folder.
     var works: Bool { kind != .terminal || shell != nil }
 

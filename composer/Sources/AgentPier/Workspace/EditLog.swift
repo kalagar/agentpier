@@ -8,7 +8,7 @@ struct AgentEdit: Equatable, Sendable {
 }
 
 /// Collects the edits that were made, by the rules of the edit cards. Failed,
-/// refused and stopped ones are left out.
+/// refused and stopped ones are left out. Of a command, whatever it changed counts.
 struct EditLog {
     private(set) var edits: [AgentEdit] = []
     /// Calls of Claude without a result so far.
@@ -21,10 +21,15 @@ struct EditLog {
         case "assistant":
             var calls: [ChatItem] = []
             ClaudeChat.appendAssistant(message["message"] as? [String: Any], text: false, to: &calls)
-            open += calls.filter { if case .edits = $0.activity { true } else { false } }
+            open += calls.filter { if case .edits = $0.activity { true } else { $0.toolName == "Bash" } }
         case "user" where !open.isEmpty:
             ClaudeChat.applyToolResults(message, to: &open)
             for call in open where call.state != .running {
+                if call.toolName == "Bash" {
+                    let files = ClaudeChat.resultDetails(message).map(FileEdit.claudeShell) ?? []
+                    if !files.isEmpty { add(files, of: call) }
+                    continue
+                }
                 guard nested, case .edits(var files) = call.activity, files[0].diff == nil else { add(call); continue }
                 // Claude Code keeps no details of a subagent's edits, only the call and its result.
                 files[0].created = call.toolName == "Write" && call.output?.hasPrefix("File created") == true
@@ -48,13 +53,17 @@ struct EditLog {
     /// Records can hold a call twice.
     private mutating func add(_ call: ChatItem) {
         guard call.state == .done, case .edits(let files) = call.activity else { return }
+        add(files, of: call)
+    }
+
+    private mutating func add(_ files: [FileEdit], of call: ChatItem) {
         let id = call.toolID ?? UUID().uuidString
         if known.insert(id).inserted { edits.append(AgentEdit(id: id, files: files)) }
     }
 }
 
 /// A file in a changes tab, with all its edits.
-struct ChangedFile: Identifiable, Equatable {
+struct ChangedFile: Identifiable, Equatable, Sendable {
     enum Kind: String { case modified = "M", added = "A", deleted = "D" }
 
     /// Stays while the list grows, also when the file is renamed.
@@ -66,13 +75,20 @@ struct ChangedFile: Identifiable, Equatable {
     /// Its name before the agent renamed it.
     private(set) var oldPath: String?
     private(set) var diffs: [FileDiff] = []
+    /// Edits that came without a diff, and the lines that they are known to have changed.
+    private(set) var unseen = 0
+    private var unseenLines = LineCount()
+    /// Git's diff of the whole file, instead of `diffs`. Empty if git shows no lines, as for an image.
+    private(set) var patch: String?
     /// The agent made it.
     private var created: Bool
     private var deleted = false
 
     var kind: Kind { deleted ? .deleted : created ? .added : .modified }
-    var added: Int { diffs.reduce(0) { $0 + $1.added } }
-    var removed: Int { diffs.reduce(0) { $0 + $1.removed } }
+    var added: Int { diffs.reduce(unseenLines.added) { $0 + $1.added } }
+    var removed: Int { diffs.reduce(unseenLines.removed) { $0 + $1.removed } }
+    /// False if nothing is known about its lines.
+    var counted: Bool { !diffs.isEmpty || unseenLines != LineCount() }
 
     /// In the order of their first edits.
     static func list(_ edits: [AgentEdit], in folder: String) -> [ChangedFile] {
@@ -86,7 +102,13 @@ struct ChangedFile: Identifiable, Equatable {
                 files.append(ChangedFile(id: id, path: path, created: edit.created))
             }
             files[index].deleted = edit.deleted
-            if let diff = edit.diff { files[index].diffs.append(diff) }
+            if let diff = edit.diff {
+                files[index].diffs.append(diff)
+            } else if edit.movedTo == nil {
+                files[index].unseen += 1
+                files[index].unseenLines.added += edit.counts?.added ?? 0
+                files[index].unseenLines.removed += edit.counts?.removed ?? 0
+            }
             guard let target = edit.movedTo?.path(in: folder), target != path else { continue }
             files[index].path = target
             if !files[index].created {
@@ -96,6 +118,9 @@ struct ChangedFile: Identifiable, Equatable {
             // It took the place of a file that has edits of its own.
             if let other = files.indices.first(where: { $0 != index && files[$0].path == target }) {
                 files[index].diffs = files[other].diffs + files[index].diffs
+                files[index].unseen += files[other].unseen
+                files[index].unseenLines.added += files[other].unseenLines.added
+                files[index].unseenLines.removed += files[other].unseenLines.removed
                 files[index].created = files[index].created && files[other].created
                 files[index].replaced.formUnion(files[other].replaced.union([files[other].id]))
                 files.remove(at: other)
@@ -106,6 +131,13 @@ struct ChangedFile: Identifiable, Equatable {
 
     private init(id: String, path: String, created: Bool) {
         (self.id, self.path, self.created) = (id, path, created)
+    }
+
+    /// From git.
+    init(path: String, oldPath: String?, created: Bool, deleted: Bool, counts: LineCount, patch: String) {
+        self.init(id: path, path: path, created: created)
+        (self.oldPath, self.deleted, unseenLines, self.patch) = (oldPath, deleted, counts, patch)
+        if let oldPath { replaced = [oldPath] }
     }
 }
 

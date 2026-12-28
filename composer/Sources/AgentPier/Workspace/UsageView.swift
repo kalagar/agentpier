@@ -7,7 +7,9 @@ private typealias Palette = Theme.Palette
 @Observable
 final class UsageModel {
     enum State {
-        case loading, loaded(Usage), failed(String)
+        case loading
+        case loaded(Usage)
+        case failed(String)
     }
 
     let agent: AgentID
@@ -26,12 +28,19 @@ final class UsageModel {
     func refresh() async {
         guard !reading else { return }
         reading = true
-        defer { reading = false; readAt = .now }
+        defer {
+            reading = false
+            readAt = .now
+        }
         // Old values must not pass for current ones, so a failure replaces them.
-        do { state = .loaded(try await load(agent)) } catch { state = .failed(error.localizedDescription) }
+        do { state = .loaded(try await load(agent)) } catch {
+            state = .failed(error.localizedDescription)
+        }
     }
 
-    func isOlder(than age: TimeInterval) -> Bool { readAt.map { Date.now.timeIntervalSince($0) >= age } ?? false }
+    func isOlder(than age: TimeInterval) -> Bool {
+        readAt.map { Date.now.timeIntervalSince($0) >= age } ?? false
+    }
 
     var usage: Usage? { if case .loaded(let usage) = state { usage } else { nil } }
 }
@@ -45,7 +54,8 @@ struct UsageView: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.popover)
         ZStack {
-            Color.clear.contentShape(Rectangle()).onTapGesture(perform: onClose).accessibilityHidden(true)
+            Color.clear.contentShape(Rectangle()).onTapGesture(perform: onClose)
+                .accessibilityHidden(true)
             VStack(spacing: 20.zoomed) {
                 header.padding(.horizontal, Theme.Space.lg)
                 // Scrolls where the window is too low.
@@ -58,7 +68,10 @@ struct UsageView: View {
             .frame(maxWidth: 600.zoomed)
             .background { shape.fill(Palette.popoverBackground).onTapGesture {} }
             // On a shape alone, or every text inside would cast it too. Figma's spread is -12.
-            .background { shape.inset(by: 12.zoomed).fill(Palette.popoverBackground).shadow(color: .black.opacity(0.25), radius: 25.zoomed, y: 25.zoomed) }
+            .background {
+                shape.inset(by: 12.zoomed).fill(Palette.popoverBackground).shadow(
+                    color: .black.opacity(0.25), radius: 25.zoomed, y: 25.zoomed)
+            }
             .overlay { shape.strokeBorder(Palette.borderStrong).allowsHitTesting(false) }
             .padding(Theme.Space.md)
         }
@@ -71,21 +84,29 @@ struct UsageView: View {
         HStack(spacing: Theme.Space.sm) {
             BrandGlyph(mark: model.agent.mark, color: model.agent.accent, size: 20)
             VStack(alignment: .leading, spacing: 0) {
-                Text("Usage").font(Theme.font(15, .semibold)).tracking(-0.15.zoomed).foregroundStyle(Palette.textPrimary)
+                Text("Usage").font(Theme.font(15, .semibold)).tracking(-0.15.zoomed)
+                    .foregroundStyle(Palette.textPrimary)
                     .frame(height: 23.zoomed)
                     .accessibilityAddTraits(.isHeader)
-                Text([model.agent.label, model.usage?.plan.map { "\($0) plan" }].compactMap { $0 }.joined(separator: " · "))
-                    .font(Theme.Typeface.secondary).foregroundStyle(Palette.textSecondary)
-                    .lineLimit(1)
-                    .frame(height: 18.zoomed)
+                Text(
+                    [model.agent.label, model.usage?.plan.map { "\($0) plan" }].compactMap { $0 }
+                        .joined(separator: " · ")
+                )
+                .font(Theme.Typeface.secondary).foregroundStyle(Palette.textSecondary)
+                .lineLimit(1)
+                .frame(height: 18.zoomed)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: Theme.Space.xxs) {
-                Button { Task { await model.refresh() } } label: { Image(systemName: "arrow.clockwise") }
-                    .opacity(model.reading ? 0.4 : 1)
-                    .disabled(model.reading)
-                    .help("Refresh")
-                    .accessibilityLabel("Refresh")
+                Button {
+                    Task { await model.refresh() }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                }
+                .opacity(model.reading ? 0.4 : 1)
+                .disabled(model.reading)
+                .help("Refresh")
+                .accessibilityLabel("Refresh")
                 Button(action: onClose) { Image(systemName: "xmark") }
                     .keyboardShortcut(.cancelAction)
                     .help("Close (esc)")
@@ -136,7 +157,9 @@ struct UsageView: View {
         VStack(spacing: Theme.Space.sm) {
             ForEach(Array(stride(from: 0, to: limits.count, by: 2)), id: \.self) { index in
                 HStack(spacing: Theme.Space.sm) {
-                    ForEach(limits[index..<min(index + 2, limits.count)]) { LimitCard(limit: $0, accent: model.agent.accent) }
+                    ForEach(limits[index..<min(index + 2, limits.count)]) {
+                        LimitCard(limit: $0, accent: model.agent.accent)
+                    }
                 }
             }
         }
@@ -149,12 +172,16 @@ struct UsageView: View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
             HStack(spacing: Theme.Space.sm) {
                 VStack(alignment: .leading, spacing: 2.zoomed) {
-                    Text("What used it").font(Theme.Typeface.heading).foregroundStyle(Palette.textPrimary)
-                        .frame(height: 21.zoomed)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("\(activity.requests) request\(activity.requests == 1 ? "" : "s") in \(activity.sessions) session\(activity.sessions == 1 ? "" : "s")")
-                        .font(Theme.Typeface.caption).foregroundStyle(Palette.textMuted)
-                        .frame(height: 17.zoomed)
+                    Text("What used it").font(Theme.Typeface.heading).foregroundStyle(
+                        Palette.textPrimary
+                    )
+                    .frame(height: 21.zoomed)
+                    .accessibilityAddTraits(.isHeader)
+                    Text(
+                        "\(activity.requests) request\(activity.requests == 1 ? "" : "s") in \(activity.sessions) session\(activity.sessions == 1 ? "" : "s")"
+                    )
+                    .font(Theme.Typeface.caption).foregroundStyle(Palette.textMuted)
+                    .frame(height: 17.zoomed)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 TimeChoice(week: $week)
@@ -164,8 +191,10 @@ struct UsageView: View {
         let outside = (activity.plugins + activity.servers).sorted { $0.percent > $1.percent }
         if !(activity.skills + outside + activity.subagents).isEmpty {
             HStack(alignment: .top, spacing: Theme.Space.lg) {
-                VStack(spacing: Theme.Space.sm) { ShareList(title: "Skills", shares: activity.skills, most: 6) }
-                    .frame(maxWidth: .infinity)
+                VStack(spacing: Theme.Space.sm) {
+                    ShareList(title: "Skills", shares: activity.skills, most: 6)
+                }
+                .frame(maxWidth: .infinity)
                 VStack(spacing: Theme.Space.sm) {
                     ShareList(title: "Plugins and MCP servers", shares: outside, most: 3)
                     ShareList(title: "Subagents", shares: activity.subagents, most: 3)
@@ -187,7 +216,8 @@ struct UsageView: View {
                     Text("\(tip.percent)%").font(Theme.Typeface.controlSemibold)
                         .frame(width: 36.zoomed, height: 20.zoomed, alignment: .leading)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(tip.name).font(Theme.Typeface.controlMedium).frame(minHeight: 20.zoomed)
+                        Text(tip.name).font(Theme.Typeface.controlMedium).frame(
+                            minHeight: 20.zoomed)
                         if let detail = tip.detail {
                             Text(detail.prefix(1).uppercased() + detail.dropFirst())
                                 .font(Theme.Typeface.caption).foregroundStyle(Palette.textMuted)
@@ -229,18 +259,22 @@ private struct LimitCard: View {
                 .frame(height: 18.zoomed)
             HStack(alignment: .firstTextBaseline, spacing: 6.zoomed) {
                 // Figma's -0.52, and a little closer: at this size it draws Inter's narrower display shapes.
-                Text("\(limit.percent)%").font(Theme.font(26, .semibold)).tracking(-1.zoomed).foregroundStyle(Palette.textPrimary)
+                Text("\(limit.percent)%").font(Theme.font(26, .semibold)).tracking(-1.zoomed)
+                    .foregroundStyle(Palette.textPrimary)
                 Text("used").font(Theme.Typeface.secondary).foregroundStyle(Palette.textMuted)
                 if let warning {
-                    Image(systemName: "exclamationmark.circle.fill").font(Theme.font(12)).foregroundStyle(warning)
+                    Image(systemName: "exclamationmark.circle.fill").font(Theme.font(12))
+                        .foregroundStyle(warning)
                         .accessibilityLabel("Almost used up")
                 }
             }
             .frame(height: 32.zoomed)
             Meter(percent: limit.percent, color: warning ?? accent, height: 6)
-            Text(limit.resetText() ?? " ").font(Theme.Typeface.caption).foregroundStyle(Palette.textMuted)
-                .lineLimit(1)
-                .frame(height: 17.zoomed)
+            Text(limit.resetText() ?? " ").font(Theme.Typeface.caption).foregroundStyle(
+                Palette.textMuted
+            )
+            .lineLimit(1)
+            .frame(height: 17.zoomed)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Theme.Space.md)
@@ -260,8 +294,10 @@ struct AccountUsage: View {
         case .loading:
             note("Reading usage…") { ProgressView().controlSize(.mini).zoomedControl() }
         case .failed(let reason):
-            note(Usage.Unavailable().localizedDescription) { Image(systemName: "info.circle").accessibilityHidden(true) }
-                .help(reason)
+            note(Usage.Unavailable().localizedDescription) {
+                Image(systemName: "info.circle").accessibilityHidden(true)
+            }
+            .help(reason)
         case .loaded(let usage):
             // One column where two would cut the texts.
             ViewThatFits(in: .horizontal) {
@@ -272,9 +308,12 @@ struct AccountUsage: View {
     }
 
     private func note(_ text: String, @ViewBuilder icon: () -> some View) -> some View {
-        HStack(spacing: 6.zoomed) { icon(); Text(text) }
-            .font(Theme.Typeface.caption).foregroundStyle(Palette.textMuted)
-            .frame(minHeight: 14.zoomed)
+        HStack(spacing: 6.zoomed) {
+            icon()
+            Text(text)
+        }
+        .font(Theme.Typeface.caption).foregroundStyle(Palette.textMuted)
+        .frame(minHeight: 14.zoomed)
     }
 
     private func rows(_ limits: [Usage.Limit], columns: Int) -> some View {
@@ -283,7 +322,11 @@ struct AccountUsage: View {
                 HStack(alignment: .top, spacing: Theme.Space.md) {
                     ForEach(0..<columns, id: \.self) { column in
                         Group {
-                            if index + column < limits.count { bar(limits[index + column]) } else { Color.clear.frame(height: 0) }
+                            if index + column < limits.count {
+                                bar(limits[index + column])
+                            } else {
+                                Color.clear.frame(height: 0)
+                            }
                         }
                         .frame(minWidth: columns > 1 ? 180.zoomed : nil, maxWidth: .infinity)
                     }
@@ -298,12 +341,16 @@ struct AccountUsage: View {
             HStack(spacing: Theme.Space.xs) {
                 Text(limit.title).foregroundStyle(Palette.textSecondary)
                 Spacer(minLength: 0)
-                Text("\(limit.percent)% used").foregroundStyle(Palette.textPrimary).layoutPriority(1)
+                Text("\(limit.percent)% used").foregroundStyle(Palette.textPrimary).layoutPriority(
+                    1)
             }
-            Meter(percent: limit.percent, color: high ? Palette.warning : accent, height: 4, track: Palette.border)
+            Meter(
+                percent: limit.percent, color: high ? Palette.warning : accent, height: 4,
+                track: Palette.border)
             HStack(spacing: 5.zoomed) {
                 if high {
-                    Image(systemName: "exclamationmark.triangle").font(Theme.font(10)).foregroundStyle(Palette.warning)
+                    Image(systemName: "exclamationmark.triangle").font(Theme.font(10))
+                        .foregroundStyle(Palette.warning)
                         .accessibilityLabel("Almost used up")
                 }
                 if let reset = limit.resetText() { Text(reset).foregroundStyle(Palette.textMuted) }
@@ -330,7 +377,7 @@ private struct Meter: View {
             }
             .frame(height: height.zoomed)
             .clipShape(Capsule())
-            .accessibilityHidden(true) // The number stands beside it.
+            .accessibilityHidden(true)  // The number stands beside it.
     }
 }
 
@@ -350,12 +397,16 @@ private struct ShareList: View {
                 ForEach(Array(shares.prefix(most).enumerated()), id: \.offset) { _, share in
                     HStack(spacing: Theme.Space.sm) {
                         // Without the plugin, which has a row of its own.
-                        Text(share.name.split(separator: ":").last ?? "").font(Theme.Typeface.key).foregroundStyle(Palette.textPrimary)
+                        Text(share.name.split(separator: ":").last ?? "").font(Theme.Typeface.key)
+                            .foregroundStyle(Palette.textPrimary)
                             .lineLimit(1).truncationMode(.middle)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        Meter(percent: share.percent, color: Palette.textSecondary, height: 4).frame(width: 64.zoomed)
-                        Text("\(share.percent)%").font(Theme.Typeface.sectionLabel).foregroundStyle(Palette.textSecondary)
-                            .frame(width: 30.zoomed, alignment: .trailing)
+                        Meter(percent: share.percent, color: Palette.textSecondary, height: 4)
+                            .frame(width: 64.zoomed)
+                        Text("\(share.percent)%").font(Theme.Typeface.sectionLabel).foregroundStyle(
+                            Palette.textSecondary
+                        )
+                        .frame(width: 30.zoomed, alignment: .trailing)
                     }
                     .frame(height: 22.zoomed)
                     .help(share.name)
@@ -377,17 +428,24 @@ private struct TimeChoice: View {
         }
         .padding(3.zoomed)
         .frame(width: 180.zoomed, height: 30.zoomed)
-        .background(Palette.windowBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+        .background(
+            Palette.windowBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.control)
+        )
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Palette.border))
     }
 
     private func part(_ title: String, _ value: Bool) -> some View {
         let chosen = week == value
-        return Button { week = value } label: {
+        return Button {
+            week = value
+        } label: {
             Text(title).font(Theme.font(12, .medium))
                 .foregroundStyle(chosen ? Palette.textPrimary : Palette.textSecondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(chosen ? Palette.selection : .clear, in: RoundedRectangle(cornerRadius: 6.zoomed))
+                .background(
+                    chosen ? Palette.selection : .clear,
+                    in: RoundedRectangle(cornerRadius: 6.zoomed)
+                )
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

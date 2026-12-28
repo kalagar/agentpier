@@ -1,5 +1,5 @@
-import SwiftUI
 import AppKit
+import SwiftUI
 
 /// Semantic design tokens. Views never use raw hex values — only these.
 /// Colours are the Dark mode of the Figma file's "Color" variables.
@@ -42,7 +42,7 @@ enum Theme {
         /// Named and ordered by `AccountColour`.
         static let accountOrange = Color(hex: 0xE88952)
         static let accountYellow = Color(hex: 0xE0B83F)
-        static let accountGreen = Color(hex: 0x10B981)
+        static let accountGreen = Color(hex: 0x10A37F)
         static let accountBlue = Color(hex: 0x38BDF8)
         static let accountPurple = Color(hex: 0x9B7BFF)
         static let accountPink = Color(hex: 0xF07AB8)
@@ -111,17 +111,24 @@ enum Theme {
 
         /// Inter, for a text view.
         static func text(_ size: CGFloat, _ weight: Font.Weight = .regular) -> NSFont {
-            let system: NSFont.Weight = weight == .medium ? .medium : weight == .semibold ? .semibold : weight == .bold ? .bold : .regular
-            return hasInter ? NSFont(name: inter(weight), size: size.zoomed)! : .systemFont(ofSize: size.zoomed, weight: system)
+            let system: NSFont.Weight =
+                weight == .medium
+                ? .medium : weight == .semibold ? .semibold : weight == .bold ? .bold : .regular
+            return hasInter
+                ? NSFont(name: inter(weight), size: size.zoomed)!
+                : .systemFont(ofSize: size.zoomed, weight: system)
         }
 
         /// JetBrains Mono, for a text view.
         static func code(_ size: CGFloat) -> NSFont {
-            NSFont(name: jetBrains, size: size.zoomed) ?? .monospacedSystemFont(ofSize: size.zoomed, weight: .regular)
+            NSFont(name: jetBrains, size: size.zoomed)
+                ?? .monospacedSystemFont(ofSize: size.zoomed, weight: .regular)
         }
 
         private static func mono(_ size: CGFloat) -> Font {
-            hasJetBrains ? .custom(jetBrains, fixedSize: size.zoomed) : .system(size: size.zoomed, design: .monospaced)
+            hasJetBrains
+                ? .custom(jetBrains, fixedSize: size.zoomed)
+                : .system(size: size.zoomed, design: .monospaced)
         }
 
         fileprivate static func inter(_ weight: Font.Weight) -> String {
@@ -141,20 +148,32 @@ enum Theme {
         static let hasInter: Bool = {
             var folder = Bundle.main.resourceURL?.appending(path: "Fonts")
             #if DEBUG
-            // `swift run` has no app bundle.
-            if folder.map({ !FileManager.default.fileExists(atPath: $0.path) }) ?? true {
-                folder = URL(filePath: #filePath).appending(path: "../../../../Support/Fonts").standardizedFileURL
-            }
+                // `swift run` has no app bundle.
+                if folder.map({ !FileManager.default.fileExists(atPath: $0.path) }) ?? true {
+                    folder =
+                        URL(filePath: #filePath).appending(path: "../../../../Support/Fonts")
+                        .standardizedFileURL
+                }
             #endif
-            let files = folder.flatMap { try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil) } ?? []
-            for file in files where file.pathExtension == "ttf" { CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil) }
-            return [Font.Weight.regular, .medium, .semibold, .bold].allSatisfy { NSFont(name: inter($0), size: 12) != nil }
+            let files =
+                folder.flatMap {
+                    try? FileManager.default.contentsOfDirectory(
+                        at: $0, includingPropertiesForKeys: nil)
+                } ?? []
+            for file in files where file.pathExtension == "ttf" {
+                CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil)
+            }
+            return [Font.Weight.regular, .medium, .semibold, .bold].allSatisfy {
+                NSFont(name: inter($0), size: 12) != nil
+            }
         }()
     }
 
     /// A symbol, or text with a size of its own.
     static func font(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        Typeface.hasInter ? .custom(Typeface.inter(weight), fixedSize: size.zoomed) : .system(size: size.zoomed, weight: weight)
+        Typeface.hasInter
+            ? .custom(Typeface.inter(weight), fixedSize: size.zoomed)
+            : .system(size: size.zoomed, weight: weight)
     }
 
     enum Motion {
@@ -169,11 +188,12 @@ enum Theme {
 
 extension Color {
     init(hex: UInt32, opacity: Double = 1) {
-        self.init(.sRGB,
-                  red: Double((hex >> 16) & 0xFF) / 255,
-                  green: Double((hex >> 8) & 0xFF) / 255,
-                  blue: Double(hex & 0xFF) / 255,
-                  opacity: opacity)
+        self.init(
+            .sRGB,
+            red: Double((hex >> 16) & 0xFF) / 255,
+            green: Double((hex >> 8) & 0xFF) / 255,
+            blue: Double(hex & 0xFF) / 255,
+            opacity: opacity)
     }
 }
 
@@ -188,7 +208,8 @@ struct MotionAware: ViewModifier {
 }
 
 extension View {
-    func motion<V: Hashable>(_ animation: Animation = Theme.Motion.standard, value: V) -> some View {
+    func motion<V: Hashable>(_ animation: Animation = Theme.Motion.standard, value: V) -> some View
+    {
         modifier(MotionAware(animation: animation, value: AnyHashable(value)))
     }
 }

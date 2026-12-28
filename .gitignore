@@ -1,4 +1,5 @@
 .build/
+node_modules/
 .swiftpm/
 .DS_Store
 *.xcuserstate

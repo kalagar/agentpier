@@ -478,6 +478,8 @@ final class DeferredChat: AgentChat {
         case read([AgentEdit])
     }
     private(set) var pastEdits = PastEdits.none
+    /// All that changes while the agent works, if the project is in a git repository.
+    let snapshots: ChatSnapshots
     /// Why the conversation cannot continue; offers a new chat.
     private var gone: ChatItem?
     /// When the app closed while the agent worked, until a message is accepted.
@@ -501,6 +503,12 @@ final class DeferredChat: AgentChat {
         savedID = nil
         self.unavailable = unavailable
         agentName = ""
+        snapshots = ChatSnapshots(project: project.path)
+        followTurns()
+    }
+
+    private func followTurns() {
+        snapshots.follow(conversation: { [weak self] in self?.sessionID }) { [weak self] in self?.inner?.turn.busy ?? false }
     }
 
     /// A session from before a restart. `make` must resume `id`.
@@ -517,6 +525,8 @@ final class DeferredChat: AgentChat {
         name = "Loading…"
         loading = true
         pastEdits = .unread
+        snapshots = ChatSnapshots(project: project.path, restoring: id)
+        followTurns()
     }
 
     func restored(_ loaded: SessionHistory.Loaded) {
@@ -571,6 +581,12 @@ final class DeferredChat: AgentChat {
         guard case .read(let past) = pastEdits else { return new }
         let known = Set(past.map(\.id))
         return past + new.filter { !known.contains($0.id) }
+    }
+    /// The edited files with their diffs, for a changes tab.
+    var changedFiles: [ChangedFile] {
+        var past: [AgentEdit] = []
+        if !snapshots.complete, case .read(let read) = pastEdits { past = read }
+        return ChangedFile.list(edits, and: snapshots.files, past: past, in: project.path)
     }
     func readPastEdits(_ read: (String) async -> [AgentEdit]?) async {
         guard let savedID else { return }

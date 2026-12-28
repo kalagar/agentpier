@@ -20,6 +20,8 @@ macOS 15+ launcher and workspace for Claude Code and Codex. A Swift 6 package in
 - Entry point and mode selection: `composer/Sources/AgentPier/App/main.swift`,
   `composer/Support/agentpier`.
 - Changing colours or other UI tokens: `composer/Sources/AgentPier/DesignSystem/Theme.swift`.
+- Changing how the Changes tab draws diffs (`@pierre/diffs`): `composer/diff-viewer/viewer.js`,
+  then `npm ci --ignore-scripts && npm run build` there. The output in `composer/Support/DiffViewer` is committed.
 - Changing account defaults: `config/presets.json`.
 - Changing the cmux toolbar or actions: `lib/generate-cmux-json.jq`,
   `cmux/cmux.base.json`.

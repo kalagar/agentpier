@@ -162,6 +162,8 @@ final class ClaudeChat: AgentChat {
         process.executableURL = URL(fileURLWithPath: "/bin/zsh")
         process.arguments = ["-lc", "exec " + words.joined(separator: " ")]
         process.currentDirectoryURL = URL(fileURLWithPath: directory)
+        // For a changes tab. By default, only Auto mode tells what a command changed.
+        process.environment = ["CLAUDE_CODE_BASH_EDIT_DIFF": "1"].merging(ProcessInfo.processInfo.environment) { $1 }
 
         let output = Pipe(), errors = Pipe()
         process.standardInput = input
@@ -418,13 +420,19 @@ final class ClaudeChat: AgentChat {
         }
     }
 
-    /// Takes the whole message: what Claude Code notes beside its body has another
-    /// name in a saved conversation than in the stream.
+    /// What Claude Code notes beside the body of a message. It has another name in
+    /// a saved conversation than in the stream, and belongs to the only result.
+    nonisolated static func resultDetails(_ message: [String: Any]) -> [String: Any]? {
+        let blocks = (message["message"] as? [String: Any])?["content"] as? [[String: Any]] ?? []
+        guard blocks.count(where: { $0["type"] as? String == "tool_result" }) == 1 else { return nil }
+        return (message["tool_use_result"] ?? message["toolUseResult"]) as? [String: Any]
+    }
+
+    /// Takes the whole message, for its `resultDetails`.
     nonisolated static func applyToolResults(_ message: [String: Any], to items: inout [ChatItem]) {
         let blocks = (message["message"] as? [String: Any])?["content"] as? [[String: Any]] ?? []
-        // Belongs to the only result in the message.
         let one = blocks.count { $0["type"] as? String == "tool_result" } == 1
-        let details = one ? (message["tool_use_result"] ?? message["toolUseResult"]) as? [String: Any] : nil
+        let details = resultDetails(message)
         let ends = message["tool_result_meta"] as? [[String: Any]] ?? []
         for block in blocks {
             guard block["type"] as? String == "tool_result",

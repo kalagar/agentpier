@@ -3,7 +3,7 @@ import SwiftUI
 private typealias Palette = Theme.Palette
 private typealias Typeface = Theme.Typeface
 
-/// A changes tab: the files that the chat's agent and its subagents edited.
+/// A changes tab: the files that changed while the chat's agent and its subagents worked.
 /// View only.
 struct ChangesView: View {
     let tab: SideTab
@@ -12,7 +12,7 @@ struct ChangesView: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        let files = ChangedFile.list(chat.chat.edits, in: chat.project.path)
+        let files = chat.chat.changedFiles
         Group {
             switch chat.chat.pastEdits {
             case .unread, .reading:
@@ -47,7 +47,15 @@ struct ChangesView: View {
         }
         .onDisappear { if panel.focusedContent == tab.id { panel.focusedContent = nil } }
         .task { await chat.readPastEdits() }
+        .task(id: progress) {
+            // Several steps of the agent can come at once.
+            guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
+            await chat.chat.snapshots.refresh()
+        }
     }
+
+    /// Changes when files may have.
+    private var progress: [Int] { [chat.chat.items.count, chat.chat.edits.count, chat.chat.snapshots.turns] }
 
     private func read() { Task { await chat.readPastEdits() } }
 
@@ -70,7 +78,7 @@ struct ChangesView: View {
                 // Many files leave room for the diff.
                 .frame(height: min(CGFloat(files.count) * (FileRow.height + 2.zoomed) - 2.zoomed + 2 * Theme.Space.xs, place.size.height * 0.4))
                 Hairline(.horizontal)
-                FileDiffs(file: selected).id(selected.id)
+                if let page = tab.diffPage { FileDiffs(file: selected, page: page) }
             }
         }
         // Otherwise a new file in front, such as one from an earlier message, would take its place.
@@ -83,7 +91,7 @@ struct ChangesView: View {
                 .font(Typeface.secondary)
                 .foregroundStyle(Palette.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if files.contains(where: { !$0.diffs.isEmpty }) {
+            if files.contains(where: \.counted) {
                 let added = files.reduce(0) { $0 + $1.added }, removed = files.reduce(0) { $0 + $1.removed }
                 LineCounts(added: added, removed: removed, spacing: Theme.Space.sm).font(Typeface.path)
             }
@@ -146,7 +154,7 @@ private struct FileRow: View {
                     .foregroundStyle(selected ? Palette.textPrimary : Palette.textSecondary)
                     .truncationMode(.middle)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if !file.diffs.isEmpty {
+                if file.counted {
                     LineCounts(added: file.added, removed: file.removed, spacing: Theme.Space.xs).font(Typeface.key)
                 }
             }
@@ -181,30 +189,39 @@ private extension ChangedFile.Kind {
     }
 }
 
-/// The path of the selected file and a box for each of its edits.
+/// The path of the selected file and its diff.
 private struct FileDiffs: View {
     let file: ChangedFile
+    let page: DiffPage
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.Radius.control)
-        ScrollView {
-            // Not lazy: only the lines in the boxes are, so the scroll position holds.
-            VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                Text(file.oldPath.map { "\($0) → \(file.path)" } ?? file.path)
-                    .font(Typeface.sectionLabel)
-                    .foregroundStyle(Palette.textMuted)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                ForEach(file.diffs.indices, id: \.self) { index in
-                    DiffView(diff: file.diffs[index], open: true, syntax: nil, compact: true)
-                        .padding(.vertical, Theme.Space.xxs)
-                        .background(Palette.windowBackground)
-                        .clipShape(shape)
-                        .overlay(shape.strokeBorder(Palette.border))
-                }
+        let empty = file.patches.isEmpty
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            Text(file.oldPath.map { "\($0) → \(file.path)" } ?? file.path)
+                .font(Typeface.sectionLabel)
+                .foregroundStyle(Palette.textMuted)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Theme.Space.sm)
+            if empty || page.failed {
+                note(page.failed && !empty ? "The diff could not be shown." : file.patch != nil && file.oldPath != nil ? "Renamed without other changes." : "No diff is available for this file.")
+                Spacer(minLength: 0)
+            } else {
+                if file.unseen > 0 { note("\(file.unseen) more edit\(file.unseen == 1 ? "" : "s") without a diff.") }
+                WebHost(view: page.view, zoom: Zoom.shared.scale)
+                    .opacity(page.shown ? 1 : 0)
             }
-            .padding(Theme.Space.sm)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.top, Theme.Space.sm)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onChange(of: file, initial: true) { if !file.patches.isEmpty { page.show(file) } }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(Typeface.secondary)
+            .foregroundStyle(Palette.textMuted)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Theme.Space.sm)
     }
 }
