@@ -1,7 +1,7 @@
 ---
 title: "Look at a page beside the chat"
 ticket: 3
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "53c8da8e2227cb902f3d47b6b3cd922651e2f9ab"
