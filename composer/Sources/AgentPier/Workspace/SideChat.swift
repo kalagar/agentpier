@@ -276,7 +276,7 @@ struct ConversationCopy {
 
 /// An agent process that speaks one JSON object per line.
 @MainActor
-private final class CopyProcess {
+final class CopyProcess {
     private nonisolated let process = Process()
     private let input = Pipe()
     private let writer = DispatchQueue(label: "net.kalagar.agentpier.side-chat-input", qos: .userInitiated)
@@ -371,11 +371,11 @@ private final class CopyProcess {
 
     private func refuse(_ message: [String: Any]) {
         if message["method"] is String, let id = message["id"] {
-            write(["id": id, "error": ["code": -32601, "message": "Not available in a side chat."]])
+            write(["id": id, "error": ["code": -32601, "message": "Not available here."]])
         } else if message["type"] as? String == "control_request", let id = message["request_id"] {
             write(["type": "control_response",
                    "response": ["subtype": "success", "request_id": id,
-                                "response": ["behavior": "deny", "message": "Not available in a side chat."]]])
+                                "response": ["behavior": "deny", "message": "Not available here."]]])
         }
     }
 

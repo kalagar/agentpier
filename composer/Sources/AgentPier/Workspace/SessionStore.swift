@@ -16,6 +16,10 @@ final class Session: Identifiable {
     /// The tabs in the side panel. Their shells run on while another chat is selected.
     private(set) var sideTabs: [SideTab] = []
     private var frontSideTab: UUID?
+    /// The MCP tab that was selected last, which `/mcp` returns to.
+    @ObservationIgnored private var recentMcpTab: UUID?
+    /// Shared by the chat's MCP tabs.
+    @ObservationIgnored private(set) lazy var mcp = McpList(self)
     /// Text in the chat field.
     var chatDraft = "" {
         didSet {
@@ -185,7 +189,13 @@ final class Session: Identifiable {
     }
 
     var sideTab: SideTab? { sideTabs.first { $0.id == frontSideTab } }
-    func select(_ tab: SideTab) { frontSideTab = tab.id }
+    func select(_ tab: SideTab) {
+        frontSideTab = tab.id
+        if tab.kind == .mcp { recentMcpTab = tab.id }
+    }
+    var lastMcpTab: SideTab? {
+        sideTabs.first { $0.id == recentMcpTab } ?? sideTabs.last { $0.kind == .mcp }
+    }
 
     /// At the right end, and selected.
     func add(_ tab: SideTab) {
@@ -606,6 +616,8 @@ final class DeferredChat: AgentChat {
         pastEdits = await read(savedID).map(PastEdits.read) ?? .failed
     }
     var approvals: [ApprovalRequest] { inner?.approvals ?? [] }
+    /// The running agent, to ask about its MCP servers.
+    var mcpLine: McpLine? { inner as? McpLine }
     var turn: TurnState {
         if let inner { return inner.turn }
         var turn = TurnState()

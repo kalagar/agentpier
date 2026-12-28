@@ -72,7 +72,7 @@ extension AgentChat {
 /// conversation. What runs without a question depends on `permission`.
 @MainActor
 @Observable
-final class CodexChat: AgentChat {
+final class CodexChat: AgentChat, McpLine {
     /// What Codex gets for a question that was skipped.
     nonisolated static let noAnswer = "No answer"
     /// Changed only by the self-check.
@@ -256,6 +256,22 @@ final class CodexChat: AgentChat {
         }
     }
 
+    // MARK: MCP servers
+
+    var mcpReady: Bool { connection.map { $0.ready && !$0.closing && !$0.stopping } ?? false }
+    var mcpThread: String? { threadID }
+
+    func mcp(_ method: String, _ params: [String: Any]) async throws -> [String: Any] {
+        try await withCheckedThrowingContinuation { answer in
+            guard let connection, mcpReady else { return answer.resume(throwing: ProcessError.failed("Codex stopped before it answered.")) }
+            connection.lastRequest += 1
+            let id = connection.lastRequest
+            connection.calls[id] = answer
+            connection.write(["id": id, "method": method, "params": params])
+            after(McpList.timeout) { connection.calls.removeValue(forKey: id)?.resume(throwing: ProcessError.timedOut("Codex")) }
+        }
+    }
+
     // MARK: State
 
     private func updateBusy() {
@@ -331,6 +347,8 @@ final class CodexChat: AgentChat {
         /// Output and errors; the reason for an end is in the errors.
         var openPipes = 2
         var requests: [Int: Request] = [:]
+        /// Requests about MCP servers, which a slow reply must not end the chat for.
+        var calls: [Int: CheckedContinuation<[String: Any], Error>] = [:]
         var lastRequest = 0
         /// The conversation is open and takes messages.
         var ready = false
@@ -366,6 +384,8 @@ final class CodexChat: AgentChat {
         func close() {
             guard !closing else { return }
             closing = true
+            calls.values.forEach { $0.resume(throwing: ProcessError.failed("Codex stopped before it answered.")) }
+            calls = [:]
             try? input.fileHandleForWriting.close()
             Task {
                 try? await Task.sleep(for: .seconds(2))
@@ -566,6 +586,12 @@ final class CodexChat: AgentChat {
                 }
                 // Subagents have their own threads, which the chat hides.
                 if let threadID, params["threadId"] as? String == threadID { notified(method, params, connection) }
+            }
+        } else if let id = message["id"] as? Int, let answer = connection.calls.removeValue(forKey: id) {
+            if let error = message["error"] as? [String: Any] {
+                answer.resume(throwing: ProcessError.failed(error["message"] as? String ?? "Codex refused the request."))
+            } else {
+                answer.resume(returning: message["result"] as? [String: Any] ?? [:])
             }
         } else if let id = message["id"] as? Int, let request = connection.requests.removeValue(forKey: id) {
             let error = (message["error"] as? [String: Any]).map { $0["message"] as? String ?? "Codex refused the request." }

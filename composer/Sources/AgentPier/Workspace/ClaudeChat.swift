@@ -96,7 +96,7 @@ extension ApprovalRequest {
 /// Drives one `claude -p` process over stream-json, replacing the terminal UI.
 @MainActor
 @Observable
-final class ClaudeChat: AgentChat {
+final class ClaudeChat: AgentChat, McpLine {
     private(set) var items: [ChatItem] = []
     private(set) var edits: [AgentEdit] = []
     @ObservationIgnored private var editLog = EditLog()
@@ -110,6 +110,8 @@ final class ClaudeChat: AgentChat {
     @ObservationIgnored private var permissionRequests = Set<String>()
     /// The side questions without an answer yet, by request.
     @ObservationIgnored private var asides: [String: CheckedContinuation<String, Error>] = [:]
+    /// The requests about MCP servers without an answer yet.
+    @ObservationIgnored private var mcpCalls: [String: CheckedContinuation<[String: Any], Error>] = [:]
     @ObservationIgnored var onResumeFailed: ((ResumeFailure) -> Void)?
     @ObservationIgnored var onReturned: ((_ drafts: [Draft], _ accepted: Bool) -> Void)?
     @ObservationIgnored var onSuggestion: ((String?) -> Void)?
@@ -305,6 +307,22 @@ final class ClaudeChat: AgentChat {
         }
     }
 
+    var mcpReady: Bool { running }
+    var mcpThread: String? { nil }
+
+    func mcp(_ method: String, _ params: [String: Any]) async throws -> [String: Any] {
+        let id = UUID().uuidString
+        return try await withCheckedThrowingContinuation { answer in
+            guard running else { return answer.resume(throwing: ProcessError.failed("Claude stopped before it answered.")) }
+            mcpCalls[id] = answer
+            write(["type": "control_request", "request_id": id, "request": params.merging(["subtype": method]) { $1 }])
+            Task { [weak self] in
+                try? await Task.sleep(for: McpList.timeout)
+                self?.mcpCalls.removeValue(forKey: id)?.resume(throwing: ProcessError.timedOut("Claude"))
+            }
+        }
+    }
+
     func allow(_ request: ApprovalRequest, always: Bool, answers: [String: String]?) {
         var updated = request.input
         if let answers { updated["answers"] = answers }
@@ -342,6 +360,8 @@ final class ClaudeChat: AgentChat {
             outputClosed = true
             asides.values.forEach { $0.resume(throwing: ProcessError.failed("Claude stopped before it answered.")) }
             asides = [:]
+            mcpCalls.values.forEach { $0.resume(throwing: ProcessError.failed("Claude stopped before it answered.")) }
+            mcpCalls = [:]
             onSuggestion?(nil)
             pipeClosed()
             // A child process can keep the errors open after the agent ended.
@@ -523,6 +543,12 @@ final class ClaudeChat: AgentChat {
             guard let reply = message["response"] as? [String: Any] else { return }
             if let id = reply["request_id"] as? String, let answer = asides.removeValue(forKey: id) {
                 return answer.resume(with: ConversationCopy.claudeAnswer(reply))
+            }
+            if let id = reply["request_id"] as? String, let answer = mcpCalls.removeValue(forKey: id) {
+                if reply["subtype"] as? String == "error" {
+                    return answer.resume(throwing: ProcessError.failed(reply["error"] as? String ?? "Claude gave no reason."))
+                }
+                return answer.resume(returning: reply["response"] as? [String: Any] ?? [:])
             }
             let details = reply["response"] as? [String: Any]
             if let mode = details?["current_permission_mode"] as? String { // Of `initialize`.

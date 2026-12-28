@@ -57,6 +57,9 @@ enum SuggestionCatalog {
         return found
     }
 
+    static let mcpCommand = Suggestion(name: "/mcp", detail: "See and control MCP servers")
+    static func isMcpCommand(_ text: String) -> Bool { text.trimmingCharacters(in: .whitespacesAndNewlines) == mcpCommand.name }
+
     /// The `initialize` reply lists every command, skill and plugin command
     /// Claude accepts in this project. No model call is made.
     private nonisolated static func claude(_ agent: AgentID, directory: String) -> [Suggestion] {
@@ -127,6 +130,8 @@ enum SuggestionCatalog {
     /// Names that start with the query come first.
     static func matches(_ text: String, in all: [Suggestion]) -> [Suggestion] {
         guard let query = query(in: text) else { return [] }
+        // `$` is for Codex's skills only.
+        let all = text.hasPrefix("$") ? all.filter { $0 != mcpCommand } : all
         if query.isEmpty { return all }
         let hits = all.filter { $0.name.dropFirst().lowercased().contains(query) }
         let leading = hits.filter { $0.name.dropFirst().lowercased().hasPrefix(query) }
@@ -161,7 +166,12 @@ struct SuggestionMenu: View {
     }
 
     private var place: String { agent.rawValue + "\n" + (directory ?? "") }
-    private var all: [Suggestion] { loaded.flatMap { $0.place == place ? $0.items : nil } ?? [] }
+    private var all: [Suggestion] {
+        let listed = loaded.flatMap { $0.place == place ? $0.items : nil } ?? []
+        // AgentPier's own, which opens the MCP tab. The launcher starts the CLI, which has its own.
+        guard skill != nil, agent.provider != .copilot else { return listed }
+        return [SuggestionCatalog.mcpCommand] + listed.filter { $0.name != SuggestionCatalog.mcpCommand.name }
+    }
     /// A command or skill is being typed. Each time that starts, the list is checked again.
     private var querying: Bool { focused && SuggestionCatalog.query(in: text) != nil }
     /// Codex is asked by starting it, so not before its list is needed.

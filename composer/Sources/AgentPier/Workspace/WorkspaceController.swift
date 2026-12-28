@@ -56,7 +56,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             onOpenPast: { [weak self] in self?.open($0, in: $1) },
             onSearch: { [weak self] in self?.showSearch(in: $0) },
             onSettings: { [weak self] in self?.showSettings() },
-            onUsage: { [weak self] in self?.showUsage(of: $0) }))
+            onUsage: { [weak self] in self?.showUsage(of: $0) },
+            onMcp: { [weak self] in self?.showMcp() }))
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.setFrameAutosaveName("Workspace")
@@ -296,6 +297,14 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     /// ⌘T
     @objc func newTerminal() { newSideTab(.terminal) }
 
+    /// `/mcp`: the chat's MCP tab, the one used last, or a new one.
+    func showMcp() {
+        guard let chat = store.selected, let tab = chat.lastMcpTab else { return newSideTab(.mcp) }
+        chat.select(tab)
+        panel.shown = true
+        panel.focus(tab)
+    }
+
     /// Beside the selected chat, or beside a new one.
     func newSideTab(_ kind: SideTab.Kind) {
         guard let project = store.selectedProject else { return }
@@ -430,6 +439,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
                                   setup.permission, prompt, tab: id)
         }
         setup.onUsage = { [weak self] in self?.showUsage(of: $0) }
+        setup.onMcp = { [weak self] in self?.showMcp() }
         setup.onLaunch = { [weak chat] request in
             let draft = Draft(text: request.prompt, attachments: request.attachments, skill: request.skill)
             guard !draft.isEmpty else { throw SetupError(message: "Write a first message") }
