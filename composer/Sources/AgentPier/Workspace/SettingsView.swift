@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Figma's frame 08d: the accounts, their colours and who is signed in.
+/// Figma's frame 08d: the accounts, their colours and who is signed in. The usage is from frame 08a.
 struct SettingsView: View {
     @Bindable var auth: AuthModel
     /// Opens a window that runs the account's login command.
@@ -18,12 +18,12 @@ struct SettingsView: View {
                         .font(Theme.Typeface.control)
                         .foregroundStyle(Theme.Palette.textSecondary)
                     Spacer(minLength: 0)
-                    if auth.checking { ProgressView().controlSize(.small).zoomedControl() }
-                    Button { auth.refresh() } label: {
+                    if auth.checking || auth.readingUsage { ProgressView().controlSize(.small).zoomedControl() }
+                    Button { auth.refresh(usage: true) } label: {
                         HStack(spacing: 6.zoomed) { Image(systemName: "arrow.clockwise").accessibilityHidden(true); Text("Refresh") }
                     }
                     .buttonStyle(AccountButtonStyle(agent: .fallback, secondary: true, height: 32))
-                    .disabled(auth.checking)
+                    .disabled(auth.checking || auth.readingUsage)
                 }
                 .padding(.bottom, 20.zoomed)
                 accounts
@@ -57,7 +57,7 @@ struct SettingsView: View {
         .background(Theme.Palette.windowBackground)
         .zoomedDefaults()
         .frame(minWidth: 520, minHeight: 320)
-        .onAppear { auth.refresh() }
+        .onAppear { auth.open() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             auth.refresh()
         }
@@ -68,18 +68,27 @@ struct SettingsView: View {
         return VStack(spacing: 0) {
             ForEach(AgentID.allCases) { agent in
                 if agent != AgentID.allCases.first { Theme.Palette.border.frame(height: 1) }
-                // The controls move below the name where one line would be cut.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 14.zoomed) {
-                        name(agent)
-                        HStack(spacing: Theme.Space.md) { controls(agent) }.fixedSize()
+                let signedIn = auth.statuses[agent]?.loggedIn == true
+                VStack(alignment: .leading, spacing: signedIn ? 14.zoomed : 0) {
+                    // The controls move below the name where one line would be cut.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 14.zoomed) {
+                            name(agent)
+                            HStack(spacing: Theme.Space.md) { controls(agent) }.fixedSize()
+                        }
+                        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                            HStack(spacing: 14.zoomed) { name(agent) }
+                            WrappingRow(spacing: Theme.Space.md, lastAtEdge: false) { controls(agent) }
+                        }
+                        .padding(.vertical, signedIn ? 0 : Theme.Space.sm)
                     }
-                    VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                        HStack(spacing: 14.zoomed) { name(agent) }
-                        WrappingRow(spacing: Theme.Space.md, lastAtEdge: false) { controls(agent) }
+                    if signedIn {
+                        // Below the name, beside the logo.
+                        AccountUsage(state: auth.usage[agent]?.state ?? .loading, accent: agent.accent)
+                            .padding(.leading, 46.zoomed)
                     }
-                    .padding(.vertical, Theme.Space.sm)
                 }
+                .padding(.vertical, signedIn ? Theme.Space.md : 0)
                 .padding(.horizontal, Theme.Space.md)
                 .frame(maxWidth: .infinity, minHeight: 72.zoomed, alignment: .leading)
             }

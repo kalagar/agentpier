@@ -565,8 +565,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     }
 
     @objc func showSettings() {
-        if let settingsWindow { settingsWindow.makeKeyAndOrderFront(nil); return }
-        let w = NSWindow(contentRect: Self.rect(width: 760, height: 430),
+        if let settingsWindow { settingsWindow.makeKeyAndOrderFront(nil); auth.refresh(usage: true); return }
+        let w = NSWindow(contentRect: Self.rect(width: 760, height: 520),
                          styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         w.title = "Accounts"
         w.backgroundColor = Theme.Palette.nsWindowBackground
