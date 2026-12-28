@@ -289,7 +289,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         guard let project = store.selectedProject else { return }
         store.folderChecks += 1
         if store.selected == nil { store.add(unstartedSession(in: project)) }
-        guard let chat = store.selected else { return }
+        guard let chat = store.selected, chat.offers(kind) else { return }
         let tab = addSideTab(kind, beside: chat)
         panel.shown = true
         panel.focus(tab)
@@ -298,7 +298,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
 
     @discardableResult
     private func addSideTab(_ kind: SideTab.Kind, id: UUID = UUID(), address: String? = nil, beside chat: Session) -> SideTab {
-        let tab = SideTab(id: id, kind, in: chat.project, address: address)
+        let tab = SideTab(id: id, kind, in: chat.project, address: address, sideChat: kind == .sideChat ? chat.newSideChat() : nil)
         tab.onEnd = { [weak self, weak chat, weak tab] in
             if let chat, let tab { self?.drop(tab, beside: chat) }
         }

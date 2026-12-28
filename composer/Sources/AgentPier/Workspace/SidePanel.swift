@@ -61,10 +61,11 @@ final class SidePanel {
 final class SideTab: Identifiable {
     /// The types in the order of the menu. The raw value is saved.
     enum Kind: String, CaseIterable {
-        case terminal, changes, browser
+        case sideChat, terminal, changes, browser
 
         var title: String {
             switch self {
+            case .sideChat: "Side Chat"
             case .terminal: "Terminal"
             case .changes: "Changes"
             case .browser: "Browser"
@@ -72,6 +73,7 @@ final class SideTab: Identifiable {
         }
         var icon: String {
             switch self {
+            case .sideChat: "bubble.left"
             case .terminal: "terminal"
             case .changes: "plus.forwardslash.minus"
             case .browser: "globe"
@@ -89,6 +91,10 @@ final class SideTab: Identifiable {
     private(set) var shell: TerminalProcess?
     /// In a browser tab.
     let page: BrowserPage?
+    /// In a side chat tab.
+    let sideChat: SideChat?
+    /// Tells the side chats of one chat apart.
+    let number: Int
     /// The program in front, unless the shell waits for a command. Never saved.
     private var program: String?
     /// The shell ended by itself, for example with `exit`.
@@ -97,23 +103,28 @@ final class SideTab: Identifiable {
     private static let shellName =
         ((ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh") as NSString).lastPathComponent
 
-    init(id: UUID = UUID(), _ kind: Kind = .terminal, in project: Project, address: String? = nil) {
+    init(id: UUID = UUID(), _ kind: Kind = .terminal, in project: Project, address: String? = nil,
+         sideChat: (chat: SideChat, number: Int)? = nil) {
         self.id = id
         self.kind = kind
         self.project = project
         page = kind == .browser ? BrowserPage(address: address) : nil
+        self.sideChat = sideChat?.chat
+        number = sideChat?.number ?? 1
         openShell()
     }
 
     var name: String {
         switch kind {
+        // Never the question, which must not be saved.
+        case .sideChat: number == 1 ? "Side chat" : "Side chat \(number)"
         case .terminal: program ?? Self.shellName
         case .changes: kind.title
         case .browser: page?.name ?? kind.title
         }
     }
     /// With the type, unless that is the name.
-    var spokenName: String { name == kind.title ? name : "\(kind.title), \(name)" }
+    var spokenName: String { name == kind.title || kind == .sideChat ? name : "\(kind.title), \(name)" }
     var saved: SavedSideTab { SavedSideTab(id: id, type: kind.rawValue, address: page?.savedAddress) }
     /// Takes the keyboard without SwiftUI knowing.
     var contentView: NSView? { shell?.view ?? (page?.opened == true ? page?.view : nil) }
@@ -135,6 +146,22 @@ final class SideTab: Identifiable {
         onEnd = nil
         shell?.stop()
         page?.stop()
+        sideChat?.stop()
+    }
+}
+
+extension Session {
+    /// The menu dims what this chat does not offer yet.
+    func offers(_ kind: SideTab.Kind) -> Bool { kind != .sideChat || hasMessages }
+
+    /// With the number after the highest one in the row.
+    func newSideChat() -> (chat: SideChat, number: Int) {
+        let numbers = sideTabs.filter { $0.kind == .sideChat }.map(\.number)
+        let chat = SideChat { [weak self] question, past in
+            guard let self else { throw CancellationError() }
+            return try await askAside(question, past)
+        }
+        return (chat, (numbers.max() ?? 0) + 1)
     }
 }
 
@@ -159,6 +186,8 @@ struct SidePanelView: View {
             } else if let chat = store.selected, let tab = chat.sideTab {
                 Group {
                     switch tab.kind {
+                    case .sideChat:
+                        if let sideChat = tab.sideChat { SideChatView(tab: tab, chat: sideChat, agent: chat.agent, panel: panel) }
                     case .terminal:
                         SideTerminal(tab: tab, panel: panel, missing: store.isMissing(tab.project)) {
                             store.folderChecks += 1
@@ -176,7 +205,7 @@ struct SidePanelView: View {
                         .font(Theme.Typeface.heading)
                         .foregroundStyle(Theme.Palette.textPrimary)
                         .accessibilityAddTraits(.isHeader)
-                    SideTabTypes(onOpen: onOpen).frame(maxWidth: 220.zoomed)
+                    SideTabTypes(chat: store.selected, onOpen: onOpen).frame(maxWidth: 220.zoomed)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -189,7 +218,7 @@ struct SidePanelView: View {
                         .contentShape(Rectangle())
                         .onTapGesture { menuShown = false }
                         .accessibilityHidden(true)
-                    SideTabMenu(panel: panel, onOpen: onOpen) { menuShown = false }
+                    SideTabMenu(panel: panel, chat: store.selected, onOpen: onOpen) { menuShown = false }
                         .padding(.top, WindowHeader.height)
                         .padding(.horizontal, 10.zoomed)
                 }
@@ -379,13 +408,28 @@ private struct ShortName: View {
 
 /// The types under "+" and in the empty panel. Each appears once it is built.
 private struct SideTabTypes: View {
-    var highlighted: Int?
+    /// Nil where a new chat would open too.
+    let chat: Session?
+    var highlighted: SideTab.Kind?
     let onOpen: (SideTab.Kind) -> Void
 
+    static func offered(beside chat: Session?) -> [SideTab.Kind] {
+        SideTab.Kind.allCases.filter { chat?.offers($0) ?? ($0 != .sideChat) }
+    }
+
     var body: some View {
+        let offered = Self.offered(beside: chat)
         VStack(spacing: 2.zoomed) {
-            ForEach(Array(SideTab.Kind.allCases.enumerated()), id: \.element) { index, kind in
-                SideTabType(kind: kind, highlighted: index == highlighted) { onOpen(kind) }
+            ForEach(SideTab.Kind.allCases, id: \.self) { kind in
+                if offered.contains(kind) {
+                    SideTabType(kind: kind, highlighted: kind == highlighted) { onOpen(kind) }
+                } else {
+                    SideTabType(kind: kind, highlighted: false) {}
+                        .disabled(true)
+                        .opacity(0.5)
+                        .help("Available after the first message.")
+                        .accessibilityHint("Available after the first message.")
+                }
             }
         }
     }
@@ -428,22 +472,24 @@ private struct SideTabType: View {
 
 private struct SideTabMenu: View {
     let panel: SidePanel
+    let chat: Session?
     let onOpen: (SideTab.Kind) -> Void
     let onClose: () -> Void
     @State private var highlighted = 0
     @FocusState private var focused: Bool
 
     var body: some View {
+        let kinds = SideTabTypes.offered(beside: chat)
         PopoverSurface(width: 220, border: Theme.Palette.borderStrong) {
-            SideTabTypes(highlighted: highlighted, onOpen: open)
+            SideTabTypes(chat: chat, highlighted: kinds.indices.contains(highlighted) ? kinds[highlighted] : nil, onOpen: open)
         }
         .fixedSize(horizontal: false, vertical: true)
         .focusable()
         .focusEffectDisabled()
         .focused($focused)
         .listKeyboardNavigation(
-            count: SideTab.Kind.allCases.count, highlighted: $highlighted,
-            onSelect: { open(SideTab.Kind.allCases[$0]) }, onClose: onClose
+            count: kinds.count, highlighted: $highlighted,
+            onSelect: { if kinds.indices.contains($0) { open(kinds[$0]) } }, onClose: onClose
         )
         .onAppear { focused = true }
         // For example a click in the chat.

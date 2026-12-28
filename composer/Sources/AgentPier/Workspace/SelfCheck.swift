@@ -12,7 +12,7 @@ extension SessionHistory {
     /// the rows of the message box, tab states, project and tab selection, the saved state, stopped chats, failed
     /// resumes, both agents with stubs, permission modes, images and files, mentions, cards in a tab, provider looks, leftover agents, past
     /// conversations, the search, the usage, the arrow keys in a chat, the days log, the zoom,
-    /// formatted answers, the cards of edits, commands and reads, the side panel, and its changes and browser tabs.
+    /// formatted answers, the cards of edits, commands and reads, the side panel, and its changes, browser and side chat tabs.
     static func selfCheck() {
         // Controls move to a new line before one is cut; the last stays at the right edge.
         let controls = [CGSize(width: 100, height: 34), CGSize(width: 80, height: 34), CGSize(width: 78, height: 36)]
@@ -441,6 +441,7 @@ extension SessionHistory {
         checkClaudeImages(in: folder, stub: { stub("claude", $0) }, wait: wait)
         checkPermissions(in: folder, stub: { stub("claude", $0) }, wait: wait)
         checkSignOut(in: folder, stub: { stub("claude", $0) }, wait: wait)
+        checkSideChats(in: folder, stub: stub, wait: wait, running: { !recorded().isEmpty })
         checkCodex(in: folder, stub: { stub("codex", $0) }, wait: wait, running: { !recorded().isEmpty })
     }
 
