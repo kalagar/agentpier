@@ -1,7 +1,7 @@
 ---
 title: "Settings show each account's usage"
 ticket: 1
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "0bb9c1a483bd8882be32155967ff05db17b808a4"
@@ -32,6 +32,10 @@ Paths are below `composer/Sources/AgentPier/` unless they start at the root.
 | INV-3 | none | Reading the code | Nothing is written. Comparing the real settings files: NOT VERIFIED |
 | INV-5 | none | `./install.sh --yes --home "$(mktemp -d)"`, before the review fixes | Exit 0. Opening the launcher: NOT VERIFIED |
 | INV-6 | `Workspace/AuthStatus.swift:130` | Rendered with different values per config folder; self-check | Neither account shows the other's values |
+
+## Acceptance
+
+Mansour checked the installed app with the real accounts on 2026-12-28: "it works". Which of the rows marked NOT VERIFIED this covers was not recorded.
 
 ## Rulings
 
