@@ -1,15 +1,15 @@
 # AgentPier
 
-AgentPier is a Mac app for working with Claude Code and Codex. Keep chats in tabs, grouped by project, each with its own terminals beside it. Ask Claude to make a change, open a second tab for a Codex review, and run tests beside the chat.
+**Claude Code and Codex in one Mac window.** Ask Claude to make a change, open a second tab for a Codex review, and run tests beside the chat. AgentPier groups chats by project and keeps each chat’s terminals together.
+
+[Run the Mac app](#run-the-mac-app) · [Start a session](#start-a-session) · [Check account usage](#check-account-usage) · [Set up cmux](#set-up-cmux)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark.png">
   <img src="docs/screenshots/light.png" alt="AgentPier workspace with projects on the left, a Claude conversation in the middle and file changes on the right">
 </picture>
 
-*The images in this guide are Figma design previews. Some controls, including the Changes panel, may differ or be missing in the current build.*
-
-[Run the Mac app](#run-the-mac-app) · [Start a session](#start-a-session) · [Set up cmux](#set-up-cmux)
+*These are Figma previews. The Changes panel and some controls may differ from the app. Copilot is a design preview only.*
 
 ## Run the Mac app
 
@@ -32,17 +32,28 @@ The desktop app runs on its own. You only need the [cmux setup](#set-up-cmux) if
 2. Press **⌘N**. Pick an account, a model and an effort level. Effort controls how much work the model puts into its answer.
 3. Enter a task and press **⌘Return** to start. For example, try “Read the tests for the orders API. Which cases are missing?”
 
-![New session for acme-api with the account menu open and Claude 10X selected](docs/screenshots/session.png)
+![New Claude chat with the task box, model and effort controls](docs/screenshots/new-chat.png)
 
 Each chat gets its own tab. To get a second opinion, open another session in the same project and choose a different agent. Both agents can work on the same files. Ask one to review while the other makes edits.
 
-AgentPier saves unsent drafts locally in `drafts.json`. Your agent may also keep its own chat history.
+Press **⌘K** to find a project, tab or past chat by name. AgentPier saves unsent drafts locally in `drafts.json`. Your agent may also keep its own chat history.
 
 ## Run tests beside the chat
 
 Press **⌘T** to open a terminal beside the chat. Run your project's test command and compare the output with the agent's answer. Each chat keeps its own terminals. **⌘J** hides and shows the side panel.
 
-![Codex lists missing test cases while the terminal shows one failed test](docs/screenshots/terminal.png)
+![Codex reviews test coverage beside three terminal tabs and a failed test](docs/screenshots/terminals.png)
+
+## Check account usage
+
+Send `/usage` in a chat to check the current account. AgentPier opens a usage window and keeps the command out of the conversation.
+
+**Design preview.** The Settings screen below shows how you could compare limits and reset times across accounts. This view is not yet available on `main`.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/usage-dark.png">
+  <img src="docs/screenshots/usage-light.png" alt="Accounts in Settings with separate five-hour and weekly limits for two Claude accounts">
+</picture>
 
 ## Set up cmux
 
@@ -94,6 +105,6 @@ swift build
 swift run AgentPier --self-check
 ```
 
-## Credits and license
+## License
 
-AgentPier is available under the [MIT license](LICENSE). Product names and logos belong to their owners.
+AgentPier is an independent project under the [MIT license](LICENSE). Product names and logos belong to their owners.
