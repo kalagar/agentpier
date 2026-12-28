@@ -327,10 +327,11 @@ private struct SideTabRow: View {
     private var tabs: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
-                HStack(spacing: Theme.Space.xxs) {
+                HStack(spacing: Theme.Space.tabGap) {
                     ForEach(chat?.sideTabs ?? []) { tab in
                         SideTabBox(
                             tab: tab, selected: tab.id == chat?.sideTab?.id,
+                            accent: chat?.accent ?? Theme.Palette.focus,
                             focused: tab.id == focused,
                             onSelect: {
                                 chat?.select(tab)
@@ -363,7 +364,8 @@ private struct SideTabRow: View {
                 width = $0
             }
             .onChange(
-                of: [chat?.sideTab?.id.uuidString, chat?.sideTab?.page?.name, "\(width) \(Zoom.shared.percent)"], initial: true
+                of: [chat?.sideTab?.id.uuidString, chat?.sideTab?.page?.name,
+                     "\(width) \(Zoom.shared.percent) \(Theme.Space.tabGap)"], initial: true
             ) {
                 // Once a new tab has its place, or a page's title. In the middle, where no fade covers it.
                 DispatchQueue.main.async {
@@ -398,6 +400,7 @@ private struct SideTabRow: View {
 private struct SideTabBox: View {
     let tab: SideTab
     let selected: Bool
+    let accent: Color
     let focused: Bool
     let onSelect: () -> Void
     let onClose: () -> Void
@@ -438,9 +441,14 @@ private struct SideTabBox: View {
         .buttonStyle(.plain)
         .frame(height: 28.zoomed)
         .background(
-            selected || focused ? Theme.Palette.selection : hovered ? Theme.Palette.hover : .clear,
+            focused || (selected && !Theme.isTerminal) ? Theme.Palette.selection : hovered ? Theme.Palette.hover : .clear,
             in: shape
         )
+        .overlay(alignment: .bottom) {
+            if selected && Theme.isTerminal {
+                accent.frame(height: 2.zoomed).allowsHitTesting(false)
+            }
+        }
         .overlay { if focused { shape.strokeBorder(Theme.Palette.focus, lineWidth: 2) } }
         .onHover { hovered = $0 }
         .help(tab.kind == .terminal ? "\(tab.name)\n\(tab.project.abbreviatedPath)" : tab.name)
