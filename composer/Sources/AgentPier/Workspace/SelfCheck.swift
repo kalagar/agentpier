@@ -2870,7 +2870,7 @@ extension SessionHistory {
         precondition(AgentID.allCases == [one, two, three] && one.label == "Claude 5X")
         precondition(
             shows(one, .claude, "#E88952") && shows(two, .claude, "#38BDF8")
-                && shows(three, .codex, "#10B981"))
+                && shows(three, .codex, "#10A37F"))
         precondition(
             shows(copilot, .copilot, "#9B7BFF") && !copilot.isConfigured
                 && AgentID(argument: "copilot") == nil)
