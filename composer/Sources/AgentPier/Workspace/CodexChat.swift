@@ -26,6 +26,8 @@ struct ResumeFailure {
 @MainActor
 protocol AgentChat: AnyObject {
     var items: [ChatItem] { get }
+    /// The finished edits since the chat was opened, also those of subagents.
+    var edits: [AgentEdit] { get }
     var approvals: [ApprovalRequest] { get }
     var turn: TurnState { get }
     var ended: Bool { get }
@@ -57,6 +59,7 @@ protocol AgentChat: AnyObject {
 
 extension AgentChat {
     var busy: Bool { turn.busy }
+    var edits: [AgentEdit] { [] }
     var permission: PermissionMode? { nil }
     func setPermission(_ mode: PermissionMode) {}
     // Codex makes no suggestions.
@@ -75,6 +78,8 @@ final class CodexChat: AgentChat {
     static var replyTimeout: Duration = .seconds(20)
 
     private(set) var items: [ChatItem] = []
+    private(set) var edits: [AgentEdit] = []
+    @ObservationIgnored private var editLog = EditLog()
     var approvals: [ApprovalRequest] { asks.map(\.card) }
     private(set) var turn = TurnState()
     private(set) var ended = false
@@ -551,7 +556,11 @@ final class CodexChat: AgentChat {
             } else {
                 followRequests(method, params, connection)
                 followSubagents(method, params, connection)
-                // Subagents have their own threads, which stay hidden.
+                if method == "item/completed", let item = params["item"] as? [String: Any] {
+                    editLog.add(codex: item) // From any thread.
+                    if editLog.edits.count != edits.count { edits = editLog.edits }
+                }
+                // Subagents have their own threads, which the chat hides.
                 if let threadID, params["threadId"] as? String == threadID { notified(method, params, connection) }
             }
         } else if let id = message["id"] as? Int, let request = connection.requests.removeValue(forKey: id) {

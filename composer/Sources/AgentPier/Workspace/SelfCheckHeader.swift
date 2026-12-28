@@ -18,7 +18,7 @@ extension SessionHistory {
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: WorkspaceView(
             store: store, panel: panel, past: PastConversations(), onAddProject: {}, onRemoveProject: { _ in }, onNewSession: {},
-            onNewTerminal: {}, onClose: { _ in }, onCloseSide: { _, _ in }, onNewChat: { _ in }, onOpenPast: { _, _ in }, onSearch: { _ in }, onSettings: {}))
+            onNewSideTab: { _ in }, onClose: { _ in }, onCloseSide: { _, _ in }, onNewChat: { _ in }, onOpenPast: { _, _ in }, onSearch: { _ in }, onSettings: {}))
         window.setFrameOrigin(NSPoint(x: -5000, y: -5000))
         window.orderFrontRegardless()
         defer { window.close() }

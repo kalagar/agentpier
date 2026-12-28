@@ -23,6 +23,8 @@ struct FileEdit: Equatable {
     var path: String
     var movedTo: String?
     var deleted = false
+    /// It is a new file. Known once the edit is done.
+    var created = false
     /// Nil when the agent sent none, and until the edit is done.
     var diff: FileDiff?
 }
@@ -32,7 +34,8 @@ struct FileDiff: Equatable {
         /// `gap`: unchanged lines that the agent did not send.
         enum Kind { case same, added, removed, gap }
         let kind: Kind
-        /// In the old file for a removed line, otherwise in the new one.
+        /// In the old file for a removed line, otherwise in the new one. 0 if the
+        /// agent did not say.
         var number = 0
         var text = ""
     }
@@ -92,6 +95,38 @@ struct FileDiff: Equatable {
         guard added + removed > 0 else { return nil }
     }
 
+    /// From texts that took each other's place somewhere in the file, so without numbers.
+    init?(replacing parts: [(old: String, new: String)]) {
+        func lines(_ text: String) -> [Substring] {
+            let lines = text.fileLines
+            return lines.last?.isEmpty == true ? lines.dropLast() : lines
+        }
+        for part in parts {
+            if !self.lines.isEmpty { add(.gap) }
+            let old = lines(part.old), new = lines(part.new)
+            var gone = Set<Int>(), came = Set<Int>(), from = 0, to = 0
+            for change in new.difference(from: old) {
+                switch change {
+                case .remove(let index, _, _): gone.insert(index)
+                case .insert(let index, _, _): came.insert(index)
+                }
+            }
+            while from < old.count || to < new.count {
+                if gone.contains(from) {
+                    add(.removed, 0, String(old[from]))
+                    from += 1
+                } else if came.contains(to) {
+                    add(.added, 0, String(new[to]))
+                    to += 1
+                } else {
+                    add(.same, 0, String(new[to]))
+                    (from, to) = (from + 1, to + 1)
+                }
+            }
+        }
+        guard added + removed > 0 else { return nil }
+    }
+
     /// Claude's `structuredPatch`.
     init?(patch: [[String: Any]]) {
         var hunks: [Hunk] = []
@@ -147,10 +182,24 @@ extension FileEdit {
         return (result["structuredPatch"] as? [[String: Any]]).flatMap(FileDiff.init(patch:))
     }
 
+    /// From the call itself. Nil where it does not say what was there before.
+    static func claudeDiff(_ tool: String, _ input: [String: Any], created: Bool) -> FileDiff? {
+        func part(_ edit: [String: Any]) -> (old: String, new: String)? {
+            guard let old = edit["old_string"] as? String, let new = edit["new_string"] as? String else { return nil }
+            return (old, new)
+        }
+        switch tool {
+        case "Edit": return part(input).flatMap { FileDiff(replacing: [$0]) }
+        case "MultiEdit": return FileDiff(replacing: (input["edits"] as? [[String: Any]] ?? []).compactMap(part))
+        case "Write" where created: return (input["content"] as? String).flatMap { FileDiff(content: $0, .added) }
+        default: return nil
+        }
+    }
+
     static func codex(_ change: [String: Any], done: Bool) -> FileEdit? {
         guard let path = change["path"] as? String else { return nil }
         let kind = change["kind"] as? [String: Any], type = kind?["type"] as? String
-        var edit = FileEdit(path: path, movedTo: kind?["move_path"] as? String, deleted: type == "delete")
+        var edit = FileEdit(path: path, movedTo: kind?["move_path"] as? String, deleted: type == "delete", created: done && type == "add")
         if done, let text = change["diff"] as? String {
             edit.diff = switch type {
             case "add": FileDiff(content: text, .added)

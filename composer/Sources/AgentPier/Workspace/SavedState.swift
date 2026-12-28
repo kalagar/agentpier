@@ -87,10 +87,9 @@ struct SavedTab: Codable, Equatable {
 }
 
 struct SavedSideTab: Codable, Equatable {
-    static let terminal = "terminal"
     var id: UUID
-    /// Text, so that a type from a later version does not make the file unreadable.
-    var type = terminal
+    /// A `SideTab.Kind`. Text, so that a type from a later version does not make the file unreadable.
+    var type = SideTab.Kind.terminal.rawValue
 }
 
 /// A tab with its unsent text and attachments.

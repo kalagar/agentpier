@@ -44,7 +44,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             onAddProject: { [weak self] in self?.addProject() },
             onRemoveProject: { [weak self] in self?.remove($0) },
             onNewSession: { [weak self] in self?.newSession() },
-            onNewTerminal: { [weak self] in self?.newTerminal() },
+            onNewSideTab: { [weak self] in self?.newSideTab($0) },
             onClose: { [weak self] in self?.close($0) },
             onCloseSide: { [weak self] in self?.close($0, beside: $1) },
             onNewChat: { [weak self] in self?.newChat(from: $0) },
@@ -281,21 +281,24 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         key.performClose(nil)
     }
 
-    /// ⌘T: beside the selected chat, or beside a new one.
-    @objc func newTerminal() {
+    /// ⌘T
+    @objc func newTerminal() { newSideTab(.terminal) }
+
+    /// Beside the selected chat, or beside a new one.
+    func newSideTab(_ kind: SideTab.Kind) {
         guard let project = store.selectedProject else { return }
         store.folderChecks += 1
         if store.selected == nil { store.add(unstartedSession(in: project)) }
         guard let chat = store.selected else { return }
-        let tab = addTerminal(beside: chat)
+        let tab = addSideTab(kind, beside: chat)
         panel.shown = true
         panel.focus(tab)
         comeForward()
     }
 
     @discardableResult
-    private func addTerminal(id: UUID = UUID(), beside chat: Session) -> SideTab {
-        let tab = SideTab(id: id, terminalIn: chat.project)
+    private func addSideTab(_ kind: SideTab.Kind, id: UUID = UUID(), beside chat: Session) -> SideTab {
+        let tab = SideTab(id: id, kind, in: chat.project)
         tab.onEnd = { [weak self, weak chat, weak tab] in
             if let chat, let tab { self?.drop(tab, beside: chat) }
         }
@@ -419,7 +422,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             try chat?.start(draft)
         }
         let session = Session(id: id, setup: setup, project: project, chat: chat)
-        // Esc closes a session that never started, unless it holds a draft or a terminal.
+        // Esc closes a session that never started, unless it holds a draft or a side panel tab.
         setup.onFinished = { [weak self, weak session] launched in
             if !launched, let session, session.isUnused { self?.store.close(session) }
         }
@@ -454,7 +457,9 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     /// the user sends a message.
     func session(for tab: SavedTab, in project: Project, text: String, attachments: [Attachment] = []) -> Session {
         let session = chat(for: tab, in: project, text: text, attachments: attachments)
-        for side in tab.side ?? [] where side.type == SavedSideTab.terminal { addTerminal(id: side.id, beside: session) }
+        for side in tab.side ?? [] {
+            if let kind = SideTab.Kind(rawValue: side.type) { addSideTab(kind, id: side.id, beside: session) }
+        }
         if let front = session.sideTabs.first(where: { $0.id == tab.sideFront }) { session.select(front) }
         return session
     }
@@ -532,13 +537,13 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
 
         let restored = store.sessions
         let sideTabs = tabs.flatMap { $0.side ?? [] }.count
-        let shells = restored.flatMap(\.sideTabs).filter { $0.shell != nil }.count
+        let working = restored.flatMap(\.sideTabs).filter(\.works).count
         let loads = restored.map { loadConversation(of: $0) }
         let log = Task {
             for load in loads { await load.value }
             let failed = restored.filter { !$0.usable }.count
             RestoreLog.record("restored \(restored.count - failed), failed \(failed), "
-                + "side panel tabs restored \(shells), failed \(sideTabs - shells)")
+                + "side panel tabs restored \(working), failed \(sideTabs - working)")
         }
 
         if let window, !store.blockedFiles.isEmpty {

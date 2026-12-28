@@ -12,7 +12,7 @@ extension SessionHistory {
     /// the rows of the message box, tab states, project and tab selection, the saved state, stopped chats, failed
     /// resumes, both agents with stubs, permission modes, images and files, mentions, cards in a tab, provider looks, leftover agents, past
     /// conversations, the search, the usage, the arrow keys in a chat, the days log, the zoom,
-    /// formatted answers, the cards of edits, commands and reads, and the side panel.
+    /// formatted answers, the cards of edits, commands and reads, the side panel, and its changes tab.
     static func selfCheck() {
         // Controls move to a new line before one is cut; the last stays at the right edge.
         let controls = [CGSize(width: 100, height: 34), CGSize(width: 80, height: 34), CGSize(width: 78, height: 36)]
@@ -74,6 +74,7 @@ extension SessionHistory {
             checkUsage()
             checkTabStrip()
             checkSidePanel()
+            checkChanges()
             checkWindowHeader()
             checkProviders()
             checkRecall()
@@ -166,7 +167,7 @@ extension SessionHistory {
         }
         let started = Session(id: UUID(), agent: agent, project: a,
                               preference: LaunchPreference(model: "m", effort: "high"), chat: chat("c1"))
-        let other = Self.unstarted(in: a), terminals = (0..<2).map { _ in SideTab(terminalIn: a) }
+        let other = Self.unstarted(in: a), terminals = (0..<2).map { _ in SideTab(in: a) }
         [started, other].forEach(store.add)
         terminals.forEach(started.add)
         started.select(terminals[0])
@@ -2284,8 +2285,9 @@ extension SessionHistory {
         for _ in 0..<5 { settle() }
         precondition(field.visibleRect.minY > 0 && abs(field.visibleRect.maxY - field.frame.maxY) < 2)
         // A narrower window breaks the lines anew, and the box grows with them.
+        let tall = field.enclosingScrollView!.frame.height
         session.chatDraft = String(repeating: "word ", count: 30)
-        settle()
+        for _ in 0..<100 where field.enclosingScrollView!.frame.height == tall { settle() }
         let before = field.enclosingScrollView!.frame.height
         window.setContentSize(NSSize(width: 300, height: 500))
         for _ in 0..<5 { settle() }

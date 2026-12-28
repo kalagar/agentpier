@@ -166,6 +166,11 @@ final class Session: Identifiable {
 
     // MARK: Side panel
 
+    /// For a changes tab, once, and again after a failure.
+    func readPastEdits(_ read: (String, AgentID) async -> [AgentEdit]? = SessionHistory.edits) async {
+        await chat.readPastEdits { await read($0, agent) }
+    }
+
     var sideTab: SideTab? { sideTabs.first { $0.id == frontSideTab } }
     func select(_ tab: SideTab) { frontSideTab = tab.id }
 
@@ -456,6 +461,13 @@ final class DeferredChat: AgentChat {
     private var sent: [Draft] = []
     private var history: [ChatItem] = []
     private var loading = false
+    /// The edits from before the tab was opened. Only a changes tab needs them,
+    /// and it shows more of them than the chat has messages.
+    enum PastEdits {
+        case none, unread, reading, failed
+        case read([AgentEdit])
+    }
+    private(set) var pastEdits = PastEdits.none
     /// Why the conversation cannot continue; offers a new chat.
     private var gone: ChatItem?
     /// When the app closed while the agent worked, until a message is accepted.
@@ -494,6 +506,7 @@ final class DeferredChat: AgentChat {
         agentName = agent.provider == .claude ? "Claude" : "Codex"
         name = "Loading…"
         loading = true
+        pastEdits = .unread
     }
 
     func restored(_ loaded: SessionHistory.Loaded) {
@@ -539,6 +552,21 @@ final class DeferredChat: AgentChat {
     var items: [ChatItem] {
         let ready = stopped != nil && !loading && !ended && unavailable == nil && project.exists
         return history + (inner?.items ?? []) + (ready ? [Self.readyNote] : []) + [gone, refusal].compactMap { $0 }
+    }
+    /// The records may already have some of the new ones.
+    var edits: [AgentEdit] {
+        let new = inner?.edits ?? []
+        guard case .read(let past) = pastEdits else { return new }
+        let known = Set(past.map(\.id))
+        return past + new.filter { !known.contains($0.id) }
+    }
+    func readPastEdits(_ read: (String) async -> [AgentEdit]?) async {
+        guard let savedID else { return }
+        switch pastEdits {
+        case .none, .reading, .read: return
+        case .unread, .failed: pastEdits = .reading
+        }
+        pastEdits = await read(savedID).map(PastEdits.read) ?? .failed
     }
     var approvals: [ApprovalRequest] { inner?.approvals ?? [] }
     var turn: TurnState {
