@@ -16,6 +16,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     private var cardsGivenUp = false
     private var settingsWindow: NSWindow?
     private var search: PalettePanel?
+    private var usage: OverlayPanel?
     private var restOfPress: Any?
     /// Tabs whose agent from the last run could not be ended.
     private var blocked: Set<UUID>
@@ -49,7 +50,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             onNewChat: { [weak self] in self?.newChat(from: $0) },
             onOpenPast: { [weak self] in self?.open($0, in: $1) },
             onSearch: { [weak self] in self?.showSearch(in: $0) },
-            onSettings: { [weak self] in self?.showSettings() }))
+            onSettings: { [weak self] in self?.showSettings() },
+            onUsage: { [weak self] in self?.showUsage(of: $0) }))
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.setFrameAutosaveName("Workspace")
@@ -152,6 +154,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     /// For a command that shows its result in the workspace.
     private func comeForward() {
         closeSearch()
+        closeUsage()
         window?.makeKeyAndOrderFront(nil)
     }
 
@@ -195,6 +198,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     /// ⌘K opens the search, or closes it.
     @objc func toggleSearch() {
         if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat { return }
+        closeUsage()
         if search == nil { showSearch() } else { closeSearch() }
     }
 
@@ -214,6 +218,23 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         guard let search else { return }
         self.search = nil // First: the workspace becomes the key window meanwhile, which closes the search.
         search.dismiss()
+        window?.makeKey()
+        dropRestOfPress()
+    }
+
+    // MARK: Usage
+
+    /// `/usage` in a chat.
+    private func showUsage(of agent: AgentID) {
+        guard usage == nil, search == nil, let window, window.attachedSheet == nil else { return }
+        let close = { [weak self] in self?.closeUsage() ?? () }
+        usage = OverlayPanel("Usage", over: window, onClose: close, view: UsageView(model: UsageModel(agent: agent), onClose: close))
+    }
+
+    private func closeUsage() {
+        guard let usage else { return }
+        self.usage = nil // First, as for the search.
+        usage.dismiss()
         window?.makeKey()
         dropRestOfPress()
     }
@@ -391,6 +412,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             return Self.startChat(setup.agent, project, LaunchPreference(model: setup.model, effort: setup.effort),
                                   setup.permission, prompt, tab: id)
         }
+        setup.onUsage = { [weak self] in self?.showUsage(of: $0) }
         setup.onLaunch = { [weak chat] request in
             let draft = Draft(text: request.prompt, attachments: request.attachments)
             guard !draft.isEmpty else { throw SetupError(message: "Write a first message") }
@@ -590,10 +612,14 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         guard notification.object as? NSWindow === window else { return }
         (windowClosed, cardsGivenUp) = (false, false)
         closeSearch() // For example after a click in Settings and back.
+        closeUsage()
     }
 
     func windowDidResize(_ notification: Notification) {
-        if let window, notification.object as? NSWindow === window { search?.setFrame(window.frame, display: true) }
+        if let window, notification.object as? NSWindow === window {
+            search?.setFrame(window.frame, display: true)
+            usage?.setFrame(window.frame, display: true)
+        }
     }
 
     /// Without a working agent, AgentPier quits after its window. Codex may be
@@ -608,7 +634,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
 
     func windowWillClose(_ notification: Notification) {
         guard let closing = notification.object as? NSWindow else { return }
-        if closing === window { windowClosed = true; closeSearch() }
+        if closing === window { windowClosed = true; closeSearch(); closeUsage() }
         if closing === settingsWindow { settingsWindow = nil }
         if let agent = signIns.first(where: { $0.value.window === closing })?.key {
             signIns.removeValue(forKey: agent)?.terminal.stop()

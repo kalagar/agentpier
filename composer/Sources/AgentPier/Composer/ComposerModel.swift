@@ -53,6 +53,8 @@ final class ComposerModel {
     /// Standalone app: start the session in-process instead of via a terminal.
     @ObservationIgnored var onLaunch: ((LaunchRequest) throws -> Void)?
     @ObservationIgnored var onBrowse: (() -> Void)?
+    /// In a tab: shows the usage of the chosen account.
+    @ObservationIgnored var onUsage: ((AgentID) -> Void)?
 
     init(agent: AgentID?, project fixed: Project? = nil) {
         hasFixedProject = fixed != nil
@@ -334,6 +336,10 @@ final class ComposerModel {
     // MARK: Actions
 
     func start() {
+        if let onUsage, Usage.isCommand(prompt), attachments.isEmpty, agent.isConfigured {
+            prompt = ""
+            return onUsage(agent)
+        }
         if hasFixedProject, let project, !project.exists {
             errorMessage = project.missingText
             return

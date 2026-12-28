@@ -17,6 +17,8 @@ struct ChatView: View {
     let onAttach: @MainActor ([Attachment.Source]) -> Void
     /// Opens a new chat when this conversation cannot continue.
     let onNewChat: () -> Void
+    /// Shows the account's usage, instead of sending `/usage`.
+    var onUsage: () -> Void = {}
     /// Raised to put the cursor in the message box.
     @State private var focusToken = 0
     @State private var draftHeight: CGFloat = 17
@@ -376,6 +378,10 @@ struct ChatView: View {
     }
 
     private func send() {
+        if Usage.isCommand(draft), attachments.isEmpty {
+            draft = ""
+            return onUsage()
+        }
         // Not taken while the chat loads or cannot run; keep the text for later.
         if chat.send(Draft(text: draft, attachments: attachments)) {
             draft = ""

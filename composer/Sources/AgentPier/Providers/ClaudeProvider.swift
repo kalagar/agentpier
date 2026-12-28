@@ -95,11 +95,11 @@ struct ClaudeProvider: ModelProvider {
     }
 }
 
-/// Claude Code's `initialize` request, which lists the account's models and
-/// the commands of a project. No model call is made.
+/// Claude Code's control requests: `initialize` lists the account's models and
+/// the commands of a project, `get_usage` its limits. No model call is made.
 enum ClaudeHandshake {
     /// Blocks until the reply; nil when there is none.
-    static func run(_ agent: AgentID, options: [String] = [], directory: String, timeout: TimeInterval) -> [String: Any]? {
+    static func run(_ agent: AgentID, request name: String = "initialize", options: [String] = [], directory: String, timeout: TimeInterval) -> [String: Any]? {
         let binary = ExecutableLocator.find("claude") ?? "claude"
         let words = agent.executablePrefix.dropLast() + [SessionLauncher.quote(binary)]
             + ["-p --input-format stream-json --output-format stream-json --verbose"] + options
@@ -116,8 +116,12 @@ enum ClaudeHandshake {
         DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: stop)
         defer { stop.cancel(); process.terminate() }
 
-        let request = #"{"type":"control_request","request_id":"1","request":{"subtype":"initialize"}}"# + "\n"
-        try? input.fileHandleForWriting.write(contentsOf: Data(request.utf8))
+        // Claude expects `initialize` first.
+        let names = name == "initialize" ? [name] : ["initialize", name]
+        for (index, kind) in names.enumerated() {
+            let request = #"{"type":"control_request","request_id":"\#(index + 1)","request":{"subtype":"\#(kind)"}}"# + "\n"
+            try? input.fileHandleForWriting.write(contentsOf: Data(request.utf8))
+        }
         var buffer = Data()
         while case let data = output.fileHandleForReading.availableData, !data.isEmpty {
             buffer.append(data)
@@ -125,8 +129,10 @@ enum ClaudeHandshake {
                 let line = buffer[buffer.startIndex..<newline]
                 if let message = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
                    message["type"] as? String == "control_response",
-                   let response = (message["response"] as? [String: Any])?["response"] as? [String: Any] {
-                    return response
+                   let reply = message["response"] as? [String: Any], reply["request_id"] as? String == "\(names.count)" {
+                    // An older version refuses a request it does not know.
+                    if let response = reply["response"] as? [String: Any] { return response }
+                    if reply["subtype"] as? String == "error" { return nil }
                 }
                 buffer.removeSubrange(buffer.startIndex...newline)
             }

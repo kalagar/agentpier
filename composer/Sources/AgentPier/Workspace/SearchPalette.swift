@@ -136,21 +136,17 @@ final class SearchPalette {
 
 // MARK: Window
 
-/// Holds the palette above the workspace. As a window of its own it takes the
+/// Holds something above the dimmed workspace. As a window of its own it takes the
 /// keyboard, so drafts, their selection and shells below stay as they are.
 @MainActor
-final class PalettePanel: NSPanel {
-    let palette: SearchPalette
-    private let onOpen: (SearchPalette.Entry, _ newTab: Bool) -> Void
-    private let onClose: () -> Void
+class OverlayPanel: NSPanel {
+    let onClose: () -> Void
     private let scrim = NSView()
 
-    init(palette: SearchPalette, over window: NSWindow, onOpen: @escaping (SearchPalette.Entry, _ newTab: Bool) -> Void, onClose: @escaping () -> Void) {
-        self.palette = palette
-        self.onOpen = onOpen
+    init(_ name: String, over window: NSWindow, onClose: @escaping () -> Void, view: some View) {
         self.onClose = onClose
         super.init(contentRect: window.frame, styleMask: [.borderless], backing: .buffered, defer: false)
-        title = "Search"
+        title = name
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
@@ -161,7 +157,7 @@ final class PalettePanel: NSPanel {
         collectionBehavior = [.fullScreenAuxiliary]
         // Said explicitly, a window also gets the clicks on its clear parts.
         ignoresMouseEvents = false
-        let content = NSHostingView(rootView: PaletteView(palette: palette, onOpen: { onOpen($0, false) }, onClose: onClose))
+        let content = NSHostingView(rootView: view)
         content.sizingOptions = [] // A long list must not make the window larger.
         contentView = content
         setFrame(window.frame, display: false)
@@ -187,6 +183,19 @@ final class PalettePanel: NSPanel {
     override var canBecomeKey: Bool { true }
     /// ⌘W
     override func performClose(_ sender: Any?) { onClose() }
+}
+
+@MainActor
+final class PalettePanel: OverlayPanel {
+    let palette: SearchPalette
+    private let onOpen: (SearchPalette.Entry, _ newTab: Bool) -> Void
+
+    init(palette: SearchPalette, over window: NSWindow, onOpen: @escaping (SearchPalette.Entry, _ newTab: Bool) -> Void, onClose: @escaping () -> Void) {
+        self.palette = palette
+        self.onOpen = onOpen
+        super.init("Search", over: window, onClose: onClose,
+                   view: PaletteView(palette: palette, onOpen: { onOpen($0, false) }, onClose: onClose))
+    }
 
     override func sendEvent(_ event: NSEvent) {
         if event.type != .keyDown || !take(event) { super.sendEvent(event) }

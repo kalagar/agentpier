@@ -11,7 +11,7 @@ extension SessionHistory {
     /// `AgentPier --self-check`: both parsers against made-up conversations, then
     /// the rows of the message box, tab states, project and tab selection, the saved state, stopped chats, failed
     /// resumes, both agents with stubs, permission modes, images and files, mentions, cards in a tab, provider looks, leftover agents, past
-    /// conversations, the search, the arrow keys in a chat, the days log, the zoom,
+    /// conversations, the search, the usage, the arrow keys in a chat, the days log, the zoom,
     /// formatted answers, the cards of edits, commands and reads, and the side panel.
     static func selfCheck() {
         // Controls move to a new line before one is cut; the last stays at the right edge.
@@ -71,6 +71,7 @@ extension SessionHistory {
             checkWorkspace()
             checkPastTabs()
             checkSearch()
+            checkUsage()
             checkTabStrip()
             checkSidePanel()
             checkWindowHeader()

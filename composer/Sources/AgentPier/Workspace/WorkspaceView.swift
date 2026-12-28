@@ -15,6 +15,7 @@ struct WorkspaceView: View {
     /// With a project: only its past conversations.
     let onSearch: (Project?) -> Void
     let onSettings: () -> Void
+    var onUsage: (AgentID) -> Void = { _ in }
     @FocusState private var focusedPast: String?
     @FocusState private var focusedContinue: String?
     @FocusState private var listFocused: Bool
@@ -222,7 +223,7 @@ struct WorkspaceView: View {
                         ChatView(chat: session.chat, agent: session.agent, choices: session.modelAndEffort, directory: session.project.path,
                                  draft: Bindable(session).chatDraft, attachments: Bindable(session).chatAttachments, suggestion: Bindable(session).suggestion,
                                  recalled: session.recalled != nil, onArrow: session.recall, onAttach: session.attach,
-                                 onNewChat: { onNewChat(session) })
+                                 onNewChat: { onNewChat(session) }, onUsage: { onUsage(session.agent) })
                     }
                 }
                     .opacity(selected ? 1 : 0)

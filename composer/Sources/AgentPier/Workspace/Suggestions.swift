@@ -205,7 +205,7 @@ struct SuggestionMenu: View {
             // The list can stay open while another field has the keys.
             if let link, event.window?.firstResponder !== link.textView { return event }
             // Leave modified keys alone (⌘↩ still starts the session).
-            guard !items.isEmpty, !(event.window is PalettePanel),
+            guard !items.isEmpty, !(event.window is OverlayPanel),
                   event.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift])
             else { return event }
             let current = min(selected, items.count - 1)
