@@ -72,6 +72,12 @@ struct PastList: View {
                 }
             }
             .padding(.leading, compact ? 20.zoomed : 0)
+            .overlay(alignment: .leading) {
+                if compact && Theme.isTerminal {
+                    Theme.Palette.borderStrong.frame(width: 1).padding(.leading, 7.zoomed)
+                        .accessibilityHidden(true).allowsHitTesting(false)
+                }
+            }
             // With the space of the note above it, Figma's 32 points.
             .padding(.top, compact ? 0 : 22.zoomed)
         }
@@ -122,7 +128,7 @@ private struct PastRow: View {
         .padding(.horizontal, (compact ? 8 : 10).zoomed)
         .frame(height: (compact ? 26 : 34).zoomed)
         .background(hovering ? Theme.Palette.selection : .clear,
-                    in: RoundedRectangle(cornerRadius: compact ? 6.zoomed : Theme.Radius.row))
+                    in: RoundedRectangle(cornerRadius: compact ? Theme.Radius.corner(6) : Theme.Radius.row))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
     }

@@ -5,6 +5,25 @@ import SwiftUI
 /// Colours are the Dark mode of the Figma file's "Color" variables.
 /// Sizes are written for 100% and follow the app's zoom.
 enum Theme {
+    enum Style: String, CaseIterable, Codable {
+        case standard = "default"
+        case terminal
+
+        init(from decoder: Decoder) throws {
+            let value = try decoder.singleValueContainer()
+            self = (try? value.decode(String.self)).flatMap(Self.init(rawValue:)) ?? .standard
+        }
+    }
+
+    @Observable final class Choice {
+        static let shared = Choice()
+        var style = PreferencesStore().data.theme ?? .standard {
+            didSet { PreferencesStore().recordTheme(style) }
+        }
+    }
+
+    static var isTerminal: Bool { Choice.shared.style == .terminal }
+
     enum Palette {
         static let windowBackground = Color(hex: 0x15171C)
         /// The sidebar, and recessed areas such as code boxes.
@@ -66,6 +85,8 @@ enum Theme {
 
     /// 4-point spacing scale.
     enum Space {
+        static var tabGap: CGFloat { isTerminal ? 2.zoomed : xxs }
+        static var itemGap: CGFloat { isTerminal ? 4.zoomed : xs }
         static var xxs: CGFloat { 4.zoomed }
         static var xs: CGFloat { 8.zoomed }
         static var sm: CGFloat { 12.zoomed }
@@ -76,12 +97,13 @@ enum Theme {
     }
 
     enum Radius {
-        static var composer: CGFloat { 14.zoomed }
-        static var popover: CGFloat { 12.zoomed }
-        static var control: CGFloat { 8.zoomed }
-        static var row: CGFloat { 8.zoomed }
-        static var send: CGFloat { 10.zoomed }
-        static var key: CGFloat { 4.zoomed }
+        static func corner(_ size: CGFloat) -> CGFloat { isTerminal ? 0 : size.zoomed }
+        static var composer: CGFloat { corner(14) }
+        static var popover: CGFloat { corner(12) }
+        static var control: CGFloat { corner(8) }
+        static var row: CGFloat { corner(8) }
+        static var send: CGFloat { corner(10) }
+        static var key: CGFloat { corner(4) }
     }
 
     enum Typeface {
@@ -125,7 +147,7 @@ enum Theme {
                 ?? .monospacedSystemFont(ofSize: size.zoomed, weight: .regular)
         }
 
-        private static func mono(_ size: CGFloat) -> Font {
+        fileprivate static func mono(_ size: CGFloat) -> Font {
             hasJetBrains
                 ? .custom(jetBrains, fixedSize: size.zoomed)
                 : .system(size: size.zoomed, design: .monospaced)
@@ -171,7 +193,8 @@ enum Theme {
 
     /// A symbol, or text with a size of its own.
     static func font(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        Typeface.hasInter
+        if isTerminal { return Typeface.mono(size).weight(weight) }
+        return Typeface.hasInter
             ? .custom(Typeface.inter(weight), fixedSize: size.zoomed)
             : .system(size: size.zoomed, weight: weight)
     }

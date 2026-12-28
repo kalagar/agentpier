@@ -18,6 +18,16 @@ enum TabState: String {
     /// Worth showing on the project in the sidebar, most urgent first.
     static let urgent: [TabState] = [.needsYou, .finished, .working]
 
+    var symbol: String {
+        switch self {
+        case .working: "▶"
+        case .needsYou: "!"
+        case .finished: "✓"
+        case .idle: "○"
+        case .stopped: "■"
+        }
+    }
+
     /// `front`: the selected tab of the selected project. `seen`: turns that
     /// had finished when the user last left the tab.
     init(turn: TurnState, asking: Bool, ended: Bool, front: Bool, seen: Int) {

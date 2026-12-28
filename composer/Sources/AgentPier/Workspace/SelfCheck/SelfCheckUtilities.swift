@@ -3,6 +3,29 @@ import SwiftUI
 import os
 
 extension SessionHistory {
+    static func checkTheme() {
+        let original = PreferencesStore.fileURL
+        PreferencesStore.fileURL = original.deletingLastPathComponent().appendingPathComponent("theme.json")
+        defer { PreferencesStore.fileURL = original }
+        let choice = Theme.Choice.shared
+        precondition(choice.style == .standard && Theme.Radius.row == 8.zoomed)
+        let store = PreferencesStore()
+        store.toggleFavorite("/sample")
+        choice.style = .terminal
+        precondition(Theme.Radius.row == 0 && Theme.Choice().style == .terminal)
+        store.recordZoom(120)
+        precondition(PreferencesStore().data.theme == .terminal)
+        choice.style = .standard
+        precondition(PreferencesStore().data.theme == .standard && Theme.Radius.row == 8.zoomed)
+        let json = try! String(contentsOf: PreferencesStore.fileURL, encoding: .utf8)
+        for invalid in [#""Terminal""#, #""future""#, "123"] {
+            let edited = json.replacingOccurrences(of: #""default""#, with: invalid)
+            try! Data(edited.utf8).write(to: PreferencesStore.fileURL)
+            let data = PreferencesStore().data
+            precondition(data.theme == .standard && data.favorites == ["/sample"])
+        }
+    }
+
     static func checkZoom() {
         // Up to the limit, down to the other one and back, 10 points at a time.
         var saved: [Int] = []

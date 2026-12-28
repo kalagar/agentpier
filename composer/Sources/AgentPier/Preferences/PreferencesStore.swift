@@ -30,6 +30,7 @@ struct PreferencesData: Codable {
     var sidePanelWidth: Double?
     /// Size of the whole app. Optional, so files from before it still decode.
     var zoom: SavedZoom?
+    var theme: Theme.Style?
     /// Colours chosen in Settings. Optional, so files from before it still decode.
     var accountColours: SavedColours?
 
@@ -157,6 +158,10 @@ final class PreferencesStore {
             data.lastProjectPath = project
             Self.touchRecent(project, in: &data)
         }
+    }
+
+    func recordTheme(_ style: Theme.Style) {
+        update { $0.theme = style }
     }
 
     func recordZoom(_ percent: Int) {

@@ -100,6 +100,7 @@ extension SessionHistory {
         precondition(
             isMissing("invalid paginated history lineage for c1: missing source rollout")
                 && !isMissing("Connection error."))
+        checkTheme()
         checkZoom()
         checkTabs()
         checkDaysLog()

@@ -301,7 +301,11 @@ private struct ProjectItem: View {
     let missing: Bool
 
     var body: some View {
-        HStack(spacing: Theme.Space.xs) {
+        HStack(spacing: Theme.Space.itemGap) {
+            if Theme.isTerminal {
+                Text("├─").font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textMuted)
+                    .accessibilityHidden(true)
+            }
             Image(systemName: missing ? "questionmark.folder" : "folder")
                 .font(Theme.Typeface.standard)
                 .foregroundStyle(Theme.Palette.textSecondary)
@@ -332,7 +336,7 @@ struct TabRow: View {
 
     /// Equal widths that fill the strip, until the tabs would get too narrow and the strip scrolls.
     static func tabWidth(strip: CGFloat, count: Int) -> CGFloat {
-        let gaps = Theme.Space.xxs * CGFloat(count - 1)
+        let gaps = Theme.Space.tabGap * CGFloat(count - 1)
         return max(min(140.zoomed, strip), (strip - gaps) / CGFloat(max(count, 1)))
     }
 
@@ -341,9 +345,9 @@ struct TabRow: View {
         HStack(spacing: 0) {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal) {
-                    HStack(spacing: Theme.Space.xxs) {
-                        ForEach(tabs) { session in
-                            TabBox(session: session, state: store.state(of: session), selected: session.id == store.selected?.id,
+                    HStack(spacing: Theme.Space.tabGap) {
+                        ForEach(Array(tabs.enumerated()), id: \.element.id) { index, session in
+                            TabBox(number: index + 1, session: session, state: store.state(of: session), selected: session.id == store.selected?.id,
                                    onSelect: { store.select(session) }, onClose: { onClose(session) })
                                 .frame(width: Self.tabWidth(strip: width, count: tabs.count))
                                 .id(session.id)
@@ -353,7 +357,7 @@ struct TabRow: View {
                 }
                 .scrollIndicators(.never)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-                .onChange(of: [store.selected?.id.uuidString, "\(width) \(Zoom.shared.percent)"], initial: true) {
+                .onChange(of: [store.selected?.id.uuidString, "\(width) \(Zoom.shared.percent) \(Theme.Space.tabGap)"], initial: true) {
                     // Once the new tab has its place.
                     DispatchQueue.main.async { if let id = store.selected?.id { proxy.scrollTo(id) } }
                 }
@@ -372,6 +376,7 @@ struct TabRow: View {
 /// Figma's "Tab": the logo in the account's colour, the title, and once
 /// started what the agent is doing.
 struct TabBox: View {
+    let number: Int
     let session: Session
     let state: TabState
     let selected: Bool
@@ -391,7 +396,11 @@ struct TabBox: View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.control)
         HStack(spacing: 0) {
             Button(action: onSelect) {
-                HStack(spacing: Theme.Space.xs) {
+                HStack(spacing: Theme.Space.itemGap) {
+                    if Theme.isTerminal {
+                        Text("\(number)").font(Theme.Typeface.secondary).fixedSize()
+                            .foregroundStyle(selected ? Theme.Palette.accountOrange : Theme.Palette.textSecondary)
+                    }
                     icon.frame(width: 14.zoomed, height: 14.zoomed)
                     content
                 }
@@ -401,7 +410,7 @@ struct TabBox: View {
                 .contentShape(Rectangle())
             }
             .help("\(session.title)\n\(session.agent.label) · \(session.choices)")
-            .accessibilityLabel(Self.spokenLabel(session, state))
+            .accessibilityLabel(Theme.isTerminal ? "Tab \(number), \(Self.spokenLabel(session, state))" : Self.spokenLabel(session, state))
             .accessibilityAddTraits(selected ? .isSelected : [])
             Button(action: onClose) {
                 Image(systemName: "xmark")
@@ -447,7 +456,13 @@ struct TabBox: View {
 
     @ViewBuilder
     private func status(word: Bool) -> some View {
-        if !session.isNew, state != .idle {
+        if Theme.isTerminal {
+            Text(state.symbol)
+                .font(Theme.Typeface.controlSemibold)
+                .foregroundStyle(state == .finished ? Theme.Palette.success : statusColour)
+                .fixedSize()
+                .accessibilityLabel(state.rawValue)
+        } else if !session.isNew, state != .idle {
             HStack(spacing: 6.zoomed) {
                 StateIcon(state: state)
                     .foregroundStyle(state == .finished ? Theme.Palette.success : statusColour)

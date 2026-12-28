@@ -3,6 +3,7 @@ import SwiftUI
 /// Figma's frame 08d: the accounts, their colours and who is signed in. The usage is from frame 08a.
 struct SettingsView: View {
     @Bindable var auth: AuthModel
+    @Bindable private var theme = Theme.Choice.shared
     /// Opens a window that runs the account's login command.
     let onSignIn: (AgentID) -> Void
     @State private var confirmSignOut: AgentID?
@@ -34,6 +35,15 @@ struct SettingsView: View {
                 .font(Theme.Typeface.secondary)
                 .foregroundStyle(Theme.Palette.textMuted)
                 .padding(.top, Theme.Space.md)
+
+                Picker("Workspace theme", selection: $theme.style) {
+                    ForEach(Theme.Style.allCases, id: \.self) { style in
+                        Text(style.rawValue.capitalized).tag(style)
+                    }
+                }
+                .pickerStyle(.menu)
+                .fixedSize()
+                .padding(.top, Theme.Space.lg)
             }
             .padding(.horizontal, Theme.Space.xl)
             .padding(.vertical, Theme.Space.lg)
@@ -64,7 +74,7 @@ struct SettingsView: View {
     }
 
     private var accounts: some View {
-        let shape = RoundedRectangle(cornerRadius: 10.zoomed, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.corner(10), style: .continuous)
         return VStack(spacing: 0) {
             ForEach(AgentID.allCases) { agent in
                 if agent != AgentID.allCases.first { Theme.Palette.border.frame(height: 1) }
@@ -218,7 +228,7 @@ private struct ColourMenu: View {
                     .padding(.horizontal, 10.zoomed)
                     .frame(height: 28.zoomed)
                     .background(index == highlighted ? Theme.Palette.selection : .clear,
-                                in: RoundedRectangle(cornerRadius: 6.zoomed, style: .continuous))
+                                in: RoundedRectangle(cornerRadius: Theme.Radius.corner(6), style: .continuous))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
