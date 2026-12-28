@@ -93,6 +93,7 @@ struct SettingsView: View {
                         .padding(.vertical, signedIn ? 0 : Theme.Space.sm)
                     }
                     if signedIn {
+                        if Theme.isTerminal { Hairline(.horizontal) }
                         // Below the name, beside the logo.
                         AccountUsage(state: auth.usage[agent]?.state ?? .loading, accent: agent.accent)
                             .padding(.leading, 46.zoomed)
@@ -121,17 +122,25 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private func controls(_ agent: AgentID) -> some View {
-        colourButton(agent)
+        HStack(spacing: 6.zoomed) {
+            if Theme.isTerminal { fieldLabel("colour =") }
+            colourButton(agent)
+        }
+        .fixedSize()
         if let status = auth.statuses[agent] {
             HStack(spacing: 6.zoomed) {
-                Image(systemName: status.loggedIn ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(status.loggedIn ? Theme.Palette.success : Theme.Palette.textMuted)
-                    .accessibilityHidden(true)
-                Text(status.loggedIn ? "Signed in" : "Signed out")
-                    .foregroundStyle(status.loggedIn ? Theme.Palette.textPrimary : Theme.Palette.textMuted)
+                if Theme.isTerminal { fieldLabel("status =") }
+                HStack(spacing: 6.zoomed) {
+                    Image(systemName: status.loggedIn ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(status.loggedIn ? Theme.Palette.success : Theme.Palette.textMuted)
+                        .accessibilityHidden(true)
+                    Text(status.loggedIn ? "Signed in" : "Signed out")
+                        .foregroundStyle(status.loggedIn ? Theme.Palette.textPrimary : Theme.Palette.textMuted)
+                }
+                .font(Theme.Typeface.secondary.weight(.medium))
+                .frame(minWidth: 86.zoomed, alignment: .trailing)
             }
-            .font(Theme.Typeface.secondary.weight(.medium))
-            .frame(minWidth: 86.zoomed, alignment: .trailing)
+            .fixedSize()
             Button { if status.loggedIn { confirmSignOut = agent } else { onSignIn(agent) } } label: {
                 Text(status.loggedIn ? "Sign Out" : "Sign In").frame(minWidth: 52.zoomed)
             }
@@ -139,6 +148,11 @@ struct SettingsView: View {
         } else {
             ProgressView().controlSize(.small).zoomedControl().frame(width: 178.zoomed)
         }
+    }
+
+    private func fieldLabel(_ text: String) -> some View {
+        Text(text).font(Theme.Typeface.secondary).foregroundStyle(Theme.Palette.focus)
+            .accessibilityHidden(true)
     }
 
     // MARK: Colour

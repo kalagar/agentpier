@@ -248,7 +248,7 @@ private struct PaletteView: View {
             }
             .background(Theme.Palette.popoverBackground)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.popover))
-            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.popover).strokeBorder(Theme.Palette.borderStrong))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.popover).strokeBorder(Theme.isTerminal ? Theme.Palette.accountOrange : Theme.Palette.borderStrong))
             .shadow(color: .black.opacity(0.25), radius: 25, y: 25)
             .frame(maxWidth: 640.zoomed)
             .padding(.top, 72.zoomed)
@@ -265,8 +265,15 @@ private struct PaletteView: View {
 
     private var field: some View {
         HStack(spacing: Theme.Space.sm) {
-            Image(systemName: "magnifyingglass").font(Theme.font(15)).foregroundStyle(Theme.Palette.textSecondary)
-                .frame(width: 18.zoomed).accessibilityHidden(true)
+            Group {
+                if Theme.isTerminal {
+                    Text("❯").foregroundStyle(Theme.Palette.success)
+                } else {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Theme.Palette.textSecondary)
+                }
+            }
+            .font(Theme.font(15))
+            .frame(width: 18.zoomed).accessibilityHidden(true)
             if let scope = palette.scope {
                 Text(scope.name)
                     .font(Theme.Typeface.secondary)
@@ -419,6 +426,9 @@ private struct PaletteRow: View {
         .frame(height: 34.zoomed)
         .background(chosen ? Theme.Palette.selection : hovering ? Theme.Palette.hover : .clear,
                     in: RoundedRectangle(cornerRadius: Theme.Radius.row))
+        .overlay(alignment: .leading) {
+            if chosen && Theme.isTerminal { Theme.Palette.accountOrange.frame(width: 3.zoomed) }
+        }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .help(entry.name)
@@ -451,7 +461,9 @@ private struct PaletteRow: View {
         // A title can be a whole first message, of which one line shows.
         let shown = String(entry.name.prefix(300))
         guard let match = palette.match(in: shown) else { return Text(shown) }
-        return Text("\(Text(shown[..<match.lowerBound]))\(Text(shown[match]).fontWeight(.semibold))\(Text(shown[match.upperBound...]))")
+        var found = Text(shown[match]).fontWeight(.semibold)
+        if Theme.isTerminal { found = found.foregroundStyle(Theme.Palette.accountOrange) }
+        return Text("\(Text(shown[..<match.lowerBound]))\(found)\(Text(shown[match.upperBound...]))")
     }
 
     /// A long title gives way to the name of its project, but not to a path.

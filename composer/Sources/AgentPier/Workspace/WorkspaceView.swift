@@ -34,7 +34,8 @@ struct WorkspaceView: View {
                                         set: { if let path = $0 { store.select(path: path) } })) {
                     ForEach(store.projects) { project in
                         ProjectItem(project: project, state: store.urgentState(of: project),
-                                    missing: store.isMissing(project))
+                                    missing: store.isMissing(project),
+                                    open: project.path == store.selectedPath)
                             .contextMenu { Button("Remove Project…") { onRemoveProject(project) } }
                             .listRowBackground(RoundedRectangle(cornerRadius: Theme.Radius.row)
                                 .fill(project.path == store.selectedPath ? Theme.Palette.selection : .clear)
@@ -299,16 +300,19 @@ private struct ProjectItem: View {
     let project: Project
     let state: TabState?
     let missing: Bool
+    let open: Bool
 
     var body: some View {
         HStack(spacing: Theme.Space.itemGap) {
-            if Theme.isTerminal {
-                Text("├─").font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textMuted)
+            if Theme.isTerminal && !missing {
+                // The selected project is the open branch.
+                Text(open ? "▾" : "▸").font(Theme.Typeface.standard).foregroundStyle(Theme.Palette.textSecondary)
                     .accessibilityHidden(true)
+            } else {
+                Image(systemName: missing ? "questionmark.folder" : "folder")
+                    .font(Theme.Typeface.standard)
+                    .foregroundStyle(Theme.Palette.textSecondary)
             }
-            Image(systemName: missing ? "questionmark.folder" : "folder")
-                .font(Theme.Typeface.standard)
-                .foregroundStyle(Theme.Palette.textSecondary)
             VStack(alignment: .leading, spacing: 1.zoomed) {
                 Text(project.name).font(Theme.Typeface.standard).lineLimit(1).foregroundStyle(Theme.Palette.textPrimary)
                 Group {
@@ -539,11 +543,18 @@ struct StateLabel: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.xxs) {
-            StateIcon(state: state)
-            Text(state.rawValue).lineLimit(1).fontWeight(state == .needsYou ? .semibold : .regular)
+            if Theme.isTerminal {
+                Text(state.symbol).accessibilityHidden(true)
+            } else {
+                StateIcon(state: state)
+            }
+            Text(Theme.isTerminal ? state.rawValue.lowercased() : state.rawValue)
+                .lineLimit(1).fontWeight(state == .needsYou ? .semibold : .regular)
+                .accessibilityLabel(state.rawValue)
         }
         .foregroundStyle(state == .needsYou ? Theme.Palette.warning
-                         : state == .finished ? Theme.Palette.success : Theme.Palette.textSecondary)
+                         : state == .finished ? Theme.Palette.success
+                         : state == .working && Theme.isTerminal ? Theme.Palette.focus : Theme.Palette.textSecondary)
     }
 }
 

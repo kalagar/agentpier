@@ -316,6 +316,7 @@ private struct LooksRow: View {
                     }
                     .frame(width: 15.zoomed, height: 15.zoomed)
                     Text(Look.summary(looks))
+                    if Theme.isTerminal { Text(running ? "· Running" : "· Done").accessibilityHidden(true) }
                     Image(systemName: "chevron.right")
                         .font(Theme.font(10, .medium))
                         .rotationEffect(.degrees(open ? 90 : 0))

@@ -30,7 +30,7 @@ struct ModelPicker: View {
     }
 
     private var list: some View {
-        PopoverSurface(width: 320) {
+        PopoverSurface(width: 320, border: Theme.isTerminal ? model.agent.accent : Theme.Palette.border) {
             HStack {
                 SectionLabel(text: "Model")
                 Spacer()

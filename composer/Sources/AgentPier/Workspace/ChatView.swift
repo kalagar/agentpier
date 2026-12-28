@@ -291,6 +291,13 @@ struct ChatView: View {
     }
 
     private var messageLine: some View {
+        HStack(alignment: .top, spacing: Theme.Space.xs) {
+            if Theme.isTerminal { PromptMark() }
+            editor
+        }
+    }
+
+    private var editor: some View {
         PromptEditor(text: $draft, height: $draftHeight, isFocused: .constant(false),
                      scale: Zoom.shared.scale, accent: NSColor(agent.accent), focusToken: focusToken,
                      onSubmit: {}, onCancel: {},
@@ -342,9 +349,16 @@ struct ChatView: View {
                         .help("Stop")
                 } else {
                     let ready = !chat.ended && !empty
-                    Button("Send", systemImage: "arrow.up", action: send)
+                    Button(action: send) {
+                        if Theme.isTerminal {
+                            Text("[ send ↩ ]").font(Theme.Typeface.controlSemibold).accessibilityLabel("Send")
+                        } else {
+                            Label("Send", systemImage: "arrow.up")
+                        }
+                    }
                         .buttonStyle(BoxButtonStyle(tint: ready ? agent.onAccent : Palette.textMuted,
-                                                    fill: ready ? agent.accent : Palette.popoverBackground))
+                                                    fill: ready ? agent.accent : Palette.popoverBackground,
+                                                    wide: Theme.isTerminal))
                         .disabled(!ready)
                         .help("Send (↩)")
                 }
@@ -396,6 +410,14 @@ struct ChatView: View {
     }
 }
 
+/// Terminal's "❯" before a message box.
+struct PromptMark: View {
+    var body: some View {
+        Text("❯").font(Font(Theme.Typeface.prompt)).foregroundStyle(Palette.success)
+            .accessibilityHidden(true)
+    }
+}
+
 /// Figma's "User Message".
 struct MessageBubble<Content: View>: View {
     @ViewBuilder let content: Content
@@ -417,6 +439,8 @@ struct MessageBubble<Content: View>: View {
 struct BoxButtonStyle: ButtonStyle {
     var tint = Palette.textSecondary
     var fill = Color.clear
+    /// For a label of words instead of an icon.
+    var wide = false
     @State private var hovering = false
     @Environment(\.isEnabled) private var enabled
 
@@ -425,9 +449,12 @@ struct BoxButtonStyle: ButtonStyle {
         configuration.label
             .font(Theme.font(14))
             .foregroundStyle(tint)
-            .frame(width: 28.zoomed, height: 28.zoomed)
+            .fixedSize()
+            .padding(.horizontal, wide ? Theme.Space.xs : 0)
+            .frame(width: wide ? nil : 28.zoomed, height: 28.zoomed)
             .background(fill == .clear && hovering && enabled ? Palette.hover : fill, in: shape)
             .contentShape(shape)
+            .terminalBorder()
             .opacity(configuration.isPressed ? 0.7 : enabled ? 1 : 0.5)
             .onHover { hovering = $0 }
     }
@@ -539,10 +566,12 @@ struct AccountButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.control)
         HStack(spacing: 6.zoomed) {
+            if Theme.isTerminal { Text("[").accessibilityHidden(true) }
             configuration.label.font(Theme.Typeface.secondary.weight(.medium))
             if let shortcut {
                 Text(shortcut).font(Theme.Typeface.caption).opacity(0.75).accessibilityHidden(true)
             }
+            if Theme.isTerminal { Text("]").accessibilityHidden(true) }
         }
         .foregroundStyle(secondary ? Palette.textPrimary : agent.onAccent)
         .padding(.horizontal, Theme.Space.sm)
@@ -610,6 +639,10 @@ private struct ToolCard: View {
             HStack(spacing: Theme.Space.xs) {
                 Image(systemName: output == nil ? "circle.dotted" : failed ? "xmark.circle" : "checkmark.circle")
                     .foregroundStyle(failed ? Palette.error : output == nil ? Palette.textSecondary : Palette.success)
+                if Theme.isTerminal {
+                    Text(item.state == .stopped ? "Stopped" : failed ? "Failed" : output == nil ? "Running" : "Done")
+                        .font(Theme.Typeface.caption)
+                }
                 Text(item.toolName).font(Theme.Typeface.controlMedium)
                 Text(ApprovalRequest.summary(item.input))
                     .font(Theme.Typeface.path)
@@ -660,7 +693,8 @@ private struct ApprovalCard: View {
         }
         .padding(14.zoomed)
         .background(Palette.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.send))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.send).strokeBorder(agent.accent))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.send)
+            .strokeBorder(Theme.isTerminal ? Palette.warning : agent.accent))
     }
 
     @ViewBuilder private var buttons: some View {

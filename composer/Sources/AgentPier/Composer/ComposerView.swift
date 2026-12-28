@@ -42,7 +42,7 @@ struct ComposerView: View {
         }
         .background {
             Theme.Palette.windowBackground
-                .overlay { ProviderGlow(color: model.agent.accent) }
+                .overlay { if !Theme.isTerminal { ProviderGlow(color: model.agent.accent) } }
                 .clipped()
                 .ignoresSafeArea()
                 .allowsHitTesting(false) // It reaches under the tabs, and would take their clicks.
@@ -219,7 +219,9 @@ private struct ComposerCard: View {
                     .padding(.horizontal, 18.zoomed)
                     .padding(.top, 19.zoomed)
             }
-            ZStack(alignment: .topLeading) {
+            HStack(alignment: .top, spacing: Theme.Space.xs) {
+              if Theme.isTerminal { PromptMark() }
+              ZStack(alignment: .topLeading) {
                 if model.prompt.isEmpty {
                     Text("Describe a task…")
                         .font(Font(Theme.Typeface.prompt))
@@ -237,6 +239,7 @@ private struct ComposerCard: View {
                              onCancel: { model.cancel() },
                              files: model.hasFixedProject ? .init(add: model.attach, targeted: $filesTargeted, link: link) : nil)
                     .frame(height: min(max(editorHeight, minEditorHeight.zoomed), maxEditorHeight.zoomed))
+              }
             }
             .padding(.horizontal, 18.zoomed)
             .padding(.top, (model.attachments.isEmpty ? 19 : 8).zoomed)
@@ -349,6 +352,7 @@ private struct AttachButton: View {
                 .foregroundStyle(Theme.Palette.textSecondary)
                 .frame(width: 28.zoomed, height: 36.zoomed)
                 .contentShape(Rectangle())
+                .terminalBorder()
         }
         .buttonStyle(PressScaleStyle())
         .help("Attach files")
@@ -366,6 +370,7 @@ private struct MicButton: View {
                 .foregroundStyle(Theme.Palette.textSecondary)
                 .frame(width: 36.zoomed, height: 36.zoomed)
                 .contentShape(Rectangle())
+                .terminalBorder()
         }
         .buttonStyle(PressScaleStyle())
         .help("Dictate (⇧⌘D)")
@@ -387,15 +392,23 @@ private struct SendButton: View {
                 RoundedRectangle(cornerRadius: Theme.Radius.send, style: .continuous)
                     .fill(ready ? model.agent.accent : Theme.Palette.popoverBackground)
                     .brightness(hovering && ready ? 0.06 : 0)
+                if Theme.isTerminal {
+                    // Stays while launching, so the button keeps its width.
+                    Text("[ send ⌘↩ ]").font(Theme.Typeface.controlSemibold).fixedSize()
+                        .padding(.horizontal, Theme.Space.sm)
+                        .foregroundStyle(ready ? model.agent.onAccent : Theme.Palette.textMuted)
+                        .opacity(model.isLaunching ? 0 : 1)
+                }
                 if model.isLaunching {
                     ProgressView().controlSize(.small).tint(model.agent.onAccent).zoomedControl()
-                } else {
+                } else if !Theme.isTerminal {
                     Image(systemName: "arrow.up")
                         .font(Theme.font(16, .medium))
                         .foregroundStyle(ready ? model.agent.onAccent : Theme.Palette.textMuted)
                 }
             }
-            .frame(width: 36.zoomed, height: 36.zoomed)
+            .frame(width: Theme.isTerminal ? nil : 36.zoomed, height: 36.zoomed)
+            .fixedSize(horizontal: Theme.isTerminal, vertical: false)
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.send))
         }
         .buttonStyle(PressScaleStyle())

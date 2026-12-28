@@ -11,7 +11,7 @@ struct EffortPicker: View {
     private var entries: [EffortOption?] { [nil] + levels.map { Optional($0) } + modes.map { Optional($0) } }
 
     var body: some View {
-        PopoverSurface(width: 340) {
+        PopoverSurface(width: 340, border: Theme.isTerminal ? model.agent.accent : Theme.Palette.border) {
             SectionLabel(text: "Reasoning effort")
             if model.availableEfforts.isEmpty {
                 Text(model.status == .loading ? "Discovering supported levels…"

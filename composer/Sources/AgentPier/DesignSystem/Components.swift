@@ -24,10 +24,23 @@ struct ChipButtonStyle: ButtonStyle {
                     .fill(fill)
             )
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
+            .terminalBorder()
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .onHover { hovering = $0 }
             .motion(Theme.Motion.quick, value: hovering)
             .motion(Theme.Motion.quick, value: configuration.isPressed)
+    }
+}
+
+extension View {
+    /// On a light row: icons and hints keep their colours on a dark patch, without moving.
+    fileprivate func darkPatch(_ on: Bool) -> some View {
+        background { if on { Theme.Palette.popoverBackground.padding(-3) } }
+    }
+
+    /// Terminal's square border around a control that has none in Default.
+    @ViewBuilder func terminalBorder() -> some View {
+        if Theme.isTerminal { overlay(Rectangle().strokeBorder(Theme.Palette.borderStrong)) } else { self }
     }
 }
 
@@ -153,43 +166,51 @@ struct PickerRowView<Leading: View, Trailing: View>: View {
     @ViewBuilder var leading: () -> Leading
     @ViewBuilder var trailing: () -> Trailing
 
+    /// Terminal turns the row with the keyboard light, with dark text.
+    /// A coloured title, such as a dangerous mode's, keeps its colour on a dark row.
+    private var inverted: Bool { isHighlighted && Theme.isTerminal && titleColor == nil }
+    private func ink(_ color: Color) -> Color { inverted ? Theme.Palette.onAccent : color }
+
     var body: some View {
         HStack(spacing: 10.zoomed) {
-            leading()
+            leading().darkPatch(inverted)
             VStack(alignment: .leading, spacing: 2.zoomed) {
                 HStack(spacing: 6.zoomed) {
                     Text(title)
                         .font(Theme.Typeface.control)
-                        .foregroundStyle(isEnabled ? titleColor ?? Theme.Palette.textPrimary : Theme.Palette.textMuted)
+                        .foregroundStyle(ink(isEnabled ? titleColor ?? Theme.Palette.textPrimary : Theme.Palette.textMuted))
                         .lineLimit(1)
                     if let tag {
                         Text(tag)
                             .font(Theme.font(10, .medium))
-                            .foregroundStyle(tagColor)
+                            .foregroundStyle(ink(tagColor))
                             .fixedSize()
                     }
                 }
                 if let subtitle, !subtitle.isEmpty {
                     Text(subtitle)
                         .font(Theme.Typeface.caption)
-                        .foregroundStyle(Theme.Palette.textMuted)
+                        .foregroundStyle(ink(Theme.Palette.textMuted))
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .help(subtitle)
                 }
             }
             Spacer(minLength: 8.zoomed)
-            trailing()
+            trailing().darkPatch(inverted)
             Image(systemName: "checkmark")
                 .font(Theme.font(11, .semibold))
-                .foregroundStyle(Theme.Palette.textPrimary)
+                .foregroundStyle(ink(Theme.isTerminal ? Theme.Palette.success : Theme.Palette.textPrimary))
                 .opacity(isSelected ? 1 : 0)
                 .frame(width: 14.zoomed)
         }
         .padding(.horizontal, 10.zoomed)
         .padding(.vertical, (subtitle == nil ? 7 : 6).zoomed)
         .background(RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous)
-            .fill(isHighlighted ? Theme.Palette.rowHighlight : .clear))
+            .fill(inverted ? Theme.Palette.textPrimary : isHighlighted ? Theme.Palette.rowHighlight : .clear))
+        .overlay {
+            if isHighlighted && Theme.isTerminal && !inverted { Rectangle().strokeBorder(Theme.Palette.textPrimary) }
+        }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)

@@ -40,7 +40,9 @@ struct PastList: View {
                                     onOpen(conversation)
                                 } label: {
                                     PastRow(conversation: conversation, age: RelativeTime.age(conversation.last, now: max(time.date, .now)),
-                                            compact: compact)
+                                            compact: compact,
+                                            branch: compact && Theme.isTerminal
+                                                ? (more || conversation.key != latest.last?.key ? "├" : "└") : nil)
                                 }
                                 .buttonStyle(.plain)
                                 // Return does not press a button, and Tab skips the rows of a list.
@@ -63,6 +65,7 @@ struct PastList: View {
                         .onKeyPress(keys: [.return, .space]) { _ in onShowAll(); return .handled }
                         .onKeyPress(keys: [.upArrow, .downArrow]) { move(from: Self.showAll, $0, in: rows) }
                         .help("Search all past conversations of \(project.name)")
+                        .accessibilityLabel("Show all")
                 }
                 ForEach(failures, id: \.self) { reason in
                     NoticeBox(text: reason) { EmptyView() }
@@ -71,13 +74,7 @@ struct PastList: View {
                         .padding(.top, Theme.Space.xxs)
                 }
             }
-            .padding(.leading, compact ? 20.zoomed : 0)
-            .overlay(alignment: .leading) {
-                if compact && Theme.isTerminal {
-                    Theme.Palette.borderStrong.frame(width: 1).padding(.leading, 7.zoomed)
-                        .accessibilityHidden(true).allowsHitTesting(false)
-                }
-            }
+            .padding(.leading, compact ? (Theme.isTerminal ? 4 : 20).zoomed : 0)
             // With the space of the note above it, Figma's 32 points.
             .padding(.top, compact ? 0 : 22.zoomed)
         }
@@ -95,7 +92,7 @@ private struct ShowAllLabel: View {
     @State private var hovering = false
 
     var body: some View {
-        Text("Show all")
+        Text(Theme.isTerminal ? "└ Show all" : "Show all")
             .font(Theme.Typeface.caption)
             .foregroundStyle(hovering ? Theme.Palette.textPrimary : Theme.Palette.textMuted)
             .padding(.horizontal, 8.zoomed)
@@ -110,10 +107,16 @@ private struct PastRow: View {
     let conversation: PastConversation
     let age: String
     let compact: Bool
+    /// Terminal's line from the project to this row.
+    let branch: String?
     @State private var hovering = false
 
     var body: some View {
         HStack(spacing: (compact ? 6 : 10).zoomed) {
+            if let branch {
+                Text(branch).font(Theme.Typeface.secondary).foregroundStyle(Theme.Palette.textMuted)
+                    .accessibilityHidden(true)
+            }
             BrandGlyph(mark: conversation.agent.mark, color: conversation.agent.accent, size: compact ? 12 : 16)
             Text(conversation.title)
                 .font(compact ? Theme.Typeface.secondary : Theme.Typeface.control)
