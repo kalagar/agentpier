@@ -36,6 +36,8 @@ struct PromptEditor: NSViewRepresentable {
     var onCancel: () -> Void
     var chat: Chat?
     var files: Files?
+    /// Read when the view is made, so a theme switch updates the text view.
+    var style = Theme.Choice.shared.style
 
     private var font: NSFont { chat == nil ? Theme.Typeface.prompt : Theme.Typeface.message }
     private var lineSpacing: CGFloat { chat == nil ? 3 * scale : 0 }
@@ -123,7 +125,7 @@ struct PromptEditor: NSViewRepresentable {
             textView.takesDrops = enabled
             textView.updateDragTypeRegistration()
         }
-        if context.coordinator.scale != scale {
+        if context.coordinator.scale != scale || context.coordinator.style != style {
             context.coordinator.applyScale(to: textView)
             context.coordinator.recalculateHeight()
         }
@@ -141,6 +143,7 @@ struct PromptEditor: NSViewRepresentable {
         weak var textView: PromptTextView?
         var lastFocusToken: Int
         private(set) var scale: CGFloat = 0
+        private(set) var style = Theme.Style.standard
         /// Of a running chat. Other text views share the window's.
         let undoManager = UndoManager()
 
@@ -152,7 +155,7 @@ struct PromptEditor: NSViewRepresentable {
         /// Changes only how the text looks: the cursor, the selection and an
         /// accent in progress stay.
         func applyScale(to textView: NSTextView) {
-            scale = parent.scale
+            (scale, style) = (parent.scale, parent.style)
             let paragraph = NSMutableParagraphStyle()
             paragraph.lineSpacing = parent.lineSpacing
             let style: [NSAttributedString.Key: Any] = [.font: parent.font, .paragraphStyle: paragraph]

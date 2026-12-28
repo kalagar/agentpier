@@ -14,12 +14,12 @@ struct MarkdownText: View {
             ForEach(Array(reader.blocks(text).enumerated()), id: \.offset) { _, block in
                 switch block {
                 case .text(let paragraphs):
-                    ParagraphsView(paragraphs: paragraphs, scale: Zoom.shared.scale)
+                    ParagraphsView(paragraphs: paragraphs, scale: Zoom.shared.scale, style: Theme.Choice.shared.style)
                         .padding(.horizontal, -ReadingTextView.chipPadding.zoomed)
                 case .code(let language, let text, let indent):
                     CodeBlock(language: language, text: text).padding(.leading, indent.zoomed)
                 case .table(let table, let indent):
-                    TableView(table: table, scale: Zoom.shared.scale).framed().padding(.leading, indent.zoomed)
+                    TableView(table: table, scale: Zoom.shared.scale, style: Theme.Choice.shared.style).framed().padding(.leading, indent.zoomed)
                 case .divider:
                     Rectangle().fill(Palette.divider).frame(height: 1).accessibilityHidden(true)
                 }
@@ -332,8 +332,10 @@ enum MarkdownStyle {
 private struct ParagraphsView: NSViewRepresentable {
     let paragraphs: [Markdown.Paragraph]
     let scale: CGFloat
+    let style: Theme.Style
 
     final class Coordinator {
+        var style = Theme.Style.standard
         var shown: [Markdown.Paragraph] = []
         /// Where each paragraph begins, with the line break before it.
         var starts: [Int] = []
@@ -351,10 +353,10 @@ private struct ParagraphsView: NSViewRepresentable {
     func updateNSView(_ view: ReadingTextView, context: Context) {
         view.isSelectable = context.environment.isEnabled // Not in a hidden tab.
         let state = context.coordinator
-        guard let storage = view.textStorage, state.shown != paragraphs || state.scale != scale else { return }
+        guard let storage = view.textStorage, state.shown != paragraphs || state.scale != scale || state.style != style else { return }
         // Only what changed: usually the last paragraph.
         var same = 0
-        if state.scale == scale {
+        if state.scale == scale, state.style == style {
             while same < min(state.shown.count, paragraphs.count), state.shown[same] == paragraphs[same] { same += 1 }
         }
         view.textContainer?.lineFragmentPadding = ReadingTextView.chipPadding.zoomed
@@ -368,7 +370,7 @@ private struct ParagraphsView: NSViewRepresentable {
             storage.append(MarkdownStyle.paragraph(paragraphs[index], after: index > 0 ? paragraphs[index - 1] : nil))
         }
         storage.endEditing()
-        (state.shown, state.scale) = (paragraphs, scale)
+        (state.shown, state.scale, state.style) = (paragraphs, scale, style)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: ReadingTextView, context: Context) -> CGSize? {
@@ -467,8 +469,10 @@ private struct CodeText: NSViewRepresentable {
 private struct TableView: NSViewRepresentable {
     let table: Markdown.Table
     let scale: CGFloat
+    let style: Theme.Style
 
     final class Coordinator {
+        var style = Theme.Style.standard
         var table: Markdown.Table?, scale: CGFloat = 0, width: CGFloat = 0
         var cells: [[NSAttributedString]] = []
 
@@ -496,9 +500,9 @@ private struct TableView: NSViewRepresentable {
     func updateNSView(_ view: SidewaysScrollView, context: Context) {
         (view.documentView as? ReadingTextView)?.isSelectable = context.environment.isEnabled
         let state = context.coordinator
-        guard state.table != table || state.scale != scale else { return }
+        guard state.table != table || state.scale != scale || state.style != style else { return }
         let width = state.width
-        (state.table, state.scale, state.width) = (table, scale, 0)
+        (state.table, state.scale, state.style, state.width) = (table, scale, style, 0)
         state.cells = TableStyle.cells(table)
         state.show(in: view, width: width)
     }

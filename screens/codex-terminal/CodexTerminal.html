@@ -1,0 +1,476 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgentPier — Codex &amp; Terminal</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="5cc9a94fec2175f2===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#E88952',
+        'on-primary': '#111318',
+        'codex': '#10A37F',
+        'on-codex': '#111318',
+        'surface': '#15171C',
+        'on-surface': '#ECEEF2',
+        'surface-low': '#111318',
+        'on-surface-low': '#ECEEF2',
+        'surface-raised': '#1D2027',
+        'on-surface-raised': '#ECEEF2',
+        'surface-selected': '#2D323D',
+        'on-surface-selected': '#ECEEF2',
+        'surface-segment': '#3A404C',
+        'on-surface-segment': '#ECEEF2',
+        'outline': '#2A2E37',
+        'on-surface-secondary': '#A4AAB6',
+        'on-surface-muted': '#7F8694',
+        'green': '#A6DA95',
+        'on-green': '#111318',
+        'yellow': '#E5C890',
+        'on-yellow': '#111318',
+        'red': '#ED8796',
+        'on-red': '#111318',
+        'blue': '#8FB4FF',
+        'on-blue': '#111318',
+        'violet': '#CBA6F7',
+        'on-violet': '#111318',
+        'diff-add-bg': '#1B2B22',
+        'on-diff-add-bg': '#ECEEF2',
+        'diff-del-bg': '#2D1B22',
+        'on-diff-del-bg': '#ECEEF2',
+      },
+      borderRadius: {
+        'none': '0px',
+        'DEFAULT': '0px',
+        'sm': '0px',
+        'md': '0px',
+        'lg': '0px',
+      },
+      spacing: {
+        'none': '0px',
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '22px',
+      },
+      fontFamily: {
+        'body': ['"JetBrains Mono"', 'sans-serif'],
+        'label': ['"JetBrains Mono"', 'sans-serif'],
+        'prompt': ['"JetBrains Mono"', 'sans-serif'],
+      },
+      fontSize: {
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-strong': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-sm-strong': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'prompt-glyph': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '80ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'linear',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
+  <style>
+    [hidden] { display: none !important; }
+    .p10k-tri-right {
+      clip-path: polygon(0 0, 100% 50%, 0 100%);
+    }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #2A2E37; }
+    ::-webkit-scrollbar-thumb:hover { background: #3A404C; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-surface-selected selection:text-on-surface">
+  <div class="min-h-screen w-full flex flex-col bg-surface-low text-on-surface font-body">
+
+    <!-- TOP BAR: 40px macOS traffic lights + tmux window tabs -->
+    <header class="h-10 shrink-0 bg-surface-low border-b border-outline flex items-center justify-between px-md select-none">
+      <div class="flex items-center gap-lg h-full">
+        <!-- macOS traffic lights -->
+        <div class="flex items-center gap-sm shrink-0" aria-label="Window controls">
+          <span class="w-3 h-3 rounded-3xl bg-red inline-block"></span>
+          <span class="w-3 h-3 rounded-3xl bg-yellow inline-block"></span>
+          <span class="w-3 h-3 rounded-3xl bg-green inline-block"></span>
+        </div>
+
+        <!-- tmux window tabs (tab 2 active in Codex green #10A37F) -->
+        <nav aria-label="Workspace sessions" class="flex items-center h-full">
+          <div role="tablist" class="flex items-center h-full">
+            <button role="tab" aria-selected="false" type="button" class="h-full px-md bg-surface-low text-on-surface-secondary hover:bg-surface-raised hover:text-on-surface font-body text-label-sm flex items-center gap-xs border-r border-outline transition-colors duration-state-change cursor-pointer whitespace-nowrap">
+              <span class="text-label-sm" data-design-text-token="label-sm">1 ✱ rate-limit <span class="text-yellow">!</span></span>
+            </button>
+            <button role="tab" aria-selected="true" type="button" class="h-full px-md bg-codex text-on-codex font-body text-label-sm-strong flex items-center gap-xs border-r border-outline cursor-pointer whitespace-nowrap">
+              <span class="text-label-sm-strong" data-design-text-token="label-sm-strong">2 ❯ review-orders ⠹</span>
+            </button>
+            <button role="tab" aria-selected="false" type="button" class="h-full px-md bg-surface-low text-on-surface-secondary hover:bg-surface-raised hover:text-on-surface font-body text-label-sm flex items-center gap-xs border-r border-outline transition-colors duration-state-change cursor-pointer whitespace-nowrap">
+              <span class="text-label-sm" data-design-text-token="label-sm">3 ✱ draft-readme <span class="text-green">✓</span></span>
+            </button>
+            <button type="button" aria-label="New session tab" class="h-full px-md bg-surface-low text-on-surface-muted hover:bg-surface-raised hover:text-on-surface font-body text-body-md flex items-center border-r border-outline transition-colors duration-state-change cursor-pointer">
+              <span class="text-body-md" data-design-text-token="body-md">+</span>
+            </button>
+          </div>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-md text-label-sm text-on-surface-muted">
+        <span class="text-label-sm" data-design-text-token="label-sm">AgentPier</span>
+      </div>
+    </header>
+
+    <!-- MAIN WORKSPACE: 3 edge-to-edge lazygit-style panes -->
+    <div class="flex-1 grid grid-cols-[250px_1fr_380px] min-h-0 pt-3 bg-surface-low">
+
+      <!-- LEFT PANE: 250px projects -->
+      <aside class="relative bg-surface-low border border-outline flex flex-col min-h-0 min-w-0">
+        <div class="absolute -top-2.5 left-sm bg-surface-low px-xs text-label-sm text-on-surface-secondary select-none">
+          <span class="text-label-sm" data-design-text-token="label-sm">─ projects ─</span>
+        </div>
+
+        <!-- Search line -->
+        <button type="button" class="w-full flex items-center justify-between px-md py-sm border-b border-outline text-label-sm text-on-surface-muted hover:bg-surface-raised hover:text-on-surface transition-colors duration-state-change cursor-pointer text-left">
+          <span class="text-label-sm" data-design-text-token="label-sm">/ search</span>
+          <span class="tabular-nums text-on-surface-muted text-label-sm" data-design-text-token="label-sm">⌘K</span>
+        </button>
+
+        <!-- File tree -->
+        <nav aria-label="Projects and sessions" class="flex-1 overflow-y-auto py-xs">
+          <ul data-component-id="list-interactive" data-component-type="list" data-component-variant="interactive" class="flex flex-col">
+            <li>
+              <a href="#acme-api" aria-current="page" class="w-full flex items-center justify-between px-md py-xs bg-surface-selected text-on-surface font-body text-label-sm-strong">
+                <span class="text-label-sm-strong" data-design-text-token="label-sm-strong">▾ acme-api</span>
+                <span class="text-blue font-normal whitespace-nowrap text-label-sm" data-design-text-token="label-sm">⠹ working</span>
+              </a>
+            </li>
+            <li>
+              <a href="#review-orders" class="w-full flex items-center justify-between px-md py-xs text-on-surface hover:bg-surface-raised font-body text-label-sm transition-colors duration-state-change">
+                <span class="truncate text-label-sm" data-design-text-token="label-sm"><span class="text-on-surface-muted">  ├</span> review-orders</span>
+                <span class="tabular-nums text-green shrink-0 ml-xs text-label-sm" data-design-text-token="label-sm">now</span>
+              </a>
+            </li>
+            <li>
+              <a href="#fix-login-redirect" class="w-full flex items-center justify-between px-md py-xs text-on-surface-secondary hover:bg-surface-raised hover:text-on-surface font-body text-label-sm transition-colors duration-state-change">
+                <span class="truncate text-label-sm" data-design-text-token="label-sm"><span class="text-on-surface-muted">  ├</span> fix login redirect</span>
+                <span class="tabular-nums text-on-surface-muted shrink-0 ml-xs text-label-sm" data-design-text-token="label-sm">2h</span>
+              </a>
+            </li>
+            <li>
+              <a href="#upgrade-postgres" class="w-full flex items-center justify-between px-md py-xs text-on-surface-secondary hover:bg-surface-raised hover:text-on-surface font-body text-label-sm transition-colors duration-state-change">
+                <span class="truncate text-label-sm" data-design-text-token="label-sm"><span class="text-on-surface-muted">  └</span> upgrade postgres</span>
+                <span class="tabular-nums text-on-surface-muted shrink-0 ml-xs text-label-sm" data-design-text-token="label-sm">1d</span>
+              </a>
+            </li>
+            <li class="mt-xs">
+              <a href="#billing-service" class="w-full flex items-center justify-between px-md py-xs text-on-surface-secondary hover:bg-surface-raised hover:text-on-surface font-body text-label-sm transition-colors duration-state-change">
+                <span class="truncate text-label-sm" data-design-text-token="label-sm">▸ billing-service</span>
+                <span class="text-yellow whitespace-nowrap shrink-0 ml-xs text-label-sm" data-design-text-token="label-sm">! needs you</span>
+              </a>
+            </li>
+            <li>
+              <a href="#web-dashboard" class="w-full flex items-center justify-between px-md py-xs text-on-surface-secondary hover:bg-surface-raised hover:text-on-surface font-body text-label-sm transition-colors duration-state-change">
+                <span class="text-label-sm" data-design-text-token="label-sm">▸ web-dashboard</span>
+                <span class="text-green whitespace-nowrap text-label-sm" data-design-text-token="label-sm">✓ finished</span>
+              </a>
+            </li>
+            <li>
+              <a href="#infra-terraform" class="w-full flex items-center justify-between px-md py-xs text-on-surface-secondary hover:bg-surface-raised hover:text-on-surface font-body text-label-sm transition-colors duration-state-change">
+                <span class="text-label-sm" data-design-text-token="label-sm">▸ infra-terraform</span>
+              </a>
+            </li>
+          </ul>
+        </nav>
+
+        <!-- Pinned settings footer -->
+        <div class="border-t border-outline shrink-0">
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full flex items-center justify-between px-md py-sm bg-surface-low text-on-surface-secondary hover:bg-surface-raised hover:text-on-surface font-body text-label-sm transition-colors duration-state-change cursor-pointer">
+            <span class="flex items-center gap-xs text-label-sm" data-design-text-token="label-sm">
+              <span aria-hidden="true">⚙</span>
+              <span>settings</span>
+            </span>
+            <span class="text-on-surface-muted tabular-nums text-label-sm" data-design-text-token="label-sm">⌘,</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- CENTRE PANE: flexible, focused (Codex green #10A37F border) -->
+      <main class="relative bg-surface border border-codex flex flex-col min-h-0 min-w-0">
+        <div class="absolute -top-2.5 left-sm bg-surface px-xs text-label-sm-strong text-codex select-none">
+          <span class="text-label-sm-strong" data-design-text-token="label-sm-strong">─ codex · review-orders ─</span>
+        </div>
+
+        <!-- Scrollback conversation -->
+        <div class="flex-1 overflow-y-auto px-lg py-md flex flex-col gap-md">
+
+          <!-- User message -->
+          <div class="flex items-baseline gap-sm">
+            <span class="text-green text-body-strong shrink-0" data-design-text-token="body-strong">❯</span>
+            <p class="font-body text-body-strong text-on-surface" data-design-text-token="body-strong">
+              Fix the idempotency check in POST /orders so duplicate keys return 409
+            </p>
+          </div>
+
+          <!-- Codex reply -->
+          <div class="flex flex-col gap-sm pl-lg text-body-md text-on-surface">
+            <p class="text-pretty text-body-md" data-design-text-token="body-md">
+              The handler was checking <code class="text-blue">req.body.idempotencyKey</code> instead of the <code class="text-blue">Idempotency-Key</code> header, so retries fell through and created a new order:
+            </p>
+            <ul class="flex flex-col gap-xs text-on-surface-secondary">
+              <li class="flex items-baseline gap-sm">
+                <span class="text-on-surface-muted">-</span>
+                <span class="text-body-md" data-design-text-token="body-md">Read <code class="text-blue">req.header(&#34;idempotency-key&#34;)</code> in <code class="text-blue">src/routes/orders.ts</code></span>
+              </li>
+              <li class="flex items-baseline gap-sm">
+                <span class="text-on-surface-muted">-</span>
+                <span class="text-body-md" data-design-text-token="body-md">Return <code class="text-blue">409 Conflict</code> when the key already exists in <code class="text-blue">idempotencyStore</code></span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Collapsed tool line -->
+          <div class="pl-lg">
+            <button type="button" class="w-full flex items-center justify-between py-xs px-sm bg-surface-raised border border-outline text-label-sm text-on-surface-secondary hover:bg-surface-selected hover:text-on-surface transition-colors duration-state-change cursor-pointer text-left">
+              <span class="text-label-sm" data-design-text-token="label-sm">▸ read 4 files, searched 1 pattern</span>
+              <span class="tabular-nums text-label-sm" data-design-text-token="label-sm"><span class="text-green">✓</span> <span class="text-on-surface-secondary">0.6s</span></span>
+            </button>
+          </div>
+
+          <!-- Edit output -->
+          <div class="pl-lg flex flex-col">
+            <div class="flex items-center justify-between px-sm py-xs bg-surface-raised border border-outline border-b-0 text-label-sm">
+              <span class="text-on-surface-secondary text-label-sm" data-design-text-token="label-sm">edit <span class="text-on-surface">src/routes/orders.ts</span></span>
+              <span class="tabular-nums text-label-sm" data-design-text-token="label-sm"><span class="text-green">+5</span> <span class="text-red">-2</span></span>
+            </div>
+            <div class="border border-outline bg-surface-low font-body text-label-sm tabular-nums overflow-x-auto">
+              <div class="grid grid-cols-[40px_1fr] px-sm py-none bg-diff-del-bg text-on-diff-del-bg">
+                <span class="text-red">34</span>
+                <span><span class="text-red">-</span> const key = req.body?.idempotencyKey;</span>
+              </div>
+              <div class="grid grid-cols-[40px_1fr] px-sm py-none bg-diff-add-bg text-on-diff-add-bg">
+                <span class="text-green">34</span>
+                <span><span class="text-green">+</span> const key = req.header(&#34;idempotency-key&#34;);</span>
+              </div>
+              <div class="grid grid-cols-[40px_1fr] px-sm py-none bg-diff-add-bg text-on-diff-add-bg">
+                <span class="text-green">35</span>
+                <span><span class="text-green">+</span> if (key &amp;&amp; await idempotencyStore.has(key)) {</span>
+              </div>
+              <div class="grid grid-cols-[40px_1fr] px-sm py-none bg-diff-add-bg text-on-diff-add-bg">
+                <span class="text-green">36</span>
+                <span><span class="text-green">+</span>   return res.status(409).json({ error: &#34;duplicate_key&#34; });</span>
+              </div>
+              <div class="grid grid-cols-[40px_1fr] px-sm py-none bg-diff-add-bg text-on-diff-add-bg">
+                <span class="text-green">37</span>
+                <span><span class="text-green">+</span> }</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Codex re-run confirmation (green #10A37F primary action) -->
+          <div class="pl-lg">
+            <div class="border border-yellow bg-surface-raised p-md flex flex-col gap-sm">
+              <div class="flex items-center justify-between text-body-md">
+                <span class="text-on-surface text-body-md" data-design-text-token="body-md">
+                  <span class="text-yellow font-bold">!</span> codex wants to run: <code class="text-blue">npm test -- orders</code>
+                </span>
+              </div>
+              <div class="flex items-center gap-sm">
+                <button type="button" class="inline-flex items-center px-sm py-xs bg-codex text-on-codex font-body text-body-strong rounded-none border border-codex hover:opacity-90 transition-colors duration-state-change cursor-pointer">
+                  <span class="text-body-strong" data-design-text-token="body-strong">[ allow ⏎ ]</span>
+                </button>
+                <button type="button" class="inline-flex items-center px-sm py-xs bg-surface-selected text-on-surface font-body text-body-md rounded-none border border-outline hover:bg-surface-segment transition-colors duration-state-change cursor-pointer">
+                  <span class="text-body-md" data-design-text-token="body-md">[ always a ]</span>
+                </button>
+                <button type="button" class="inline-flex items-center px-sm py-xs bg-surface-low text-on-surface-secondary font-body text-body-md rounded-none border border-outline hover:bg-surface-selected hover:text-on-surface transition-colors duration-state-change cursor-pointer">
+                  <span class="text-body-md" data-design-text-token="body-md">[ deny esc ]</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- COMPOSER: Hero two-line Powerlevel10k prompt (Codex green cursor & send action) -->
+        <div class="shrink-0 border-t border-outline bg-surface-low px-md py-md flex flex-col gap-sm">
+
+          <!-- Line 1: Powerline segments -->
+          <div class="flex items-center justify-between gap-xs">
+            <div class="flex items-center h-6 select-none shrink-0">
+              <div class="h-full bg-surface-segment px-xs flex items-center whitespace-nowrap">
+                <span class="font-body text-label-sm-strong text-blue" data-design-text-token="label-sm-strong">~/dev/acme-api</span>
+              </div>
+              <div class="w-2 h-full bg-surface-selected flex items-center shrink-0">
+                <div class="w-full h-full bg-surface-segment p10k-tri-right"></div>
+              </div>
+              <div class="h-full bg-surface-selected px-xs flex items-center whitespace-nowrap">
+                <span class="font-body text-label-sm text-green" data-design-text-token="label-sm">on main !3</span>
+              </div>
+              <div class="w-2 h-full bg-surface-low flex items-center shrink-0">
+                <div class="w-full h-full bg-surface-selected p10k-tri-right"></div>
+              </div>
+            </div>
+
+            <!-- Right-aligned clickable config segments -->
+            <div class="flex items-center gap-xs h-6 shrink-0">
+              <button type="button" class="h-full bg-surface-raised border border-outline hover:bg-surface-selected px-xs flex items-center text-label-sm text-on-surface transition-colors duration-state-change cursor-pointer whitespace-nowrap">
+                <span class="text-label-sm" data-design-text-token="label-sm"><span class="text-codex">❯</span> codex work ▾</span>
+              </button>
+              <button type="button" class="h-full bg-surface-raised border border-outline hover:bg-surface-selected px-xs flex items-center text-label-sm text-on-surface transition-colors duration-state-change cursor-pointer whitespace-nowrap">
+                <span class="text-label-sm" data-design-text-token="label-sm">gpt-5.3-codex ▾</span>
+              </button>
+              <button type="button" class="h-full bg-surface-raised border border-outline hover:bg-surface-selected px-xs flex items-center text-label-sm text-on-surface transition-colors duration-state-change cursor-pointer whitespace-nowrap">
+                <span class="text-label-sm" data-design-text-token="label-sm">high effort ▾</span>
+              </button>
+              <button type="button" class="h-full bg-surface-raised border border-outline hover:bg-surface-selected px-xs flex items-center text-label-sm text-on-surface transition-colors duration-state-change cursor-pointer whitespace-nowrap">
+                <span class="text-label-sm" data-design-text-token="label-sm">ask first ▾</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Line 2: Prompt glyph + Codex green block cursor + input + Codex green send -->
+          <div class="flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-sm flex-1 min-w-0">
+              <span class="text-green text-prompt-glyph leading-none shrink-0" data-design-text-token="prompt-glyph">❯</span>
+              <span class="w-2 h-4 bg-codex inline-block shrink-0" aria-hidden="true"></span>
+              <input type="text" aria-label="Describe a task for Codex" placeholder="describe a task…" class="w-full bg-transparent border-0 p-0 text-body-md text-on-surface placeholder:text-on-surface-muted focus:ring-0 focus:outline-none">
+            </div>
+            <button type="button" class="shrink-0 inline-flex items-center px-sm py-xs bg-codex text-on-codex font-body text-body-strong rounded-none border border-codex hover:opacity-90 transition-colors duration-state-change cursor-pointer whitespace-nowrap">
+              <span class="text-body-strong" data-design-text-token="body-strong">[ send ⌘⏎ ]</span>
+            </button>
+          </div>
+
+        </div>
+      </main>
+
+      <!-- RIGHT PANE: 380px inspector on terminal tab -->
+      <aside class="relative bg-surface-low border border-outline flex flex-col min-h-0 min-w-0">
+        <div class="absolute -top-2.5 left-sm bg-surface-low px-xs text-label-sm text-on-surface-secondary select-none">
+          <span class="text-label-sm" data-design-text-token="label-sm">─ terminal ─</span>
+        </div>
+
+        <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal" class="flex flex-col flex-1 min-h-0 min-w-0">
+          <div role="tablist" aria-label="Inspector views" class="flex items-center border-b border-outline px-sm shrink-0 overflow-x-auto">
+            <button role="tab" id="tab-changes" aria-selected="false" aria-controls="panel-changes" tabindex="-1" class="px-sm py-sm font-body text-label-sm text-on-surface-muted hover:text-on-surface transition-colors duration-state-change cursor-pointer whitespace-nowrap">
+              <span class="text-label-sm" data-design-text-token="label-sm">changes</span>
+            </button>
+            <button role="tab" id="tab-terminal" aria-selected="true" aria-controls="panel-terminal" tabindex="0" class="px-sm py-sm font-body text-label-sm-strong text-on-surface border-b-2 border-codex cursor-pointer whitespace-nowrap">
+              <span class="text-label-sm-strong" data-design-text-token="label-sm-strong">terminal</span>
+            </button>
+            <button role="tab" id="tab-browser" aria-selected="false" aria-controls="panel-browser" tabindex="-1" class="px-sm py-sm font-body text-label-sm text-on-surface-muted hover:text-on-surface transition-colors duration-state-change cursor-pointer whitespace-nowrap">
+              <span class="text-label-sm" data-design-text-token="label-sm">browser</span>
+            </button>
+            <button role="tab" id="tab-side-chat" aria-selected="false" aria-controls="panel-side-chat" tabindex="-1" class="px-sm py-sm font-body text-label-sm text-on-surface-muted hover:text-on-surface transition-colors duration-state-change cursor-pointer whitespace-nowrap">
+              <span class="text-label-sm" data-design-text-token="label-sm">side-chat</span>
+            </button>
+          </div>
+
+          <!-- Terminal panel -->
+          <div role="tabpanel" id="panel-terminal" aria-labelledby="tab-terminal" tabindex="0" class="flex-1 flex flex-col min-h-0 bg-surface">
+            <!-- Shell sessions bar: 1:zsh  2:tests  3:server -->
+            <div class="flex items-center gap-sm px-md py-xs border-b border-outline bg-surface-low text-label-sm shrink-0">
+              <button type="button" class="px-xs py-none text-on-surface-muted hover:text-on-surface cursor-pointer whitespace-nowrap">
+                <span class="text-label-sm" data-design-text-token="label-sm">1:zsh</span>
+              </button>
+              <button type="button" class="px-xs py-none bg-surface-selected text-on-surface text-label-sm-strong cursor-pointer whitespace-nowrap">
+                <span class="text-label-sm-strong" data-design-text-token="label-sm-strong">2:tests</span>
+              </button>
+              <button type="button" class="px-xs py-none text-on-surface-muted hover:text-on-surface cursor-pointer whitespace-nowrap">
+                <span class="text-label-sm" data-design-text-token="label-sm">3:server</span>
+              </button>
+            </div>
+
+            <!-- Failed npm test run output -->
+            <div class="flex-1 overflow-y-auto p-md flex flex-col gap-sm font-body text-label-sm">
+              <div class="text-on-surface-secondary" data-design-text-token="label-sm">
+                <span class="text-green">❯</span> npm test -- orders
+              </div>
+
+              <div class="flex flex-col gap-xs tabular-nums">
+                <div class="text-on-surface-muted" data-design-text-token="label-sm">
+                  &gt; acme-api@1.4.2 test
+                </div>
+                <div class="text-on-surface-muted" data-design-text-token="label-sm">
+                  &gt; vitest run orders
+                </div>
+
+                <div class="mt-xs text-red text-label-sm-strong" data-design-text-token="label-sm-strong">
+                  FAIL tests/orders.idempotency.test.ts
+                </div>
+                <div class="text-on-surface pl-sm" data-design-text-token="label-sm">
+                  <span class="text-red">✗</span> POST /orders › returns 409 on duplicate key
+                </div>
+                <div class="pl-md text-on-surface-secondary" data-design-text-token="label-sm">
+                  Expected: <span class="text-green">409</span>
+                </div>
+                <div class="pl-md text-on-surface-secondary" data-design-text-token="label-sm">
+                  Received: <span class="text-red">201</span>
+                </div>
+                <div class="pl-md text-on-surface-muted" data-design-text-token="label-sm">
+                  at tests/orders.idempotency.test.ts:48:23
+                </div>
+
+                <div class="mt-sm pt-sm border-t border-outline flex flex-col gap-xs">
+                  <div class="text-on-surface-secondary" data-design-text-token="label-sm">
+                    Tests: <span class="text-red font-bold">1 failed</span>, <span class="text-green">17 passed</span>, 18 total
+                  </div>
+                  <div class="text-on-surface-muted" data-design-text-token="label-sm">
+                    Duration: 3.84s
+                  </div>
+                </div>
+              </div>
+
+              <!-- Failed command's next prompt: red ❯ and right-aligned "✗ 1" -->
+              <div class="mt-sm flex items-center justify-between">
+                <div class="flex items-center gap-sm">
+                  <span class="text-red text-body-strong leading-none" data-design-text-token="body-strong">❯</span>
+                  <span class="w-2 h-4 bg-on-surface-muted inline-block" aria-hidden="true"></span>
+                </div>
+                <span class="text-red text-label-sm-strong tabular-nums" data-design-text-token="label-sm-strong">✗ 1</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hidden sibling tabpanels -->
+          <div role="tabpanel" id="panel-changes" aria-labelledby="tab-changes" tabindex="0" hidden class="p-md text-label-sm text-on-surface-secondary">
+            <span class="text-label-sm" data-design-text-token="label-sm">1 file  +5 -2</span>
+          </div>
+          <div role="tabpanel" id="panel-browser" aria-labelledby="tab-browser" tabindex="0" hidden class="p-md text-label-sm text-on-surface-secondary">
+            <span class="text-label-sm" data-design-text-token="label-sm">http://localhost:3000/orders</span>
+          </div>
+          <div role="tabpanel" id="panel-side-chat" aria-labelledby="tab-side-chat" tabindex="0" hidden class="p-md text-label-sm text-on-surface-secondary">
+            <span class="text-label-sm" data-design-text-token="label-sm">Side-chat scratchpad</span>
+          </div>
+        </div>
+      </aside>
+
+    </div>
+
+    <!-- BOTTOM STATUS LINE: 24px full width tmux style -->
+    <footer class="h-6 shrink-0 bg-surface-low border-t border-outline flex items-center justify-between px-md text-label-sm tabular-nums select-none">
+      <div class="flex items-center gap-md">
+        <span class="bg-surface-segment text-on-surface px-sm text-label-sm-strong" data-design-text-token="label-sm-strong">acme-api</span>
+        <span class="text-green text-label-sm" data-design-text-token="label-sm">main</span>
+      </div>
+      <div class="flex items-center gap-lg text-on-surface-secondary">
+        <span class="text-label-sm" data-design-text-token="label-sm">ctx <span class="text-blue">▰▰▰▰</span><span class="text-on-surface-muted">▱▱▱▱▱▱</span> 42%</span>
+        <span class="text-label-sm" data-design-text-token="label-sm">5h limit 31%</span>
+        <span class="text-on-surface text-label-sm" data-design-text-token="label-sm">14:32</span>
+      </div>
+    </footer>
+
+  </div>
+
+
+</body></html>

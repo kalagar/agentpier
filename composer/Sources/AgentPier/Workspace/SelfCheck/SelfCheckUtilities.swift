@@ -13,10 +13,13 @@ extension SessionHistory {
         store.toggleFavorite("/sample")
         choice.style = .terminal
         precondition(Theme.Radius.row == 0 && Theme.Choice().style == .terminal)
+        // The transcript and the message boxes are text views with fonts of their own.
+        precondition(Theme.Typeface.message.isFixedPitch && Theme.Typeface.answer(heading: 1).isFixedPitch)
         store.recordZoom(120)
         precondition(PreferencesStore().data.theme == .terminal)
         choice.style = .standard
         precondition(PreferencesStore().data.theme == .standard && Theme.Radius.row == 8.zoomed)
+        precondition(!Theme.Typeface.message.isFixedPitch)
         let json = try! String(contentsOf: PreferencesStore.fileURL, encoding: .utf8)
         for invalid in [#""Terminal""#, #""future""#, "123"] {
             let edited = json.replacingOccurrences(of: #""default""#, with: invalid)

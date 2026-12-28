@@ -18,6 +18,8 @@ enum Theme {
     @Observable final class Choice {
         static let shared = Choice()
         var style = PreferencesStore().data.theme ?? .standard {
+            // Fonts change the height of messages, as a zoom does: the chat holds its place.
+            willSet { if newValue != style { NotificationCenter.default.post(name: Zoom.willChange, object: nil) } }
             didSet { PreferencesStore().recordTheme(style) }
         }
     }
@@ -131,11 +133,19 @@ enum Theme {
         static var key: Font { mono(11) }
         static var path: Font { mono(12) }
 
-        /// Inter, for a text view.
+        /// Inter, or JetBrains Mono in Terminal, for a text view.
         static func text(_ size: CGFloat, _ weight: Font.Weight = .regular) -> NSFont {
             let system: NSFont.Weight =
                 weight == .medium
                 ? .medium : weight == .semibold ? .semibold : weight == .bold ? .bold : .regular
+            if isTerminal {
+                guard let mono = NSFont(name: jetBrains, size: size.zoomed) else {
+                    return .monospacedSystemFont(ofSize: size.zoomed, weight: system)
+                }
+                if weight == .medium { return NSFont(name: "JetBrainsMono-Medium", size: size.zoomed) ?? mono }
+                return weight == .semibold || weight == .bold
+                    ? NSFontManager.shared.convert(mono, toHaveTrait: .boldFontMask) : mono
+            }
             return hasInter
                 ? NSFont(name: inter(weight), size: size.zoomed)!
                 : .systemFont(ofSize: size.zoomed, weight: system)
