@@ -41,8 +41,9 @@ struct IconButtonStyle: ButtonStyle {
             .font(Theme.font(11.5, .medium))
             .foregroundStyle(hovering ? Theme.Palette.textPrimary : tint)
             .frame(width: 24.zoomed, height: 24.zoomed)
-            .background(Circle().fill(hovering ? Theme.Palette.hover : .clear))
-            .contentShape(Circle())
+            .background(RoundedRectangle(cornerRadius: Theme.Radius.corner(12), style: .circular)
+                .fill(hovering ? Theme.Palette.hover : .clear))
+            .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.corner(12), style: .circular))
             .opacity(configuration.isPressed ? 0.7 : 1)
             .onHover { hovering = $0 }
             .motion(Theme.Motion.quick, value: hovering)
@@ -58,7 +59,7 @@ struct QuietButtonStyle: ButtonStyle {
             .foregroundStyle(hovering ? Theme.Palette.textPrimary : Theme.Palette.textSecondary)
             .padding(.horizontal, 8.zoomed)
             .frame(height: 24.zoomed)
-            .background(RoundedRectangle(cornerRadius: 6.zoomed, style: .continuous)
+            .background(RoundedRectangle(cornerRadius: Theme.Radius.corner(6), style: .continuous)
                 .fill(hovering ? Theme.Palette.hover : .clear))
             .contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.7 : 1)
@@ -129,12 +130,12 @@ struct AgentTile: View {
     let agent: AgentID
     var size: CGFloat = 26
     var body: some View {
-        let glyph = size * 0.6, size = size.zoomed
+        let glyph = size * 0.6, radius = Theme.Radius.corner(size * 0.28), size = size.zoomed
         BrandGlyph(mark: agent.mark, color: agent.accent, size: glyph)
             .frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+            .background(RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .fill(agent.accent.opacity(0.12)))
-            .overlay(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .strokeBorder(agent.accent.opacity(0.22), lineWidth: 0.75))
     }
 }

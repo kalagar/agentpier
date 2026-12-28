@@ -364,7 +364,7 @@ struct DropHint: View {
             .font(Theme.Typeface.controlMedium)
             .foregroundStyle(accent)
             .padding(.horizontal, 14.zoomed).padding(.vertical, 8.zoomed)
-            .background(Capsule().fill(Theme.Palette.popoverBackground))
+            .background(RoundedRectangle(cornerRadius: Theme.Radius.corner(24), style: .circular).fill(Theme.Palette.popoverBackground))
             .allowsHitTesting(false)
     }
 }
