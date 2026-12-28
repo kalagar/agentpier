@@ -16,24 +16,44 @@ struct Suggestion: Identifiable, Equatable {
 
 @MainActor
 enum SuggestionCatalog {
-    private static var cache: [String: [Suggestion]] = [:]
+    private static var cache: [String: (items: [Suggestion], read: Date)] = [:]
+    /// Tabs of the same account and project share one question.
+    private static var questions: [String: Task<[Suggestion], Never>] = [:]
 
-    /// ponytail: cached until the app quits; new skills show after a relaunch.
+    private static func key(_ agent: AgentID, _ directory: String, _ inLauncher: Bool) -> String {
+        [agent.rawValue, directory, inLauncher ? "launcher" : ""].joined(separator: "\n")
+    }
+
+    /// The last list, however old, to show while `load` reads a new one.
+    static func known(agent: AgentID, directory: String, inLauncher: Bool) -> [Suggestion]? {
+        cache[key(agent, directory, inLauncher)]?.items
+    }
+
+    /// A list older than a few seconds is read again, so new skills show without
+    /// a relaunch. If that gets no answer, the last list stays.
     /// `inLauncher`: the launcher passes on plain text, and lists the folders itself.
     static func load(agent: AgentID, directory: String, inLauncher: Bool) async -> [Suggestion] {
         guard agent.isConfigured else { return [] }
-        let key = [agent.rawValue, directory, inLauncher ? "launcher" : ""].joined(separator: "\n")
-        if let cached = cache[key] { return cached }
-        let found: [Suggestion]
-        if agent.provider == .claude {
-            found = await Task.detached { claude(agent, directory: directory) }.value
-        } else if !inLauncher {
-            found = await askCodex(agent, in: directory)
-        } else {
-            let home = agent.codexHome
-            found = await Task.detached { codex(home: home, directory: directory) }.value
+        let key = key(agent, directory, inLauncher)
+        if let cached = cache[key], -cached.read.timeIntervalSinceNow < 10 { return cached.items }
+        if let running = questions[key] { return await running.value }
+        let question = Task { () -> [Suggestion] in
+            var found: [Suggestion]
+            if agent.provider == .claude {
+                found = await Task.detached { claude(agent, directory: directory) }.value
+            } else if !inLauncher {
+                found = await askCodex(agent, in: directory)
+            } else {
+                let home = agent.codexHome
+                found = await Task.detached { codex(home: home, directory: directory) }.value
+            }
+            let answered = !found.isEmpty
+            if answered { cache[key] = (found, Date()) }
+            return answered ? found : cache[key]?.items ?? found
         }
-        if !found.isEmpty { cache[key] = found }
+        questions[key] = question
+        let found = await question.value
+        questions[key] = nil
         return found
     }
 
@@ -48,27 +68,18 @@ enum SuggestionCatalog {
         }
     }
 
-    /// Tabs of the same account and project share one question.
-    private static var questions: [String: Task<[Suggestion], Never>] = [:]
-
     /// The skills that Codex itself finds for the account and the folder. This
     /// needs no conversation and starts no turn. Empty if it does not answer.
     private static func askCodex(_ agent: AgentID, in directory: String) async -> [Suggestion] {
-        let key = agent.rawValue + "\n" + directory
-        if let running = questions[key] { return await running.value }
         let environment = agent.processEnvironment
-        let question = Task.detached { () -> [Suggestion] in
+        return await Task.detached { () -> [Suggestion] in
             guard let codex = ExecutableLocator.find("codex") else { return [] }
             // Without folders, Codex takes the one that it runs in.
             let reply = try? AppServerSession.run(codexPath: codex, environment: environment, directory: directory, timeout: 20) { call in
                 try call("skills/list", [:])
             }
             return skills(in: reply ?? [:])
-        }
-        questions[key] = question
-        let found = await question.value
-        questions[key] = nil
-        return found
+        }.value
     }
 
     nonisolated static func skills(in reply: [String: Any]) -> [Suggestion] {
@@ -151,19 +162,27 @@ struct SuggestionMenu: View {
 
     private var place: String { agent.rawValue + "\n" + (directory ?? "") }
     private var all: [Suggestion] { loaded.flatMap { $0.place == place ? $0.items : nil } ?? [] }
+    /// A command or skill is being typed. Each time that starts, the list is checked again.
+    private var querying: Bool { focused && SuggestionCatalog.query(in: text) != nil }
     /// Codex is asked by starting it, so not before its list is needed.
-    private var needsList: Bool {
-        skill == nil || agent.provider != .codex || focused && SuggestionCatalog.query(in: text) != nil
-    }
+    private var needsList: Bool { skill == nil || agent.provider != .codex || querying }
 
     private func loadList() async {
-        guard needsList, all.isEmpty else { return }
-        let place = place
-        let found = await SuggestionCatalog.load(
-            agent: agent, directory: directory ?? FileManager.default.homeDirectoryForCurrentUser.path, inLauncher: skill == nil)
+        guard needsList else { return }
+        let place = place, inLauncher = skill == nil
+        let folder = directory ?? FileManager.default.homeDirectoryForCurrentUser.path
+        if let known = SuggestionCatalog.known(agent: agent, directory: folder, inLauncher: inLauncher) { show(known, for: place) }
+        let found = await SuggestionCatalog.load(agent: agent, directory: folder, inLauncher: inLauncher)
         guard !Task.isCancelled else { return }
-        loaded = (place, found)
-        selectChosen()
+        show(found, for: place)
+    }
+
+    /// A list that changes while open keeps the row that was selected.
+    private func show(_ items: [Suggestion], for place: String) {
+        guard loaded?.place != place || loaded?.items != items else { return }
+        let current = matches.indices.contains(selected) ? matches[selected].id : nil
+        loaded = (place, items)
+        if let row = matches.firstIndex(where: { $0.id == current }) { selected = row } else { selectChosen() }
     }
 
     /// The first row, or the skill that the message already has: Return must not
@@ -189,7 +208,7 @@ struct SuggestionMenu: View {
         VStack(spacing: 0) {
             if !items.isEmpty { list(items) }
         }
-        .task(id: [place, "\(needsList)"]) { await loadList() }
+        .task(id: [place, "\(needsList)", "\(querying)"]) { await loadList() }
         .task(id: mention?.query) { await findFiles() }
         .task(id: mention != nil) {
             guard mention != nil, let directory else { return }
