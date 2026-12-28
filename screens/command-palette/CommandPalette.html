@@ -1,0 +1,268 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgentPier — Command Palette (⌘K)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="5cc9a94fec2175f2===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#E88952',
+        'on-primary': '#111318',
+        'codex': '#10A37F',
+        'on-codex': '#111318',
+        'surface': '#15171C',
+        'on-surface': '#ECEEF2',
+        'surface-low': '#111318',
+        'on-surface-low': '#ECEEF2',
+        'surface-raised': '#1D2027',
+        'on-surface-raised': '#ECEEF2',
+        'surface-selected': '#2D323D',
+        'on-surface-selected': '#ECEEF2',
+        'surface-segment': '#3A404C',
+        'on-surface-segment': '#ECEEF2',
+        'outline': '#2A2E37',
+        'on-surface-secondary': '#A4AAB6',
+        'on-surface-muted': '#7F8694',
+        'green': '#A6DA95',
+        'on-green': '#111318',
+        'yellow': '#E5C890',
+        'on-yellow': '#111318',
+        'red': '#ED8796',
+        'on-red': '#111318',
+        'blue': '#8FB4FF',
+        'on-blue': '#111318',
+        'violet': '#CBA6F7',
+        'on-violet': '#111318',
+        'diff-add-bg': '#1B2B22',
+        'on-diff-add-bg': '#ECEEF2',
+        'diff-del-bg': '#2D1B22',
+        'on-diff-del-bg': '#ECEEF2',
+      },
+      borderRadius: {
+        'none': '0px',
+        'DEFAULT': '0px',
+        'sm': '0px',
+        'md': '0px',
+        'lg': '0px',
+      },
+      spacing: {
+        'none': '0px',
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '22px',
+      },
+      fontFamily: {
+        'body': ['"JetBrains Mono"', 'sans-serif'],
+        'label': ['"JetBrains Mono"', 'sans-serif'],
+        'prompt': ['"JetBrains Mono"', 'sans-serif'],
+      },
+      fontSize: {
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-strong': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-sm-strong': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'prompt-glyph': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '80ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'linear',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
+  <style>
+    [hidden] { display: none !important; }
+    .p10k-tri-right {
+      clip-path: polygon(0 0, 100% 50%, 0 100%);
+    }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #2A2E37; }
+    ::-webkit-scrollbar-thumb:hover { background: #3A404C; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-surface-selected selection:text-on-surface">
+  <div class="relative min-h-screen w-full flex flex-col bg-surface-low text-on-surface font-body">
+
+    <!-- DIMMED WORKSPACE SHELL UNDERNEATH -->
+    <div class="flex-1 flex flex-col min-h-0 opacity-30 pointer-events-none select-none" aria-hidden="true">
+
+      <!-- TOP BAR -->
+      <header class="h-10 shrink-0 bg-surface-low border-b border-outline flex items-center justify-between px-md">
+        <div class="flex items-center gap-lg h-full">
+          <div class="flex items-center gap-sm shrink-0">
+            <span class="w-3 h-3 rounded-3xl bg-red inline-block"></span>
+            <span class="w-3 h-3 rounded-3xl bg-yellow inline-block"></span>
+            <span class="w-3 h-3 rounded-3xl bg-green inline-block"></span>
+          </div>
+          <div class="flex items-center h-full">
+            <div class="h-full px-md bg-primary text-on-primary text-label-sm-strong flex items-center border-r border-outline">1 ✱ rate-limit !</div>
+            <div class="h-full px-md bg-surface-low text-on-surface-secondary text-label-sm flex items-center border-r border-outline">2 ❯ review-orders ⠹</div>
+            <div class="h-full px-md bg-surface-low text-on-surface-secondary text-label-sm flex items-center border-r border-outline">3 ✱ draft-readme ✓</div>
+            <div class="h-full px-md bg-surface-low text-on-surface-muted text-body-md flex items-center border-r border-outline">+</div>
+          </div>
+        </div>
+        <span class="text-label-sm text-on-surface-muted">AgentPier</span>
+      </header>
+
+      <!-- 3-PANE WORKSPACE -->
+      <div class="flex-1 grid grid-cols-[250px_1fr_380px] min-h-0 pt-3 bg-surface-low">
+        <aside class="relative bg-surface-low border border-outline flex flex-col min-h-0">
+          <div class="absolute -top-2.5 left-sm bg-surface-low px-xs text-label-sm text-on-surface-secondary">─ projects ─</div>
+          <div class="px-md py-sm border-b border-outline text-label-sm text-on-surface-muted flex justify-between">
+            <span>/ search</span><span>⌘K</span>
+          </div>
+          <div class="py-xs text-label-sm">
+            <div class="px-md py-xs bg-surface-selected text-on-surface flex justify-between"><span>▾ acme-api</span><span class="text-yellow">! needs you</span></div>
+            <div class="px-md py-xs text-on-surface-secondary flex justify-between"><span>  ├ fix login redirect</span><span>2h</span></div>
+            <div class="px-md py-xs text-on-surface-secondary flex justify-between"><span>  ├ upgrade postgres</span><span>1d</span></div>
+            <div class="px-md py-xs text-on-surface-secondary flex justify-between"><span>  └ explain retry queue</span><span>mon</span></div>
+            <div class="px-md py-xs text-on-surface-secondary flex justify-between mt-xs"><span>▸ billing-service</span><span class="text-blue">⠹ working</span></div>
+            <div class="px-md py-xs text-on-surface-secondary flex justify-between"><span>▸ web-dashboard</span><span class="text-green">✓ finished</span></div>
+            <div class="px-md py-xs text-on-surface-secondary"><span>▸ infra-terraform</span></div>
+          </div>
+        </aside>
+
+        <div class="relative bg-surface border border-outline flex flex-col min-h-0">
+          <div class="absolute -top-2.5 left-sm bg-surface px-xs text-label-sm text-on-surface-secondary">─ claude · rate-limit ─</div>
+          <div class="flex-1 px-lg py-md flex flex-col gap-md text-body-md">
+            <div class="flex gap-sm"><span class="text-green">❯</span><span class="font-bold">Add per-client rate limiting to the /orders routes, with tests</span></div>
+            <div class="pl-lg text-on-surface-secondary">I added a sliding-window limiter keyed by client API token and wired it into the /orders router.</div>
+          </div>
+          <div class="border-t border-outline bg-surface-low px-md py-md flex flex-col gap-sm">
+            <div class="flex items-center h-6">
+              <div class="h-full bg-surface-segment px-xs flex items-center text-label-sm-strong text-blue">~/dev/acme-api</div>
+              <div class="w-2 h-full bg-surface-selected"><div class="w-full h-full bg-surface-segment p10k-tri-right"></div></div>
+              <div class="h-full bg-surface-selected px-xs flex items-center text-label-sm text-green">on main !3</div>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-green text-prompt-glyph">❯</span>
+              <span class="px-sm py-xs bg-surface-raised text-on-surface-secondary text-body-md">[ send ⌘⏎ ]</span>
+            </div>
+          </div>
+        </div>
+
+        <aside class="relative bg-surface-low border border-outline flex flex-col min-h-0">
+          <div class="absolute -top-2.5 left-sm bg-surface-low px-xs text-label-sm text-on-surface-secondary">─ changes ─</div>
+          <div class="px-md py-sm border-b border-outline text-label-sm text-on-surface-secondary">changes  terminal  browser  side-chat</div>
+          <div class="px-md py-sm border-b border-outline text-label-sm text-on-surface-secondary flex justify-between"><span>3 files</span><span>+61 -4</span></div>
+        </aside>
+      </div>
+
+      <!-- BOTTOM STATUS LINE -->
+      <footer class="h-6 shrink-0 bg-surface-low border-t border-outline flex items-center justify-between px-md text-label-sm tabular-nums">
+        <div class="flex items-center gap-md">
+          <span class="bg-surface-segment text-on-surface px-sm text-label-sm-strong">acme-api</span>
+          <span class="text-green">main</span>
+        </div>
+        <div class="flex items-center gap-lg text-on-surface-secondary">
+          <span>ctx ▰▰▰▰▱▱▱▱▱▱ 42%</span>
+          <span>5h limit 31%</span>
+          <span>14:32</span>
+        </div>
+      </footer>
+    </div>
+
+    <!-- FZF COMMAND PALETTE MODAL OVERLAY -->
+    <div role="dialog" aria-modal="true" aria-label="Command palette" class="fixed inset-0 z-50 flex items-start justify-center pt-24 px-md">
+      <div class="relative w-[720px] bg-surface border border-primary flex flex-col">
+        <!-- Lazygit-style pane title -->
+        <div class="absolute -top-2.5 left-sm bg-surface px-xs text-label-sm-strong text-primary select-none">
+          <span class="text-label-sm-strong" data-design-text-token="label-sm-strong">─ command palette · ⌘K ─</span>
+        </div>
+
+        <!-- fzf query line + match counter -->
+        <div class="flex items-center justify-between px-md py-md border-b border-outline bg-surface-low">
+          <div class="flex items-center gap-sm flex-1 min-w-0">
+            <span class="text-green text-body-strong shrink-0" data-design-text-token="body-strong">❯</span>
+            <span class="text-body-md text-on-surface" data-design-text-token="body-md">rate</span>
+            <span class="w-2 h-4 bg-primary inline-block shrink-0" aria-hidden="true"></span>
+          </div>
+          <div class="shrink-0 tabular-nums text-label-sm text-on-surface-secondary">
+            <span class="text-label-sm" data-design-text-token="label-sm"><span class="text-on-surface font-bold">4</span>/38</span>
+          </div>
+        </div>
+
+        <!-- Grouped results list -->
+        <div class="flex flex-col py-sm bg-surface" role="listbox" aria-label="Matching commands">
+
+          <!-- Group: tabs -->
+          <div class="px-md py-xs text-label-sm text-on-surface-muted select-none">
+            <span class="text-label-sm" data-design-text-token="label-sm">tabs</span>
+          </div>
+          <button type="button" role="option" aria-selected="true" class="w-full flex items-center justify-between pr-md py-sm bg-surface-selected text-on-surface font-body text-body-md cursor-pointer text-left">
+            <span class="flex items-center gap-sm min-w-0">
+              <span class="text-primary text-body-strong leading-none" aria-hidden="true" data-design-text-token="body-strong">▌</span>
+              <span class="text-body-md truncate" data-design-text-token="body-md">1 ✱ <span class="text-primary font-bold">rate</span>-limit <span class="text-yellow">!</span></span>
+            </span>
+            <span class="text-label-sm text-on-surface-secondary shrink-0 ml-md" data-design-text-token="label-sm">acme-api · active tab</span>
+          </button>
+
+          <!-- Group: past chats -->
+          <div class="px-md pt-md pb-xs text-label-sm text-on-surface-muted select-none">
+            <span class="text-label-sm" data-design-text-token="label-sm">past chats</span>
+          </div>
+          <button type="button" role="option" aria-selected="false" class="w-full flex items-center justify-between pr-md py-sm text-on-surface-secondary hover:bg-surface-raised hover:text-on-surface font-body text-body-md transition-colors duration-state-change cursor-pointer text-left">
+            <span class="flex items-center gap-sm min-w-0">
+              <span class="text-transparent text-body-strong leading-none select-none" aria-hidden="true" data-design-text-token="body-strong">▌</span>
+              <span class="text-body-md truncate" data-design-text-token="body-md">mig<span class="text-primary font-bold">rate</span> auth middleware</span>
+            </span>
+            <span class="text-label-sm text-on-surface-muted tabular-nums shrink-0 ml-md" data-design-text-token="label-sm">acme-api · 3d</span>
+          </button>
+
+          <!-- Group: projects -->
+          <div class="px-md pt-md pb-xs text-label-sm text-on-surface-muted select-none">
+            <span class="text-label-sm" data-design-text-token="label-sm">projects</span>
+          </div>
+          <button type="button" role="option" aria-selected="false" class="w-full flex items-center justify-between pr-md py-sm text-on-surface-secondary hover:bg-surface-raised hover:text-on-surface font-body text-body-md transition-colors duration-state-change cursor-pointer text-left">
+            <span class="flex items-center gap-sm min-w-0">
+              <span class="text-transparent text-body-strong leading-none select-none" aria-hidden="true" data-design-text-token="body-strong">▌</span>
+              <span class="text-body-md truncate" data-design-text-token="body-md">acme-api · <span class="text-primary font-bold">rate</span>-limiter-core</span>
+            </span>
+            <span class="text-label-sm text-on-surface-muted shrink-0 ml-md" data-design-text-token="label-sm">~/dev/acme-api</span>
+          </button>
+
+          <!-- Group: actions -->
+          <div class="px-md pt-md pb-xs text-label-sm text-on-surface-muted select-none">
+            <span class="text-label-sm" data-design-text-token="label-sm">actions</span>
+          </div>
+          <button type="button" role="option" aria-selected="false" class="w-full flex items-center justify-between pr-md py-sm text-on-surface-secondary hover:bg-surface-raised hover:text-on-surface font-body text-body-md transition-colors duration-state-change cursor-pointer text-left">
+            <span class="flex items-center gap-sm min-w-0">
+              <span class="text-transparent text-body-strong leading-none select-none" aria-hidden="true" data-design-text-token="body-strong">▌</span>
+              <span class="text-body-md truncate" data-design-text-token="body-md">gene<span class="text-primary font-bold">rate</span> /orders load test</span>
+            </span>
+            <span class="text-label-sm text-on-surface-muted shrink-0 ml-md" data-design-text-token="label-sm">claude · action</span>
+          </button>
+
+        </div>
+
+        <!-- Footer keybindings -->
+        <div class="flex items-center justify-between px-md py-sm border-t border-outline bg-surface-low text-label-sm text-on-surface-muted select-none">
+          <div class="flex items-center gap-lg">
+            <span class="text-label-sm" data-design-text-token="label-sm"><span class="text-on-surface-secondary">↑↓</span> move</span>
+            <span class="text-label-sm" data-design-text-token="label-sm"><span class="text-on-surface-secondary">⏎</span> open</span>
+            <span class="text-label-sm" data-design-text-token="label-sm"><span class="text-on-surface-secondary">esc</span> close</span>
+          </div>
+          <span class="text-label-sm text-on-surface-muted" data-design-text-token="label-sm">fzf · case-smart</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+
+</body></html>
