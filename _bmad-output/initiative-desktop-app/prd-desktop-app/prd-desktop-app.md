@@ -1,10 +1,10 @@
 ---
 title: "AgentPier desktop app"
 template: prd
-version: 1.5.0
+version: 1.5.1
 status: final
 created: "2026-12-26"
-updated: "2026-12-27"
+updated: "2026-12-28"
 sources:
   - ../research-desktop-ux.md
   - ../../../README.md
@@ -196,7 +196,7 @@ Saved for this epic:
 |---|---|---|---|
 | OQ-1 | **Codex suggestions:** how is a predicted reply triggered? | E04 | Before E04 starts |
 | OQ-3 | **Copilot accounts:** can personal and work Copilot sign-ins run side by side? | E06 | Before E06 starts |
-| OQ-2 | **Claude billing:** does `claude -p` stay inside subscription limits? | Mansour | Before E01 is relied on daily |
+| OQ-2 | **Claude billing:** does `claude -p` stay inside subscription limits? **Answer:** yes, when signed in with a plan ([Anthropic help centre](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan)) | Mansour | Answered 2026-12-28. Check again if Anthropic resumes the paused billing change |
 
 | Risk | What is being done |
 |---|---|
