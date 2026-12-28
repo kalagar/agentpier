@@ -1,7 +1,7 @@
 ---
 title: "Choose and keep a workspace theme"
 ticket: 1
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "aa39c279d3eaafbffa856e1eff6e87f8aab0197e"
