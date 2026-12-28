@@ -1,7 +1,7 @@
 ---
 title: "See this chat's edits"
 ticket: 2
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "13b164e68926110b1c5bf960a5b96d858e1b7a8a"
