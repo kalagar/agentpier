@@ -140,6 +140,15 @@ extension SessionHistory {
         )
         precondition(offline.failure == nil && offline.items.first?.text == "first")
 
+        // Only an agent that never answered failed to start.
+        precondition(offline.items.last?.failedStart == true && offline.items.last?.notSent == false)
+        let ran = claude(
+            #"echo '{"type":"assistant","message":{"content":[{"type":"text","text":"hi"}]}}'; exit 1"#
+        )
+        precondition(ran.items.last?.kind == .notice && ran.items.last?.failedStart == false)
+        let opened = claude(#"echo '{"type":"system","subtype":"init","session_id":"c1"}'; exit 1"#)
+        precondition(opened.items.last?.failedStart == false)
+
         checkToolTurns(in: folder, stub: stub, wait: wait)
         wait { recorded().isEmpty }
         checkSuggestions(in: folder, stub: { stub("claude", $0) }, wait: wait)

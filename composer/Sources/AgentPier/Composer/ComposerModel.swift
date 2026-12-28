@@ -58,6 +58,10 @@ final class ComposerModel {
     /// Standalone app: start the session in-process instead of via a terminal.
     @ObservationIgnored var onLaunch: ((LaunchRequest) throws -> Void)?
     @ObservationIgnored var onBrowse: (() -> Void)?
+    /// In a tab: opens the sign-in window of an account.
+    @ObservationIgnored var onSignIn: ((AgentID) -> Void)?
+    /// Why the agent did not start, while that is the message shown.
+    private(set) var failedStart: String?
     /// In a tab: shows the usage of the chosen account.
     @ObservationIgnored var onUsage: ((AgentID) -> Void)?
     /// `/mcp`, which opens a tab instead of starting a chat. Nil in the launcher.
@@ -100,6 +104,7 @@ final class ComposerModel {
     func startFailed(_ reason: String, _ draft: Draft) {
         isLaunching = false
         errorMessage = reason
+        failedStart = reason
         prompt = draft.text
         attachments = draft.attachments
         skill = draft.skill

@@ -23,6 +23,10 @@ struct ChatItem: Identifiable {
     var failed: Bool { state == .failed }
     /// The answer on a card, which was not written in the message box.
     var isAnswer = false
+    /// A notice that the agent never started, so no session ran.
+    var failedStart = false
+    /// Only where the app knows that no message reached the agent.
+    var notSent = false
     /// The names of the files and images of the user's message.
     var attachments: [String] = []
     /// The text, or else what was attached.
@@ -105,6 +109,8 @@ final class ClaudeChat: AgentChat, McpLine {
     private(set) var ended = false
     private(set) var sessionID: String?
     private(set) var answered = false
+    /// The process opened a turn, so it started, with or without an answer.
+    private var opened = false
     /// The chosen mode, then whatever Claude reports.
     private(set) var permission: PermissionMode?
     @ObservationIgnored private var permissionRequests = Set<String>()
@@ -410,6 +416,7 @@ final class ClaudeChat: AgentChat, McpLine {
         items.stopTools()
         let detail = errorTail.trimmingCharacters(in: .whitespacesAndNewlines)
         notice(detail.isEmpty ? "Session ended." : "Session ended.\n\(detail)")
+        items[items.count - 1].failedStart = !answered && !opened
     }
 
     /// No message reached the conversation.
@@ -500,6 +507,7 @@ final class ClaudeChat: AgentChat, McpLine {
         switch message["type"] as? String {
         case "system" where message["subtype"] as? String == "init":
             sessionID = message["session_id"] as? String ?? sessionID
+            opened = true
             if !turn.busy { queued = false }
             for index in inFlight.indices { inFlight[index].queued = false }
             onSuggestion?(nil)

@@ -57,6 +57,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             onSearch: { [weak self] in self?.showSearch(in: $0) },
             onSettings: { [weak self] in self?.showSettings() },
             onUsage: { [weak self] in self?.showUsage(of: $0) },
+            onSignIn: { [weak self] in self?.signIn($0) },
             onMcp: { [weak self] in self?.showMcp() }))
         window.isReleasedWhenClosed = false
         window.delegate = self
@@ -439,6 +440,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
                                   setup.permission, prompt, tab: id)
         }
         setup.onUsage = { [weak self] in self?.showUsage(of: $0) }
+        setup.onSignIn = { [weak self] in self?.signIn($0) }
         setup.onMcp = { [weak self] in self?.showMcp() }
         setup.onLaunch = { [weak chat] request in
             let draft = Draft(text: request.prompt, attachments: request.attachments, skill: request.skill)

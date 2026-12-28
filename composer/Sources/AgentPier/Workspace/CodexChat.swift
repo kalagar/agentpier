@@ -330,6 +330,7 @@ final class CodexChat: AgentChat, McpLine {
         endTurn()
         giveBack()
         notice(reason)
+        items[items.count - 1].failedStart = !answered && !accepted
         turn.stopped = true
         updateBusy()
     }

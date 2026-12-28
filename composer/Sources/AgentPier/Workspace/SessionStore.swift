@@ -666,6 +666,8 @@ final class DeferredChat: AgentChat {
         if failure.notStarted {
             (inner, firstMessage, sent) = (nil, nil, [])
             refuse(failure.reason)
+            refusal?.failedStart = true
+            refusal?.notSent = true
         } else {
             gone = ChatItem(kind: .gone, text: failure.reason)
         }

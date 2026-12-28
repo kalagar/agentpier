@@ -21,6 +21,7 @@ struct ChatView: View {
     /// Shows the account's usage, instead of sending `/usage`.
     var onUsage: () -> Void = {}
     var onMcp: () -> Void = {}
+    var onSignIn: () -> Void = {}
     /// Raised to put the cursor in the message box.
     @State private var focusToken = 0
     @State private var draftHeight: CGFloat = 17
@@ -247,6 +248,11 @@ struct ChatView: View {
             ToolCard(item: item)
         case .time:
             Text(item.text).font(Theme.Typeface.secondary).foregroundStyle(Palette.textMuted)
+        case .notice where Theme.isTerminal && item.failedStart:
+            // The block's title says it.
+            StartFailureView(agent: agent, reason: item.text.replacingOccurrences(of: "Session ended.", with: "")
+                                .trimmingCharacters(in: .whitespacesAndNewlines),
+                             notSent: item.notSent, onSignIn: onSignIn, onNewChat: chat.ended ? onNewChat : nil)
         case .notice:
             Text(item.text)
                 .font(Theme.Typeface.secondary)
@@ -614,12 +620,13 @@ struct AccountButtonStyle: ButtonStyle {
     /// The key that does the same.
     var shortcut: String?
     var height: CGFloat = 28
+    var font = Theme.Typeface.secondary.weight(.medium)
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.control)
         HStack(spacing: 6.zoomed) {
             if Theme.isTerminal { Text("[").accessibilityHidden(true) }
-            configuration.label.font(Theme.Typeface.secondary.weight(.medium))
+            configuration.label.font(font)
             if let shortcut {
                 Text(shortcut).font(Theme.Typeface.caption).opacity(0.75).accessibilityHidden(true)
             }
@@ -632,6 +639,51 @@ struct AccountButtonStyle: ButtonStyle {
         .overlay { if secondary { shape.strokeBorder(Palette.borderStrong) } }
         .contentShape(shape)
         .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/// Terminal's block for an agent that did not start. Its actions are the app's own.
+struct StartFailureView: View {
+    let agent: AgentID
+    let reason: String
+    let notSent: Bool
+    let onSignIn: () -> Void
+    /// Where this chat can't take another message.
+    var onNewChat: (() -> Void)?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            HStack(spacing: Theme.Space.xs) {
+                Text("✗").foregroundStyle(Palette.error).accessibilityHidden(true)
+                Text("Could not start \(agent.label)").foregroundStyle(Palette.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .font(Theme.font(14, .bold))
+            if !reason.isEmpty {
+                // The title already says that it did not start.
+                Text(reason.replacingOccurrences(of: "^Could not start (Claude|Codex): ", with: "", options: .regularExpression)).font(Theme.font(14)).foregroundStyle(Palette.textSecondary).textSelection(.enabled)
+            }
+            HStack(spacing: Theme.Space.xs) {
+                Button("sign in", action: onSignIn)
+                    .buttonStyle(AccountButtonStyle(agent: agent, height: 32, font: Theme.font(14, .bold)))
+                    .accessibilityLabel("Sign in to \(agent.label)")
+                if let onNewChat {
+                    Button("new chat", action: onNewChat)
+                        .buttonStyle(AccountButtonStyle(agent: agent, secondary: true, height: 32, font: Theme.font(14)))
+                        .accessibilityLabel("New Chat")
+                }
+            }
+            .padding(.top, 4.zoomed)
+            if notSent {
+                Text("Your message is still here and was not sent.")
+                    .font(Theme.Typeface.secondary)
+                    .foregroundStyle(Palette.textMuted)
+            }
+        }
+        .padding(.leading, Theme.Space.sm)
+        .overlay(alignment: .leading) { Rectangle().fill(Palette.error).frame(width: 1) }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

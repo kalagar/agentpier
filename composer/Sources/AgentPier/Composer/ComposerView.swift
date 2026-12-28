@@ -468,6 +468,17 @@ private struct StatusLine: View {
     @Bindable var model: ComposerModel
 
     var body: some View {
+        if Theme.isTerminal, let reason = model.failedStart, reason == model.errorMessage {
+            StartFailureView(agent: model.agent, reason: reason,
+                             notSent: !model.prompt.isEmpty || !model.attachments.isEmpty || model.skill != nil,
+                             onSignIn: { model.onSignIn?(model.agent) })
+                .padding(.top, Theme.Space.sm)
+        } else {
+            line
+        }
+    }
+
+    private var line: some View {
         HStack(spacing: 6.zoomed) {
             if let error = model.errorMessage {
                 Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Theme.Palette.error)

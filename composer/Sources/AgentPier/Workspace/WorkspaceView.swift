@@ -16,6 +16,7 @@ struct WorkspaceView: View {
     let onSearch: (Project?) -> Void
     let onSettings: () -> Void
     var onUsage: (AgentID) -> Void = { _ in }
+    var onSignIn: (AgentID) -> Void = { _ in }
     var onMcp: () -> Void = {}
     /// Only the chat's own minimum limits the columns. AppKit crashes with infinity.
     private static let anyWidth: CGFloat = 10_000
@@ -31,6 +32,7 @@ struct WorkspaceView: View {
                 if !Theme.isTerminal { newChatButton }
                 if Theme.isTerminal { terminalSearch } else { searchButton }
                 if !Theme.isTerminal { projectsHeader }
+                if Theme.isTerminal, store.projects.isEmpty { terminalNoProjects }
                 List(selection: Binding(get: { store.selectedPath },
                                         set: { if let path = $0 { store.select(path: path) } })) {
                     ForEach(store.projects) { project in
@@ -74,7 +76,7 @@ struct WorkspaceView: View {
                 VStack(spacing: 0) {
                     header
                     tabContent
-                        .modifier(PaneFrame(title: chatTitle, colour: store.selected?.accent ?? Theme.Palette.accountOrange,
+                        .modifier(PaneFrame(title: chatTitle, colour: chatFrameColour,
                                             fill: Theme.Palette.windowBackground))
                 }
                 .opacity(panel.maximized ? 0 : 1)
@@ -116,6 +118,34 @@ struct WorkspaceView: View {
     private var chatTitle: String {
         guard let chat = store.selected else { return "agentpier" }
         return "\(chat.agent.provider == .codex ? "codex" : "claude") · \(chat.isNew ? "new-chat" : chat.title)"
+    }
+
+    /// Red while the pane shows that its agent did not start.
+    private var chatFrameColour: Color {
+        guard let chat = store.selected else { return Theme.Palette.accountOrange }
+        let failed = chat.isNew
+            ? chat.setup.map { $0.failedStart != nil && $0.errorMessage == $0.failedStart } ?? false
+            : chat.chat.items.last?.failedStart == true
+        return failed ? Theme.Palette.error : chat.accent
+    }
+
+    private var terminalNoProjects: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            Text("no projects").foregroundStyle(Theme.Palette.textMuted)
+            Button(action: onAddProject) {
+                Text("[ + add project ⌘O ]")
+                    .foregroundStyle(Theme.Palette.textSecondary)
+                    .padding(.horizontal, Theme.Space.xs)
+                    .padding(.vertical, 4.zoomed)
+                    .overlay(Rectangle().strokeBorder(Theme.Palette.border))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Add Project")
+        }
+        .font(Theme.Typeface.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Theme.Space.sm)
     }
 
     /// Terminal's "/ search" row.
@@ -299,7 +329,8 @@ struct WorkspaceView: View {
                                  draft: Bindable(session).chatDraft, attachments: Bindable(session).chatAttachments,
                                  skill: Bindable(session).chatSkill, suggestion: Bindable(session).suggestion,
                                  recalled: session.recalled != nil, onArrow: session.recall, onAttach: session.attach,
-                                 onNewChat: { onNewChat(session) }, onUsage: { onUsage(session.agent) }, onMcp: onMcp)
+                                 onNewChat: { onNewChat(session) }, onUsage: { onUsage(session.agent) }, onMcp: onMcp,
+                                 onSignIn: { onSignIn(session.agent) })
                     }
                 }
                     .opacity(selected ? 1 : 0)
@@ -319,12 +350,49 @@ struct WorkspaceView: View {
                        text: store.isMissing(project) ? project.missingText : "Open a chat in this project.") {
                 PushButton(title: "New Chat (⌘N)", action: onNewSession).buttonStyle(.borderedProminent)
             }
+        } else if Theme.isTerminal {
+            NoProjectsPrompt(onAddProject: onAddProject)
         } else {
             EmptyState(title: "No projects", icon: "folder",
                        text: "Add a project folder to work in it with Claude or Codex.") {
                 PushButton(title: "Add Project (⌘O)", action: onAddProject).buttonStyle(.borderedProminent)
             }
         }
+    }
+}
+
+/// Figma's "Empty: No Projects", as a shell's answer to "ls projects".
+private struct NoProjectsPrompt: View {
+    let onAddProject: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.sm) {
+            HStack(spacing: Theme.Space.xs) {
+                PromptMark()
+                Text("ls projects").font(Theme.font(14, .bold)).accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                Text("No projects").font(Theme.font(14, .bold)).accessibilityAddTraits(.isHeader)
+                Text("Add a project folder to work in it with Claude or Codex.")
+                    .font(Theme.font(14))
+                    .foregroundStyle(Theme.Palette.textSecondary)
+                Button("add project ⌘O", action: onAddProject)
+                    .buttonStyle(AccountButtonStyle(agent: .fallback, height: 32, font: Theme.font(14, .bold)))
+                    .accessibilityLabel("Add Project")
+                    .padding(.top, 4.zoomed)
+            }
+            .padding(.leading, Theme.Space.md)
+            // A prompt's cursor, not a field.
+            HStack(spacing: Theme.Space.xs) {
+                PromptMark()
+                Rectangle().fill(Theme.Palette.textPrimary).frame(width: 8.zoomed, height: 16.zoomed)
+            }
+            .accessibilityHidden(true)
+        }
+        .foregroundStyle(Theme.Palette.textPrimary)
+        .padding(.horizontal, Theme.Space.md)
+        .padding(.vertical, Theme.Space.sm)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 

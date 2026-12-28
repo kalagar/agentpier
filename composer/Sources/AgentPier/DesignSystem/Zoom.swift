@@ -180,7 +180,16 @@ struct EmptyState<Actions: View>: View {
     @ViewBuilder let actions: Actions
 
     var body: some View {
-        if Zoom.shared.percent == 100 {
+        if Theme.isTerminal {
+            VStack(alignment: .leading, spacing: 4.zoomed) {
+                Text(title).font(Theme.font(12, .bold)).foregroundStyle(Theme.Palette.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                Text(text).font(Theme.Typeface.secondary).foregroundStyle(Theme.Palette.textMuted)
+                actions
+            }
+            .padding(Theme.Space.sm)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        } else if Zoom.shared.percent == 100 {
             ContentUnavailableView { Label(title, systemImage: icon) } description: { Text(text) } actions: { actions }
         } else {
             VStack(spacing: Theme.Space.sm) {
