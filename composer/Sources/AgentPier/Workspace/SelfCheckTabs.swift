@@ -24,9 +24,10 @@ extension SessionHistory {
         precondition(TabBox.spokenLabel(sessions[0], .idle) == "one, Idle, \(agent.label)")
 
         var closed: [UUID] = []
-        let host = NSHostingView(rootView: TabRow(store: store, project: project, onNewSession: {},
+        var opened = 0
+        let host = NSHostingView(rootView: TabRow(store: store, project: project, onNewSession: { opened += 1 },
                                                   onClose: { closed.append($0.id) }))
-        // Four tabs of 140 points, and room for the menu.
+        // Four tabs of 140 points, and room for the "+".
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 46), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = host
@@ -71,6 +72,10 @@ extension SessionHistory {
         click(630, button: 2)
         click(60, button: 3)
         precondition(closed.isEmpty && store.selected!.id == ids[3])
+        // One click on "+" opens a tab, without a menu.
+        precondition(opened == 0)
+        click(620, button: 0)
+        precondition(opened == 1)
         // The other clicks still reach the tab and its close button.
         click(60, button: 0)
         precondition(closed.isEmpty && store.selected!.id == ids[0])

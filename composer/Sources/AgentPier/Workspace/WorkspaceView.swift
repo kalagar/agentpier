@@ -299,7 +299,7 @@ private struct ProjectItem: View {
     }
 }
 
-/// The selected project's tabs, which share the width, and the menu that opens
+/// The selected project's tabs, which share the width, and the button that opens
 /// a new one.
 struct TabRow: View {
     let store: SessionStore
@@ -337,16 +337,11 @@ struct TabRow: View {
                 }
             }
             .padding(.leading, Theme.Space.sm)
-            Menu("New Tab", systemImage: "plus") {
-                Button("New Chat (⌘N)", action: onNewSession)
-            }
-            .labelStyle(.iconOnly)
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .zoomedControl()
-            .padding(.horizontal, Theme.Space.sm)
-            .help("New chat")
+            Button("New Tab", systemImage: "plus", action: onNewSession)
+                .labelStyle(.iconOnly)
+                .buttonStyle(IconButtonStyle(tint: Theme.Palette.textSecondary))
+                .padding(.horizontal, Theme.Space.xs)
+                .help("New chat (⌘N)")
         }
         .frame(height: WindowHeader.height)
     }
