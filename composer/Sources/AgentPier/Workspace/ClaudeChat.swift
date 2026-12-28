@@ -98,6 +98,8 @@ extension ApprovalRequest {
 @Observable
 final class ClaudeChat: AgentChat {
     private(set) var items: [ChatItem] = []
+    private(set) var edits: [AgentEdit] = []
+    @ObservationIgnored private var editLog = EditLog()
     private(set) var approvals: [ApprovalRequest] = []
     private(set) var turn = TurnState()
     private(set) var ended = false
@@ -425,15 +427,18 @@ final class ClaudeChat: AgentChat {
                 items[index].output = items[index].output?.replacing(#/^<tool_use_error>|<\/tool_use_error>$/#, with: "")
             } else if case .edits(var edits) = items[index].activity, let details {
                 edits[0].diff = FileEdit.claudeDiff(details)
+                edits[0].created = details["type"] as? String == "create"
                 items[index].activity = .edits(edits)
             }
         }
     }
 
     private func handle(_ message: [String: Any]) {
-        // Subagent traffic stays inside its parent's tool card.
+        // Subagent traffic stays inside its parent's tool card, except for its edits in a changes tab.
         let nested = message["parent_tool_use_id"] is String
         let body = message["message"] as? [String: Any]
+        editLog.add(claude: message, nested: nested)
+        if editLog.edits.count != edits.count { edits = editLog.edits }
 
         if message["type"] as? String == "system", !nested, let mode = message["permissionMode"] as? String {
             permission = PermissionMode(reported: mode)

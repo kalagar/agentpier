@@ -7,7 +7,7 @@ struct WorkspaceView: View {
     let onAddProject: () -> Void
     let onRemoveProject: (Project) -> Void
     let onNewSession: () -> Void
-    let onNewTerminal: () -> Void
+    let onNewSideTab: (SideTab.Kind) -> Void
     let onClose: (Session) -> Void
     let onCloseSide: (SideTab, Session) -> Void
     let onNewChat: (Session) -> Void
@@ -74,7 +74,7 @@ struct WorkspaceView: View {
             .zoomedDefaults()
             .frame(minWidth: 360)
             .inspector(isPresented: $panel.shown) {
-                SidePanelView(store: store, panel: panel, onNewTerminal: onNewTerminal, onClose: onCloseSide)
+                SidePanelView(store: store, panel: panel, onOpen: onNewSideTab, onClose: onCloseSide)
                     .ignoresSafeArea(.container, edges: .top)
                     .background(Theme.Palette.windowBackground)
                     .overlay(alignment: .leading) { Hairline(.vertical).ignoresSafeArea() }

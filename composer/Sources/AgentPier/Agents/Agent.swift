@@ -3,6 +3,15 @@ import SwiftUI
 enum ProviderKind: String, Codable, Sendable {
     case claude, codex, copilot
 
+    /// The agent itself, whatever the account is called.
+    var name: String {
+        switch self {
+        case .claude: "Claude"
+        case .codex: "Codex"
+        case .copilot: "Copilot"
+        }
+    }
+
     var mark: BrandMark {
         switch self {
         case .claude: .claude

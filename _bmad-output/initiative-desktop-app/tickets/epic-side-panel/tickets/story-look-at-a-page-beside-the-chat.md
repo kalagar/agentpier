@@ -60,3 +60,4 @@ Verify: Start a local web server, open its address in a browser tab, then stop t
 - Decision: 2026-12-27 — The agent's use of the browser is a separate epic. Agreed by Mansour.
 - Decision: 2026-12-27 — The design is final: frames 04i, 04j and 12. The bar has back, forward, reload, the address, and a button for the default browser. Approved by Mansour.
 - Decision: 2026-12-27 — The browser stays signed in after a restart, in AgentPier's own storage, separate from Safari. The last address of each tab loads again. Approved by Mansour.
+- From 7.2: add the page type as a case of SideTab.Kind (menu, icon and saving follow from it), open it with newSideTab, and report its keyboard focus in SidePanel.focusedContent so that ⌘W closes it.

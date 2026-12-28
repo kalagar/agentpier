@@ -7,21 +7,29 @@ import SwiftUI
 @Observable
 final class SidePanel {
     var shown = false
-    /// The terminal that takes the keyboard once it is on screen. Selecting a
+    /// The tab that takes the keyboard once it is on screen. Selecting a
     /// chat never sets it, so typing does not end up in a shell.
     @ObservationIgnored private var focusing: UUID?
     /// The row of tabs or its menu has the keyboard.
     @ObservationIgnored var rowFocused = false
     /// The tab with the focus ring, which need not be the one in front.
     @ObservationIgnored var ringed: UUID?
+    /// The tab without a terminal whose content has the keyboard.
+    @ObservationIgnored var focusedContent: UUID?
+    /// Counts the times that such a tab was asked to take the keyboard.
+    private(set) var focusRequests = 0
 
     func toggle(beside chat: Session?) {
         shown.toggle()
-        if shown, let tab = chat?.sideTab { focus(tab) }
+        // Only a terminal is for typing.
+        if shown, let tab = chat?.sideTab, tab.kind == .terminal { focus(tab) }
     }
 
     func focus(_ tab: SideTab) {
-        if let view = tab.shell?.view, let window = view.window {
+        if tab.kind != .terminal {
+            focusing = tab.id
+            focusRequests += 1
+        } else if let view = tab.shell?.view, let window = view.window {
             window.makeFirstResponder(view)
         } else {
             // Without a shell nothing takes it, and it would move the cursor later.
@@ -29,7 +37,7 @@ final class SidePanel {
         }
     }
 
-    /// True once for the terminal that should get the keyboard.
+    /// True once for the tab that should get the keyboard.
     func takesFocus(_ tab: SideTab) -> Bool {
         guard focusing == tab.id else { return false }
         focusing = nil
@@ -40,6 +48,7 @@ final class SidePanel {
     func keyboardTab(of chat: Session) -> SideTab? {
         guard shown else { return nil }
         if rowFocused { return chat.sideTabs.first { $0.id == ringed } ?? chat.sideTab }
+        if let tab = chat.sideTab, tab.id == focusedContent { return tab }
         guard let tab = chat.sideTab, let view = tab.shell?.view,
             let focused = view.window?.firstResponder as? NSView, focused.isDescendant(of: view)
         else { return nil }
@@ -47,14 +56,36 @@ final class SidePanel {
     }
 }
 
-/// A tab beside a chat, for now always a terminal. Its shell lives here rather
-/// than in the views, so it keeps running while it is not shown.
+/// A tab beside a chat. A terminal's shell lives here rather than in the views,
+/// so it keeps running while it is not shown.
 @MainActor
 @Observable
 final class SideTab: Identifiable {
+    /// The types in the order of the menu. The raw value is saved.
+    enum Kind: String, CaseIterable {
+        case terminal, changes
+
+        var title: String {
+            switch self {
+            case .terminal: "Terminal"
+            case .changes: "Changes"
+            }
+        }
+        var icon: String {
+            switch self {
+            case .terminal: "terminal"
+            case .changes: "plus.forwardslash.minus"
+            }
+        }
+        var shortcut: String? { self == .terminal ? "⌘T" : nil }
+    }
+
     let id: UUID
+    let kind: Kind
     let project: Project
-    /// Nil while the project folder is missing.
+    /// In a changes tab. Never saved.
+    var selectedFile: String?
+    /// Nil in other tabs, and while the project folder is missing.
     private(set) var shell: TerminalProcess?
     /// The program in front, unless the shell waits for a command. Never saved.
     private var program: String?
@@ -64,17 +95,22 @@ final class SideTab: Identifiable {
     private static let shellName =
         ((ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh") as NSString).lastPathComponent
 
-    init(id: UUID = UUID(), terminalIn project: Project) {
+    init(id: UUID = UUID(), _ kind: Kind = .terminal, in project: Project) {
         self.id = id
+        self.kind = kind
         self.project = project
         openShell()
     }
 
-    var name: String { program ?? Self.shellName }
-    var saved: SavedSideTab { SavedSideTab(id: id) }
+    var name: String { kind == .terminal ? program ?? Self.shellName : kind.title }
+    /// With the type, unless that is the name.
+    var spokenName: String { kind == .terminal ? "\(kind.title), \(name)" : name }
+    var saved: SavedSideTab { SavedSideTab(id: id, type: kind.rawValue) }
+    /// False for a terminal without a folder.
+    var works: Bool { kind != .terminal || shell != nil }
 
     func openShell() {
-        guard shell == nil else { return }
+        guard kind == .terminal, shell == nil else { return }
         shell = TerminalProcess.shell(in: project, fontSize: 12)
         shell?.onExit = { [weak self] _ in self?.onEnd?() }
     }
@@ -94,7 +130,7 @@ final class SideTab: Identifiable {
 struct SidePanelView: View {
     let store: SessionStore
     let panel: SidePanel
-    let onNewTerminal: () -> Void
+    let onOpen: (SideTab.Kind) -> Void
     let onClose: (SideTab, Session) -> Void
     @State private var menuShown = false
 
@@ -106,11 +142,18 @@ struct SidePanelView: View {
             if store.selectedProject == nil {
                 EmptyState(
                     title: "No project", icon: "folder",
-                    text: "Select a project to open a terminal."
+                    text: "Select a project to open a tab."
                 ) { EmptyView() }
-            } else if let tab = store.selected?.sideTab {
-                SideTerminal(tab: tab, panel: panel, missing: store.isMissing(tab.project)) {
-                    store.folderChecks += 1
+            } else if let chat = store.selected, let tab = chat.sideTab {
+                Group {
+                    switch tab.kind {
+                    case .terminal:
+                        SideTerminal(tab: tab, panel: panel, missing: store.isMissing(tab.project)) {
+                            store.folderChecks += 1
+                        }
+                    case .changes:
+                        ChangesView(tab: tab, chat: chat, panel: panel)
+                    }
                 }
                 .id(tab.id)
             } else {
@@ -119,7 +162,7 @@ struct SidePanelView: View {
                         .font(Theme.Typeface.heading)
                         .foregroundStyle(Theme.Palette.textPrimary)
                         .accessibilityAddTraits(.isHeader)
-                    SideTabTypes(onNewTerminal: onNewTerminal).frame(maxWidth: 220.zoomed)
+                    SideTabTypes(onOpen: onOpen).frame(maxWidth: 220.zoomed)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -132,7 +175,7 @@ struct SidePanelView: View {
                         .contentShape(Rectangle())
                         .onTapGesture { menuShown = false }
                         .accessibilityHidden(true)
-                    SideTabMenu(panel: panel, onNewTerminal: onNewTerminal) { menuShown = false }
+                    SideTabMenu(panel: panel, onOpen: onOpen) { menuShown = false }
                         .padding(.top, WindowHeader.height)
                         .padding(.horizontal, 10.zoomed)
                 }
@@ -267,7 +310,7 @@ private struct SideTabBox: View {
         HStack(spacing: 6.zoomed) {
             Button(action: onSelect) {
                 HStack(spacing: 6.zoomed) {
-                    Image(systemName: "terminal").font(Theme.font(12)).foregroundStyle(
+                    Image(systemName: tab.kind.icon).font(Theme.font(12)).foregroundStyle(
                         Theme.Palette.textSecondary)
                     ShortName(text: tab.name)
                         .foregroundStyle(
@@ -278,7 +321,7 @@ private struct SideTabBox: View {
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
             }
-            .accessibilityLabel("Terminal, \(tab.name)")
+            .accessibilityLabel(tab.spokenName)
             .accessibilityAddTraits(selected ? .isSelected : [])
             if active {
                 Button(action: onClose) {
@@ -301,7 +344,7 @@ private struct SideTabBox: View {
         )
         .overlay { if focused { shape.strokeBorder(Theme.Palette.focus, lineWidth: 2) } }
         .onHover { hovered = $0 }
-        .help("\(tab.name)\n\(tab.project.abbreviatedPath)")
+        .help(tab.kind == .terminal ? "\(tab.name)\n\(tab.project.abbreviatedPath)" : tab.name)
     }
 }
 
@@ -322,22 +365,38 @@ private struct ShortName: View {
 
 /// The types under "+" and in the empty panel. Each appears once it is built.
 private struct SideTabTypes: View {
-    var highlighted = false
-    let onNewTerminal: () -> Void
+    var highlighted: Int?
+    let onOpen: (SideTab.Kind) -> Void
+
+    var body: some View {
+        VStack(spacing: 2.zoomed) {
+            ForEach(Array(SideTab.Kind.allCases.enumerated()), id: \.element) { index, kind in
+                SideTabType(kind: kind, highlighted: index == highlighted) { onOpen(kind) }
+            }
+        }
+    }
+}
+
+private struct SideTabType: View {
+    let kind: SideTab.Kind
+    let highlighted: Bool
+    let onOpen: () -> Void
     @State private var hovered = false
 
     var body: some View {
-        Button(action: onNewTerminal) {
+        Button(action: onOpen) {
             HStack(spacing: 10.zoomed) {
-                Image(systemName: "terminal").font(Theme.font(13)).foregroundStyle(
+                Image(systemName: kind.icon).font(Theme.font(13)).foregroundStyle(
                     Theme.Palette.textSecondary
                 )
                 .frame(width: 16.zoomed)
-                Text("Terminal").font(Theme.Typeface.control).foregroundStyle(
+                Text(kind.title).font(Theme.Typeface.control).foregroundStyle(
                     Theme.Palette.textPrimary)
                 Spacer(minLength: 0)
-                Text("⌘T").font(Theme.Typeface.secondary).foregroundStyle(Theme.Palette.textMuted)
-                    .accessibilityHidden(true)
+                if let shortcut = kind.shortcut {
+                    Text(shortcut).font(Theme.Typeface.secondary).foregroundStyle(Theme.Palette.textMuted)
+                        .accessibilityHidden(true)
+                }
             }
             .lineLimit(1)
             .padding(.horizontal, 10.zoomed)
@@ -355,20 +414,22 @@ private struct SideTabTypes: View {
 
 private struct SideTabMenu: View {
     let panel: SidePanel
-    let onNewTerminal: () -> Void
+    let onOpen: (SideTab.Kind) -> Void
     let onClose: () -> Void
+    @State private var highlighted = 0
     @FocusState private var focused: Bool
 
     var body: some View {
         PopoverSurface(width: 220, border: Theme.Palette.borderStrong) {
-            SideTabTypes(highlighted: true, onNewTerminal: open)
+            SideTabTypes(highlighted: highlighted, onOpen: open)
         }
         .fixedSize(horizontal: false, vertical: true)
         .focusable()
         .focusEffectDisabled()
         .focused($focused)
         .listKeyboardNavigation(
-            count: 1, highlighted: .constant(0), onSelect: { _ in open() }, onClose: onClose
+            count: SideTab.Kind.allCases.count, highlighted: $highlighted,
+            onSelect: { open(SideTab.Kind.allCases[$0]) }, onClose: onClose
         )
         .onAppear { focused = true }
         // For example a click in the chat.
@@ -379,9 +440,9 @@ private struct SideTabMenu: View {
         .onDisappear { panel.rowFocused = false }
     }
 
-    private func open() {
+    private func open(_ kind: SideTab.Kind) {
         onClose()
-        onNewTerminal()
+        onOpen(kind)
     }
 }
 
@@ -445,12 +506,12 @@ private struct SideTerminal: View {
 }
 
 /// Figma's "Panel Message": why a side panel tab has nothing to show.
-private struct PanelMessage: View {
+struct PanelMessage: View {
     let icon: String
     let title: String
     let text: String
-    let action: String
-    let onAction: () -> Void
+    var action: String?
+    var onAction: () -> Void = {}
 
     var body: some View {
         VStack(spacing: Theme.Space.xs) {
@@ -460,7 +521,7 @@ private struct PanelMessage: View {
             Text(title).font(Theme.Typeface.heading).foregroundStyle(Theme.Palette.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             Text(text).font(Theme.Typeface.control).foregroundStyle(Theme.Palette.textSecondary)
-            PushButton(title: action, action: onAction)
+            if let action { PushButton(title: action, action: onAction) }
         }
         .multilineTextAlignment(.center)
         .padding(.horizontal, Theme.Space.lg)

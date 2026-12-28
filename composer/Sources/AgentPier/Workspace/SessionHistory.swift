@@ -138,16 +138,27 @@ enum SessionHistory {
 
     // MARK: Claude
 
-    private static func claude(id: String, home: URL?) -> Loaded {
+    enum ClaudeFile { case found(URL), missing, unreadable }
+
+    static func claudeFile(id: String, home: URL) -> ClaudeFile {
         // The id becomes part of a path, so accept nothing but a UUID.
-        guard let home, UUID(uuidString: id) != nil else { return Loaded(missing: true) }
+        guard UUID(uuidString: id) != nil else { return .missing }
         let projects = home.appendingPathComponent("projects").resolvingSymlinksInPath()
         guard let folders = try? FileManager.default.contentsOfDirectory(at: projects, includingPropertiesForKeys: nil)
-        else { return Loaded(unreadable: true) }
+        else { return .unreadable }
         let files = folders.map { $0.appendingPathComponent("\(id).jsonl") }
-        guard let file = files.first(where: { FileManager.default.fileExists(atPath: $0.path) }) else { return Loaded(missing: true) }
-        guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return Loaded(unreadable: true) }
-        return parseClaude(data)
+        return files.first { FileManager.default.fileExists(atPath: $0.path) }.map(ClaudeFile.found) ?? .missing
+    }
+
+    private static func claude(id: String, home: URL?) -> Loaded {
+        guard let home else { return Loaded(missing: true) }
+        switch claudeFile(id: id, home: home) {
+        case .missing: return Loaded(missing: true)
+        case .unreadable: return Loaded(unreadable: true)
+        case .found(let file):
+            guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return Loaded(unreadable: true) }
+            return parseClaude(data)
+        }
     }
 
     /// Claude's docs call this format internal, so anything unknown is skipped

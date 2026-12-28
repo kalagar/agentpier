@@ -160,18 +160,20 @@ private struct EditCard: View {
     }
 }
 
-private struct DiffView: View {
+/// `compact`: Figma's smaller lines in a changes tab, without the colours of code.
+struct DiffView: View {
     let diff: FileDiff
     let open: Bool
     let syntax: CodeSyntax?
+    var compact = false
 
     var body: some View {
-        // Figma's 20 points hold two digits.
-        let width = max(20, CGFloat(String(diff.highest).count) * 7.5).zoomed
+        // Figma's 20 points hold two digits. Without numbers, only a gap needs room.
+        let width = max(diff.highest == 0 ? 8 : 20, CGFloat(String(diff.highest).count) * 7.5).zoomed
         // Lazy, because a new file can have thousands of lines.
         LazyVStack(spacing: 0) {
             ForEach(0..<(open ? diff.lines.count : diff.cut), id: \.self) { index in
-                DiffLine(line: diff.lines[index], width: width, syntax: syntax)
+                DiffLine(line: diff.lines[index], width: width, syntax: syntax, compact: compact)
             }
         }
     }
@@ -181,33 +183,42 @@ private struct DiffLine: View {
     let line: FileDiff.Line
     let width: CGFloat
     let syntax: CodeSyntax?
+    let compact: Bool
     /// ponytail: a longer line is cut, such as in a minified file; make it
     /// several texts if somebody has to read one.
     private static let longest = 4000
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text(verbatim: line.kind == .gap ? "⋯" : "\(line.number)")
-                .foregroundStyle(Palette.textMuted)
+            Text(verbatim: line.kind == .gap ? "⋯" : line.number == 0 ? "" : "\(line.number)")
+                .foregroundStyle(compact ? changed.opacity(0.6) : Palette.textMuted)
                 .lineLimit(1)
                 .frame(width: width, alignment: .trailing)
-                .padding(.trailing, Theme.Space.sm)
-                .accessibilityLabel(line.kind == .gap ? "Unchanged lines" : "Line \(line.number)")
+                .padding(.trailing, compact ? Theme.Space.xs : Theme.Space.sm)
+                .accessibilityLabel(line.kind == .gap ? "Unchanged lines" : line.number == 0 ? "" : "Line \(line.number)")
             Text(sign)
                 .foregroundStyle(line.kind == .added ? Palette.success : Palette.error)
-                .frame(width: 16.zoomed, alignment: .leading)
+                .frame(width: compact ? 13.zoomed : 16.zoomed, alignment: .leading)
                 .accessibilityLabel(line.kind == .added ? "Added" : line.kind == .removed ? "Removed" : "")
             Text(text)
                 .lineSpacing(4.zoomed)
-                .foregroundStyle(line.kind == .added ? Palette.textPrimary : line.kind == .removed ? Palette.error : Palette.textSecondary)
+                .foregroundStyle(compact ? changed : line.kind == .added ? Palette.textPrimary : line.kind == .removed ? Palette.error : Palette.textSecondary)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .font(Typeface.path)
-        .frame(minHeight: 19.zoomed)
-        .padding(.horizontal, Theme.Space.sm)
+        .font(compact ? Typeface.key : Typeface.path)
+        .frame(minHeight: compact ? 18.zoomed : 19.zoomed)
+        .padding(.horizontal, compact ? 10.zoomed : Theme.Space.sm)
         .background(line.kind == .added ? Palette.addedTint : line.kind == .removed ? Palette.removedTint : .clear)
+    }
+
+    private var changed: Color {
+        switch line.kind {
+        case .added: Palette.success
+        case .removed: Palette.error
+        case .same, .gap: Palette.textMuted
+        }
     }
 
     private var sign: String {

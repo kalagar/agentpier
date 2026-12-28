@@ -95,7 +95,7 @@ extension SessionHistory {
         let gone = Project(path: "/nonexistent/side", lastOpened: nil, isFavorite: false)
 
         // The row of one chat.
-        let chat = unstarted(in: gone), tabs = (0..<4).map { _ in SideTab(terminalIn: gone) }
+        let chat = unstarted(in: gone), tabs = (0..<4).map { _ in SideTab(in: gone) }
         tabs.forEach(chat.add)
         precondition(tabs[0].shell == nil && chat.sideTab === tabs[3])
 
