@@ -64,3 +64,4 @@ hitl = false
 risk = "high"
 refine = true
 unknown = "Can Claude and Codex answer about a running conversation without adding to it? May a side chat run commands, which the approved /btw story forbids, and does this story replace that one?"
+notes = ["From 7.3: SideTab.contentView reports the keyboard of an AppKit view for ⌘W; SwiftUI content still uses SidePanel.focusedContent."]

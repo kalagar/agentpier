@@ -42,6 +42,9 @@ if (( ! SANDBOX )); then
   fi
   rm -rf "$HOME/Applications/AgentPier.app" "$HOME/.local/bin/agentpier" \
          "$HOME/.config/session-composer" "$HOME/Library/Caches/AgentPier" "$HOME/.cache/agentpier"
+  # Sign-ins and other data of the pages in browser tabs.
+  rm -rf "$HOME"/Library/{WebKit,Caches,HTTPStorages}/net.kalagar.agentpier \
+         "$HOME/Library/HTTPStorages/net.kalagar.agentpier.binarycookies"
   print "  removed AgentPier"
   [[ -n ${CMUX_SURFACE_ID:-} ]] && CMUX_QUIET=1 cmux reload-config >/dev/null 2>&1 || true
 fi
