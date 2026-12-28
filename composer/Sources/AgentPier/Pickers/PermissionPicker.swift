@@ -15,16 +15,17 @@ struct PermissionButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6.zoomed) {
-                Image(systemName: mode.symbol).font(Theme.font(12))
-                Text(mode.title).lineLimit(1)
-                Image(systemName: "chevron.down").font(Theme.font(9, .semibold))
+                if !Theme.isTerminal || mode.isDangerous { Image(systemName: mode.symbol).font(Theme.font(12)) }
+                Text(Theme.isTerminal ? mode.title.lowercased() : mode.title).lineLimit(1)
+                if Theme.isTerminal { Text("▾") } else { Image(systemName: "chevron.down").font(Theme.font(9, .semibold)) }
             }
             .font(Theme.Typeface.secondary)
             .foregroundStyle(color)
-            .padding(.horizontal, 10.zoomed)
-            .frame(height: 28.zoomed)
+            .padding(.horizontal, (Theme.isTerminal ? 4 : 10).zoomed)
+            .frame(height: (Theme.isTerminal ? 24 : 28).zoomed)
             .background(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
-                .fill(isOpen || hovering ? Theme.Palette.hover : .clear))
+                .fill(isOpen || hovering ? Theme.Palette.hover : Theme.isTerminal ? Theme.Palette.elevated : .clear))
+            .terminalBorder()
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

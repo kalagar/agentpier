@@ -57,7 +57,7 @@ struct ChatView: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: Theme.Space.md) {
+                LazyVStack(alignment: .leading, spacing: Theme.isTerminal ? Theme.Space.sm : Theme.Space.md) {
                     ForEach(ChatRow.rows(chat.items)) { shown in
                         row(shown)
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(TranscriptPlace.space)) } action: {
@@ -74,10 +74,10 @@ struct ChatView: View {
                     }
                 }
                 .scrollTargetLayout()
-                .padding(.horizontal, Theme.Space.lg)
-                .padding(.top, Theme.Space.md)
+                .padding(.horizontal, Theme.isTerminal ? Theme.Space.md : Theme.Space.lg)
+                .padding(.top, Theme.isTerminal ? Theme.Space.sm : Theme.Space.md)
                 .padding(.bottom, Theme.Space.lg)
-                .frame(maxWidth: 808.zoomed, alignment: .leading)
+                .frame(maxWidth: Theme.isTerminal ? .infinity : 808.zoomed, alignment: .leading)
                 .frame(maxWidth: .infinity)
                 .coordinateSpace(.named(TranscriptPlace.space))
             }
@@ -115,7 +115,7 @@ struct ChatView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
                 VStack(spacing: Theme.Space.xs) {
                     inputBar
-                    if let mode = chat.permission {
+                    if !Theme.isTerminal, let mode = chat.permission {
                         PermissionButton(mode: mode, isOpen: choosesPermission) { choosesPermission.toggle() }
                             .disabled(chat.ended)
                             // Its icon lies below the edge of the message box; the area to click is larger.
@@ -127,10 +127,10 @@ struct ChatView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { inputHeight = $0 }
             }
-            .padding(.horizontal, Theme.Space.lg)
+            .padding(.horizontal, Theme.isTerminal ? 1 : Theme.Space.lg)
             .padding(.top, Theme.Space.xs)
-            .padding(.bottom, 14.zoomed)
-            .frame(maxWidth: 808.zoomed)
+            .padding(.bottom, Theme.isTerminal ? 1 : 14.zoomed)
+            .frame(maxWidth: Theme.isTerminal ? .infinity : 808.zoomed)
         }
         // The tab's own height, also if the content were higher.
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .bottom)
@@ -277,15 +277,18 @@ struct ChatView: View {
     private var inputBar: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
             AttachmentList(attachments: $attachments)
+            if Theme.isTerminal { terminalBar }
             messageLine
                 // Figma's height of the box, where the window has room for it.
-                .frame(minHeight: height > 480.zoomed ? 42.zoomed : 0, alignment: .top)
-            footer
+                .frame(minHeight: height > 480.zoomed && !Theme.isTerminal ? 42.zoomed : 0, alignment: .top)
+            if !Theme.isTerminal { footer }
         }
         .padding(Theme.Space.sm)
-        .background(Palette.composerBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.composer))
+        .background(Theme.isTerminal ? Palette.sidebarBackground : Palette.composerBackground,
+                    in: RoundedRectangle(cornerRadius: Theme.Radius.composer))
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.composer)
-            .stroke(agent.accent.opacity(dropTargeted ? 0.8 : Theme.Tint.composerBorder), lineWidth: dropTargeted ? 1.5 : 1))
+            .stroke(agent.accent.opacity(dropTargeted ? 0.8 : Theme.isTerminal ? 0 : Theme.Tint.composerBorder), lineWidth: dropTargeted ? 1.5 : 1))
+        .overlay(alignment: .top) { if Theme.isTerminal { Hairline(.horizontal) } }
         .overlay { if dropTargeted { DropHint(text: "Drop files to attach them", icon: "paperclip", accent: agent.accent) } }
         .dropsFiles(active && !chat.ended, targeted: $dropTargeted, onAttach)
     }
@@ -294,6 +297,7 @@ struct ChatView: View {
         HStack(alignment: .top, spacing: Theme.Space.xs) {
             if Theme.isTerminal { PromptMark() }
             editor
+            if Theme.isTerminal { sendButton }
         }
     }
 
@@ -343,33 +347,72 @@ struct ChatView: View {
                 .buttonStyle(BoxButtonStyle())
                 .disabled(chat.ended)
                 .help("Dictate")
-                if chat.busy {
-                    Button("Stop", systemImage: "stop.fill", action: chat.interrupt)
-                        .buttonStyle(BoxButtonStyle(tint: Palette.textPrimary, fill: Palette.popoverBackground))
-                        .help("Stop")
-                } else {
-                    let ready = !chat.ended && !empty
-                    Button(action: send) {
-                        if Theme.isTerminal {
-                            Text("[ send ↩ ]").font(Theme.Typeface.controlSemibold).accessibilityLabel("Send")
-                        } else {
-                            Label("Send", systemImage: "arrow.up")
-                        }
-                    }
-                        .buttonStyle(BoxButtonStyle(tint: ready ? agent.onAccent : Palette.textMuted,
-                                                    fill: ready ? agent.accent : Palette.popoverBackground,
-                                                    wide: Theme.isTerminal))
-                        .disabled(!ready)
-                        .help("Send (↩)")
-                }
+                sendButton
             }
         }
         .labelStyle(.iconOnly)
     }
 
+    @ViewBuilder private var sendButton: some View {
+        if chat.busy {
+            Button("Stop", systemImage: "stop.fill", action: chat.interrupt)
+                .buttonStyle(BoxButtonStyle(tint: Palette.textPrimary, fill: Palette.popoverBackground))
+                .labelStyle(.iconOnly)
+                .help("Stop")
+        } else {
+            let ready = !chat.ended && !empty
+            Button(action: send) {
+                if Theme.isTerminal {
+                    Text("[ send ↩ ]").font(Theme.Typeface.controlSemibold).accessibilityLabel("Send")
+                } else {
+                    Label("Send", systemImage: "arrow.up")
+                }
+            }
+                .buttonStyle(BoxButtonStyle(tint: ready || Theme.isTerminal ? agent.onAccent : Palette.textMuted,
+                                            fill: ready || Theme.isTerminal ? agent.accent : Palette.popoverBackground,
+                                            wide: Theme.isTerminal, size: Theme.isTerminal ? 32 : 28,
+                                            dims: !Theme.isTerminal))
+                .disabled(!ready)
+                .help("Send (↩)")
+        }
+    }
+
+    /// Terminal's row above the text: the folder, then what the chat runs with.
+    private var terminalBar: some View {
+        HStack(spacing: 4.zoomed) {
+            Text((directory as NSString).abbreviatingWithTildeInPath)
+                .font(Theme.Typeface.secondary.weight(.bold))
+                .foregroundStyle(Palette.focus)
+                .lineLimit(1)
+                .truncationMode(.head)
+                .padding(.horizontal, 4.zoomed)
+                .frame(height: 24.zoomed)
+                .background(Palette.borderStrong)
+            Spacer(minLength: 0)
+            Button("Attach files", systemImage: "paperclip") { Attachment.choose(in: directory, onAttach, done: takeFocus) }
+                .help("Attach files")
+            Button("Dictate", systemImage: "mic") {
+                NSApp.sendAction(Selector(("startDictation:")), to: nil, from: nil)
+            }
+            .help("Dictate")
+            ViewThatFits(in: .horizontal) {
+                chips(choices)
+                chips(Array(choices.prefix(1)))
+                chips([])
+                Color.clear.frame(width: 0, height: 0)
+            }
+            if let mode = chat.permission {
+                PermissionButton(mode: mode, isOpen: choosesPermission) { choosesPermission.toggle() }
+            }
+        }
+        .buttonStyle(BoxButtonStyle(size: 24))
+        .labelStyle(.iconOnly)
+        .disabled(chat.ended)
+    }
+
     /// What this chat runs with. It is set before the first message.
     private func chips(_ choices: [String]) -> some View {
-        HStack(spacing: 6.zoomed) {
+        HStack(spacing: (Theme.isTerminal ? 4 : 6).zoomed) {
             InfoChip(text: agent.label) { BrandGlyph(mark: agent.mark, color: agent.accent, size: 14) }
             ForEach(Array(choices.enumerated()), id: \.offset) { _, text in InfoChip(text: text) { EmptyView() } }
         }
@@ -423,15 +466,18 @@ struct MessageBubble<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xs) { content }
-            .font(Theme.Typeface.body)
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.xs) {
+            if Theme.isTerminal { PromptMark() }
+            VStack(alignment: .leading, spacing: Theme.Space.xs) { content }
+        }
+            .font(Theme.isTerminal ? Theme.Typeface.body.weight(.bold) : Theme.Typeface.body)
             // Lines of 22 points, and the border outside the padding.
             .lineSpacing(5.zoomed)
-            .padding(.horizontal, 17.zoomed)
-            .padding(.vertical, 13.5.zoomed)
-            .background(Palette.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.popover))
-            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.popover).strokeBorder(Palette.border))
-            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.horizontal, Theme.isTerminal ? 0 : 17.zoomed)
+            .padding(.vertical, Theme.isTerminal ? 0 : 13.5.zoomed)
+            .background(Theme.isTerminal ? .clear : Palette.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.popover))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.popover).strokeBorder(Theme.isTerminal ? .clear : Palette.border))
+            .frame(maxWidth: .infinity, alignment: Theme.isTerminal ? .leading : .trailing)
     }
 }
 
@@ -441,6 +487,9 @@ struct BoxButtonStyle: ButtonStyle {
     var fill = Color.clear
     /// For a label of words instead of an icon.
     var wide = false
+    var size: CGFloat = 28
+    /// Fades while it does nothing.
+    var dims = true
     @State private var hovering = false
     @Environment(\.isEnabled) private var enabled
 
@@ -451,11 +500,11 @@ struct BoxButtonStyle: ButtonStyle {
             .foregroundStyle(tint)
             .fixedSize()
             .padding(.horizontal, wide ? Theme.Space.xs : 0)
-            .frame(width: wide ? nil : 28.zoomed, height: 28.zoomed)
+            .frame(width: wide ? nil : size.zoomed, height: size.zoomed)
             .background(fill == .clear && hovering && enabled ? Palette.hover : fill, in: shape)
             .contentShape(shape)
             .terminalBorder()
-            .opacity(configuration.isPressed ? 0.7 : enabled ? 1 : 0.5)
+            .opacity(configuration.isPressed ? 0.7 : enabled || !dims ? 1 : 0.5)
             .onHover { hovering = $0 }
     }
 }
@@ -468,13 +517,16 @@ private struct InfoChip<Icon: View>: View {
     var body: some View {
         HStack(spacing: 6.zoomed) {
             icon
-            Text(text).font(Theme.Typeface.secondary.weight(.medium)).foregroundStyle(Palette.textPrimary)
+            Text(Theme.isTerminal ? text.lowercased() : text)
+                .font(Theme.isTerminal ? Theme.Typeface.secondary : Theme.Typeface.secondary.weight(.medium))
+                .foregroundStyle(Palette.textPrimary)
+                .accessibilityLabel(text)
         }
         .lineLimit(1)
         .fixedSize()
-        .padding(.horizontal, 10.zoomed)
-        .frame(height: 28.zoomed)
-        .background(Palette.popoverBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+        .padding(.horizontal, (Theme.isTerminal ? 4 : 10).zoomed)
+        .frame(height: (Theme.isTerminal ? 24 : 28).zoomed)
+        .background(Theme.isTerminal ? Palette.elevated : Palette.popoverBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Palette.border))
     }
 }

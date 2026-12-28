@@ -27,9 +27,10 @@ struct WorkspaceView: View {
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
             VStack(spacing: 0) {
-                newChatButton
-                searchButton
-                projectsHeader
+                // Terminal opens a chat with the "+" after the tabs.
+                if !Theme.isTerminal { newChatButton }
+                if Theme.isTerminal { terminalSearch } else { searchButton }
+                if !Theme.isTerminal { projectsHeader }
                 List(selection: Binding(get: { store.selectedPath },
                                         set: { if let path = $0 { store.select(path: path) } })) {
                     ForEach(store.projects) { project in
@@ -39,7 +40,7 @@ struct WorkspaceView: View {
                             .contextMenu { Button("Remove Project…") { onRemoveProject(project) } }
                             .listRowBackground(RoundedRectangle(cornerRadius: Theme.Radius.row)
                                 .fill(project.path == store.selectedPath ? Theme.Palette.selection : .clear)
-                                .padding(.horizontal, 10)
+                                .padding(.horizontal, Theme.isTerminal ? 0 : 10)
                                 .background(NoSystemSelection()))
                         if project.path == store.selectedPath {
                             pastList(in: project, compact: true).selectionDisabled()
@@ -60,8 +61,9 @@ struct WorkspaceView: View {
                     listFocused = true
                     return .handled
                 }
-                settingsButton
+                if Theme.isTerminal { terminalSettings } else { settingsButton }
             }
+            .modifier(PaneFrame(title: "projects"))
             .zoomedDefaults()
             .background(Theme.Palette.sidebarBackground)
             .toolbar(removing: .sidebarToggle)
@@ -72,6 +74,8 @@ struct WorkspaceView: View {
                 VStack(spacing: 0) {
                     header
                     tabContent
+                        .modifier(PaneFrame(title: chatTitle, colour: store.selected?.accent ?? Theme.Palette.accountOrange,
+                                            fill: Theme.Palette.windowBackground))
                 }
                 .opacity(panel.maximized ? 0 : 1)
                 .allowsHitTesting(!panel.maximized)
@@ -107,6 +111,55 @@ struct WorkspaceView: View {
         .onChange(of: store.selectedPath, initial: true) { past.refresh(store.selectedProject) }
         // With less, the sidebar and the side panel would run out of the window.
         .frame(minWidth: panel.shown ? 900 : 640, minHeight: 540)
+    }
+
+    private var chatTitle: String {
+        guard let chat = store.selected else { return "agentpier" }
+        return "\(chat.agent.provider == .codex ? "codex" : "claude") · \(chat.isNew ? "new-chat" : chat.title)"
+    }
+
+    /// Terminal's "/ search" row.
+    private var terminalSearch: some View {
+        HStack(spacing: 0) {
+            Button { onSearch(nil) } label: {
+                HStack {
+                    Text("/ search")
+                    Spacer(minLength: 0)
+                    Text("⌘K").accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .help("Search tabs, past conversations, projects and actions (⌘K)")
+            .accessibilityLabel("Search")
+            Button("Add Project", systemImage: "folder.badge.plus", action: onAddProject)
+                .labelStyle(.iconOnly)
+                .padding(.leading, 8.zoomed)
+                .help("Add a project folder (⌘O)")
+        }
+        .buttonStyle(.plain)
+        .font(Theme.Typeface.secondary)
+        .foregroundStyle(Theme.Palette.textMuted)
+        .padding(.horizontal, 12.zoomed)
+        .frame(height: 34.zoomed)
+        .overlay(alignment: .bottom) { Hairline(.horizontal) }
+    }
+
+    private var terminalSettings: some View {
+        Button(action: onSettings) {
+            HStack {
+                Text("⚙ settings").foregroundStyle(Theme.Palette.textSecondary)
+                Spacer(minLength: 0)
+                Text("⌘,").foregroundStyle(Theme.Palette.textMuted).accessibilityHidden(true)
+            }
+            .font(Theme.Typeface.secondary)
+            .padding(.horizontal, 12.zoomed)
+            .frame(height: 34.zoomed)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .top) { Hairline(.horizontal) }
+        .accessibilityLabel("Settings")
+        .help("Settings (⌘,)")
     }
 
     private var sidePanel: some View {
@@ -303,16 +356,35 @@ private struct ProjectItem: View {
     let open: Bool
 
     var body: some View {
-        HStack(spacing: Theme.Space.itemGap) {
-            if Theme.isTerminal && !missing {
-                // The selected project is the open branch.
-                Text(open ? "▾" : "▸").font(Theme.Typeface.standard).foregroundStyle(Theme.Palette.textSecondary)
-                    .accessibilityHidden(true)
-            } else {
-                Image(systemName: missing ? "questionmark.folder" : "folder")
-                    .font(Theme.Typeface.standard)
-                    .foregroundStyle(Theme.Palette.textSecondary)
+        if Theme.isTerminal { terminal } else { standard }
+    }
+
+    /// "▾ name" with its state at the right edge.
+    private var terminal: some View {
+        HStack(spacing: Theme.Space.xs) {
+            Text("\(open ? "▾" : "▸") \(project.name)")
+                .fontWeight(open ? .bold : .regular)
+                .foregroundStyle(open ? Theme.Palette.textPrimary : Theme.Palette.textSecondary)
+                .lineLimit(1)
+                .accessibilityLabel(project.name)
+            Spacer(minLength: 0)
+            if missing {
+                Text("? not found").foregroundStyle(Theme.Palette.warning).accessibilityLabel("Folder not found")
+            } else if let state {
+                StateLabel(state: state).fixedSize()
             }
+        }
+        .font(Theme.Typeface.secondary)
+        .frame(minHeight: 26.zoomed - 8)
+        .help(missing ? project.missingText : project.abbreviatedPath)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var standard: some View {
+        HStack(spacing: Theme.Space.itemGap) {
+            Image(systemName: missing ? "questionmark.folder" : "folder")
+                .font(Theme.Typeface.standard)
+                .foregroundStyle(Theme.Palette.textSecondary)
             VStack(alignment: .leading, spacing: 1.zoomed) {
                 Text(project.name).font(Theme.Typeface.standard).lineLimit(1).foregroundStyle(Theme.Palette.textPrimary)
                 Group {
@@ -337,6 +409,8 @@ struct TabRow: View {
     let onNewSession: () -> Void
     let onClose: (Session) -> Void
     @State private var width: CGFloat = 0
+    /// Of the tabs together.
+    @State private var used: CGFloat = 0
 
     /// Equal widths that fill the strip, until the tabs would get too narrow and the strip scrolls.
     static func tabWidth(strip: CGFloat, count: Int) -> CGFloat {
@@ -353,25 +427,28 @@ struct TabRow: View {
                         ForEach(Array(tabs.enumerated()), id: \.element.id) { index, session in
                             TabBox(number: index + 1, session: session, state: store.state(of: session), selected: session.id == store.selected?.id,
                                    onSelect: { store.select(session) }, onClose: { onClose(session) })
-                                .frame(width: Self.tabWidth(strip: width, count: tabs.count))
+                                .frame(width: Theme.isTerminal ? nil : Self.tabWidth(strip: width, count: tabs.count))
                                 .id(session.id)
                         }
                     }
                     .frame(maxHeight: .infinity)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { used = $0 }
                 }
                 .scrollIndicators(.never)
+                .frame(maxWidth: Theme.isTerminal ? used : nil)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
                 .onChange(of: [store.selected?.id.uuidString, "\(width) \(Zoom.shared.percent) \(Theme.Space.tabGap)"], initial: true) {
                     // Once the new tab has its place.
                     DispatchQueue.main.async { if let id = store.selected?.id { proxy.scrollTo(id) } }
                 }
             }
-            .padding(.leading, Theme.Space.sm)
+            .padding(.leading, Theme.isTerminal ? 0 : Theme.Space.sm)
             Button("New Tab", systemImage: "plus", action: onNewSession)
                 .labelStyle(.iconOnly)
                 .buttonStyle(IconButtonStyle(tint: Theme.Palette.textSecondary))
                 .padding(.horizontal, Theme.Space.xs)
                 .help("New chat (⌘N)")
+            if Theme.isTerminal { Spacer(minLength: 0) }
         }
         .frame(height: WindowHeader.height)
     }
@@ -397,14 +474,52 @@ struct TabBox: View {
     }
 
     var body: some View {
+        if Theme.isTerminal { terminal } else { standard }
+    }
+
+    /// Terminal's "1 ✱ title !": as wide as its text, filled when selected.
+    private var terminal: some View {
+        let ink = selected ? session.agent.onAccent : Theme.Palette.textSecondary
+        let mark = Text(state.symbol).foregroundStyle(selected ? ink
+            : state == .finished ? Theme.Palette.success : state == .working ? Theme.Palette.focus : statusColour)
+        return HStack(spacing: 8.zoomed) {
+            Button(action: onSelect) {
+                HStack(spacing: 0) {
+                    Text("\(number) \(session.agent.provider == .codex ? "❯" : "✱") ")
+                    Text(session.title).lineLimit(1).truncationMode(.tail).frame(maxWidth: 180.zoomed).fixedSize(horizontal: true, vertical: false)
+                    if state != .idle { Text(" "); mark }
+                }
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+            }
+            .help("\(session.title)\n\(session.agent.label) · \(session.choices)")
+            .accessibilityLabel("Tab \(number), \(Self.spokenLabel(session, state))")
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            // Figma has no close mark; it shows under the pointer.
+            if hovered {
+                Button(action: onClose) { Image(systemName: "xmark").font(Theme.font(10)) }
+                    .accessibilityLabel("Close Tab")
+                    .help(selected ? "Close Tab (⌘W)" : "Close Tab")
+            }
+        }
+        .buttonStyle(.plain)
+        .font(selected ? Theme.Typeface.secondary.weight(.bold) : Theme.Typeface.secondary)
+        .foregroundStyle(ink)
+        .padding(.horizontal, 12.zoomed)
+        .frame(height: WindowHeader.height - 1)
+        .background(selected ? session.accent : hovered ? Theme.Palette.hover : Theme.Palette.sidebarBackground)
+        .overlay(alignment: .trailing) { Hairline(.vertical) }
+        .overlay(MiddleClick(action: onClose))
+        .onHover { hovered = $0 }
+        .accessibilityAction(named: "Close Tab", onClose)
+        .contextMenu { Button("Close Tab", action: onClose) }
+    }
+
+    private var standard: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.control)
-        HStack(spacing: 0) {
+        return HStack(spacing: 0) {
             Button(action: onSelect) {
                 HStack(spacing: Theme.Space.itemGap) {
-                    if Theme.isTerminal {
-                        Text("\(number)").font(Theme.Typeface.secondary).fixedSize()
-                            .foregroundStyle(selected ? Theme.Palette.accountOrange : Theme.Palette.textSecondary)
-                    }
                     icon.frame(width: 14.zoomed, height: 14.zoomed)
                     content
                 }
@@ -414,7 +529,7 @@ struct TabBox: View {
                 .contentShape(Rectangle())
             }
             .help("\(session.title)\n\(session.agent.label) · \(session.choices)")
-            .accessibilityLabel(Theme.isTerminal ? "Tab \(number), \(Self.spokenLabel(session, state))" : Self.spokenLabel(session, state))
+            .accessibilityLabel(Self.spokenLabel(session, state))
             .accessibilityAddTraits(selected ? .isSelected : [])
             Button(action: onClose) {
                 Image(systemName: "xmark")
@@ -460,13 +575,7 @@ struct TabBox: View {
 
     @ViewBuilder
     private func status(word: Bool) -> some View {
-        if Theme.isTerminal {
-            Text(state.symbol)
-                .font(Theme.Typeface.controlSemibold)
-                .foregroundStyle(state == .finished ? Theme.Palette.success : statusColour)
-                .fixedSize()
-                .accessibilityLabel(state.rawValue)
-        } else if !session.isNew, state != .idle {
+        if !session.isNew, state != .idle {
             HStack(spacing: 6.zoomed) {
                 StateIcon(state: state)
                     .foregroundStyle(state == .finished ? Theme.Palette.success : statusColour)

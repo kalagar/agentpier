@@ -73,7 +73,67 @@ struct SettingsView: View {
         }
     }
 
-    private var accounts: some View {
+    @ViewBuilder private var accounts: some View {
+        if Theme.isTerminal {
+            VStack(spacing: 12.zoomed) { ForEach(AgentID.allCases) { block($0) } }
+        } else {
+            standardAccounts
+        }
+    }
+
+    /// Terminal's "[accounts.name]" block.
+    private func block(_ agent: AgentID) -> some View {
+        let status = auth.statuses[agent]
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: Theme.Space.xs) {
+                Text("\(agent.provider == .codex ? "❯" : "✱")").foregroundStyle(agent.accent).accessibilityHidden(true)
+                Text("[\(agent.label)]").fontWeight(.bold).foregroundStyle(Theme.Palette.codeKeyword).lineLimit(1)
+                Spacer(minLength: 0)
+                if let status {
+                    Button(status.loggedIn ? "sign out" : "sign in") {
+                        if status.loggedIn { confirmSignOut = agent } else { onSignIn(agent) }
+                    }
+                    .buttonStyle(AccountButtonStyle(agent: agent, secondary: true, height: 26))
+                } else {
+                    ProgressView().controlSize(.small).zoomedControl()
+                }
+            }
+            .padding(.horizontal, 12.zoomed)
+            .frame(height: 44.zoomed)
+            .background(Theme.Palette.elevated)
+            Hairline(.horizontal)
+            VStack(alignment: .leading, spacing: 10.zoomed) {
+                if let status {
+                    field("status") {
+                        Text(status.loggedIn ? "● signed in" : "○ signed out")
+                            .foregroundStyle(status.loggedIn ? Theme.Palette.success : Theme.Palette.textMuted)
+                        if !status.detail.isEmpty, status.detail != "Not signed in" {
+                            Text(status.detail).foregroundStyle(Theme.Palette.textPrimary).lineLimit(1).help(status.detail)
+                        }
+                    }
+                }
+                field("colour") { colourButton(agent) }
+                if status?.loggedIn == true {
+                    AccountUsage(state: auth.usage[agent]?.state ?? .loading, accent: agent.accent)
+                }
+            }
+            .padding(12.zoomed)
+        }
+        .font(Theme.Typeface.control)
+        .background(Theme.Palette.sidebarBackground)
+        .overlay(Rectangle().strokeBorder(Theme.Palette.border))
+    }
+
+    private func field(_ name: String, @ViewBuilder value: () -> some View) -> some View {
+        HStack(spacing: Theme.Space.xs) {
+            Text(name).foregroundStyle(Theme.Palette.focus).frame(width: 140.zoomed, alignment: .leading)
+            Text("=").foregroundStyle(Theme.Palette.textMuted).accessibilityHidden(true)
+            value()
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var standardAccounts: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.corner(10), style: .continuous)
         return VStack(spacing: 0) {
             ForEach(AgentID.allCases) { agent in
@@ -93,7 +153,6 @@ struct SettingsView: View {
                         .padding(.vertical, signedIn ? 0 : Theme.Space.sm)
                     }
                     if signedIn {
-                        if Theme.isTerminal { Hairline(.horizontal) }
                         // Below the name, beside the logo.
                         AccountUsage(state: auth.usage[agent]?.state ?? .loading, accent: agent.accent)
                             .padding(.leading, 46.zoomed)
@@ -123,13 +182,11 @@ struct SettingsView: View {
 
     @ViewBuilder private func controls(_ agent: AgentID) -> some View {
         HStack(spacing: 6.zoomed) {
-            if Theme.isTerminal { fieldLabel("colour =") }
             colourButton(agent)
         }
         .fixedSize()
         if let status = auth.statuses[agent] {
             HStack(spacing: 6.zoomed) {
-                if Theme.isTerminal { fieldLabel("status =") }
                 HStack(spacing: 6.zoomed) {
                     Image(systemName: status.loggedIn ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(status.loggedIn ? Theme.Palette.success : Theme.Palette.textMuted)
@@ -148,11 +205,6 @@ struct SettingsView: View {
         } else {
             ProgressView().controlSize(.small).zoomedControl().frame(width: 178.zoomed)
         }
-    }
-
-    private func fieldLabel(_ text: String) -> some View {
-        Text(text).font(Theme.Typeface.secondary).foregroundStyle(Theme.Palette.focus)
-            .accessibilityHidden(true)
     }
 
     // MARK: Colour

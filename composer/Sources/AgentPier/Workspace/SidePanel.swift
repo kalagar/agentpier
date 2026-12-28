@@ -218,11 +218,34 @@ struct SidePanelView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // Terminal's tabs are inside the pane, below the window's header row.
+            if Theme.isTerminal { Color.clear.modifier(WindowHeader()) }
+            panes.modifier(PaneFrame(title: store.selected?.sideTab?.name.lowercased() ?? "side panel"))
+        }
+        .background(Theme.isTerminal ? Theme.Palette.sidebarBackground : Theme.Palette.windowBackground)
+        .overlay {
+            if menuShown {
+                ZStack(alignment: .topTrailing) {
+                    Color.black.opacity(0.001)
+                        .contentShape(Rectangle())
+                        .onTapGesture { menuShown = false }
+                        .accessibilityHidden(true)
+                    SideTabMenu(panel: panel, chat: store.selected, onOpen: onOpen) { menuShown = false }
+                        .padding(.top, Theme.isTerminal ? WindowHeader.height + 46.zoomed : WindowHeader.height)
+                        .padding(.horizontal, 10.zoomed)
+                }
+            }
+        }
+        .onChange(of: store.selected?.id) { menuShown = false }
+    }
+
+    private var panes: some View {
+        VStack(spacing: 0) {
             SideTabRow(
                 panel: panel, chat: store.selected, canOpen: store.selectedProject != nil,
                 menuShown: $menuShown, onMaximize: maximize, onClose: onClose)
-                .padding(.leading, besideButtons ? WindowHeader.buttonsWidth : 0)
-                .modifier(WindowHeader())
+                .padding(.leading, besideButtons && !Theme.isTerminal ? WindowHeader.buttonsWidth : 0)
+                .modifier(SideTabStrip())
             if store.selectedProject == nil {
                 EmptyState(
                     title: "No project", icon: "folder",
@@ -257,26 +280,22 @@ struct SidePanelView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .background(Theme.Palette.windowBackground)
-        .overlay {
-            if menuShown {
-                ZStack(alignment: .topTrailing) {
-                    Color.black.opacity(0.001)
-                        .contentShape(Rectangle())
-                        .onTapGesture { menuShown = false }
-                        .accessibilityHidden(true)
-                    SideTabMenu(panel: panel, chat: store.selected, onOpen: onOpen) { menuShown = false }
-                        .padding(.top, WindowHeader.height)
-                        .padding(.horizontal, 10.zoomed)
-                }
-            }
-        }
-        .onChange(of: store.selected?.id) { menuShown = false }
     }
 
     private func maximize() {
         store.onLeave?() // Or typing would go on in the hidden chat.
         panel.toggleMaximized(beside: store.selected)
+    }
+}
+
+/// The window's header row, or in Terminal a plain row inside the pane.
+private struct SideTabStrip: ViewModifier {
+    func body(content: Content) -> some View {
+        if Theme.isTerminal {
+            content.frame(height: 34.zoomed).overlay(alignment: .bottom) { Hairline(.horizontal) }
+        } else {
+            content.modifier(WindowHeader())
+        }
     }
 }
 
@@ -376,8 +395,9 @@ private struct SideTabRow: View {
     }
 
     private func fade(from start: UnitPoint, to end: UnitPoint) -> some View {
-        LinearGradient(
-            colors: [Theme.Palette.windowBackground.opacity(0), Theme.Palette.windowBackground],
+        let background = Theme.isTerminal ? Theme.Palette.sidebarBackground : Theme.Palette.windowBackground
+        return LinearGradient(
+            colors: [background.opacity(0), background],
             startPoint: start, endPoint: end
         )
         .frame(width: 32.zoomed)
@@ -412,14 +432,17 @@ private struct SideTabBox: View {
         HStack(spacing: 6.zoomed) {
             Button(action: onSelect) {
                 HStack(spacing: 6.zoomed) {
-                    Image(systemName: tab.kind.icon).font(Theme.font(12)).foregroundStyle(
-                        Theme.Palette.textSecondary)
-                    ShortName(text: tab.name)
+                    if !Theme.isTerminal {
+                        Image(systemName: tab.kind.icon).font(Theme.font(12)).foregroundStyle(
+                            Theme.Palette.textSecondary)
+                    }
+                    ShortName(text: Theme.isTerminal ? tab.name.lowercased() : tab.name, bold: Theme.isTerminal && selected)
                         .foregroundStyle(
-                            active ? Theme.Palette.textPrimary : Theme.Palette.textSecondary)
+                            active ? Theme.Palette.textPrimary
+                                : Theme.isTerminal ? Theme.Palette.textMuted : Theme.Palette.textSecondary)
                 }
-                .padding(.leading, 10.zoomed)
-                .padding(.trailing, active ? 0 : 10.zoomed)
+                .padding(.leading, (Theme.isTerminal ? 4 : 10).zoomed)
+                .padding(.trailing, active ? 0 : (Theme.isTerminal ? 4 : 10).zoomed)
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
             }
@@ -458,9 +481,11 @@ private struct SideTabBox: View {
 /// As wide as the name, up to 110 points, where its end is cut.
 private struct ShortName: View {
     let text: String
+    var bold = false
 
     var body: some View {
-        let name = Text(text).font(Theme.Typeface.secondary.weight(.medium)).lineLimit(1)
+        let weight: Font.Weight = bold ? .bold : Theme.isTerminal ? .regular : .medium
+        let name = Text(text).font(Theme.Typeface.secondary.weight(weight)).lineLimit(1)
         ViewThatFits(in: .horizontal) {
             name.fixedSize()
             name

@@ -53,8 +53,8 @@ enum Theme {
         static let warning = Color(hex: 0xE5C890)
         static let error = Color(hex: 0xED8796)
         /// Behind the changed lines of a file.
-        static let addedTint = success.opacity(0.08)
-        static let removedTint = error.opacity(0.08)
+        static var addedTint: Color { isTerminal ? Color(hex: 0x1B2B22) : success.opacity(0.08) }
+        static var removedTint: Color { isTerminal ? Color(hex: 0x2D1B22) : error.opacity(0.08) }
         /// Links.
         static let focus = Color(hex: 0x8FB4FF)
         /// Other colours in code are `success`, `warning` and `focus`.
@@ -87,7 +87,7 @@ enum Theme {
 
     /// 4-point spacing scale.
     enum Space {
-        static var tabGap: CGFloat { isTerminal ? 2.zoomed : xxs }
+        static var tabGap: CGFloat { isTerminal ? 0 : xxs }
         static var itemGap: CGFloat { isTerminal ? 4.zoomed : xs }
         static var xxs: CGFloat { 4.zoomed }
         static var xs: CGFloat { 8.zoomed }

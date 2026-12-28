@@ -14,11 +14,11 @@ struct ChipButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Theme.Typeface.bodyMedium)
+            .font(Theme.isTerminal ? Theme.Typeface.secondary : Theme.Typeface.bodyMedium)
             // On the stronger tint, the accent would be hard to read.
-            .foregroundStyle(isActive || hovering ? Theme.Palette.textPrimary : accent ?? Theme.Palette.textPrimary)
-            .padding(.horizontal, 13.zoomed)
-            .frame(height: 34.zoomed)
+            .foregroundStyle(isActive || hovering || Theme.isTerminal ? Theme.Palette.textPrimary : accent ?? Theme.Palette.textPrimary)
+            .padding(.horizontal, (Theme.isTerminal ? 4 : 13).zoomed)
+            .frame(height: (Theme.isTerminal ? 24 : 34).zoomed)
             .background(
                 RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
                     .fill(fill)
@@ -41,6 +41,37 @@ extension View {
     /// Terminal's square border around a control that has none in Default.
     @ViewBuilder func terminalBorder() -> some View {
         if Theme.isTerminal { overlay(Rectangle().strokeBorder(Theme.Palette.borderStrong)) } else { self }
+    }
+}
+
+/// Terminal's "Sidebar" and "Main Content": a hairline box with its name on the
+/// top edge. Always applied, so a theme switch keeps the content's state.
+struct PaneFrame: ViewModifier {
+    let title: String
+    var colour: Color?
+    var fill = Theme.Palette.sidebarBackground
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if Theme.isTerminal { Rectangle().strokeBorder(colour ?? Theme.Palette.border).allowsHitTesting(false) }
+            }
+            .overlay(alignment: .topLeading) {
+                if Theme.isTerminal {
+                    Text("─ \(title) ─")
+                        .font(colour == nil ? Theme.Typeface.secondary : Theme.Typeface.secondary.weight(.bold))
+                        .foregroundStyle(colour ?? Theme.Palette.textSecondary)
+                        .lineLimit(1)
+                        .padding(.horizontal, 4.zoomed)
+                        .background(fill)
+                        .padding(.leading, 8.zoomed)
+                        // Half above the border.
+                        .offset(y: -9.zoomed)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.top, Theme.isTerminal ? 12.zoomed : 0)
     }
 }
 
@@ -104,7 +135,7 @@ struct WindowHeader: ViewModifier {
         content
             .frame(maxWidth: .infinity)
             .frame(height: Self.height)
-            .background { Theme.Palette.windowBackground.gesture(WindowDragGesture()) }
+            .background { (Theme.isTerminal ? Theme.Palette.sidebarBackground : Theme.Palette.windowBackground).gesture(WindowDragGesture()) }
             .overlay(alignment: .bottom) { Hairline(.horizontal) }
     }
 }
@@ -172,6 +203,36 @@ struct PickerRowView<Leading: View, Trailing: View>: View {
     private func ink(_ color: Color) -> Color { inverted ? Theme.Palette.onAccent : color }
 
     var body: some View {
+        if Theme.isTerminal { line } else { standard }
+    }
+
+    private var line: some View {
+        HStack(spacing: 8.zoomed) {
+            Text("✓").foregroundStyle(ink(Theme.Palette.success)).opacity(isSelected ? 1 : 0).frame(width: 12.zoomed)
+            Text(title).fontWeight(.bold)
+                .foregroundStyle(ink(isEnabled ? titleColor ?? Theme.Palette.textPrimary : Theme.Palette.textMuted))
+                .lineLimit(1)
+                .frame(minWidth: 64.zoomed, alignment: .leading)
+                .layoutPriority(1)
+            Text(subtitle ?? "").foregroundStyle(ink(Theme.Palette.textSecondary)).lineLimit(1)
+            Spacer(minLength: 0)
+            if let tag { Text(tag).foregroundStyle(ink(tagColor)).fixedSize() }
+            trailing().darkPatch(inverted)
+        }
+        .font(Theme.Typeface.secondary)
+        .padding(.horizontal, 8.zoomed)
+        .frame(height: 26.zoomed)
+        .background(inverted ? Theme.Palette.textPrimary : .clear)
+        .overlay {
+            if isHighlighted && !inverted { Rectangle().strokeBorder(Theme.Palette.textPrimary) }
+        }
+        .contentShape(Rectangle())
+        .help(subtitle ?? "")
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private var standard: some View {
         HStack(spacing: 10.zoomed) {
             leading().darkPatch(inverted)
             VStack(alignment: .leading, spacing: 2.zoomed) {
@@ -208,9 +269,6 @@ struct PickerRowView<Leading: View, Trailing: View>: View {
         .padding(.vertical, (subtitle == nil ? 7 : 6).zoomed)
         .background(RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous)
             .fill(inverted ? Theme.Palette.textPrimary : isHighlighted ? Theme.Palette.rowHighlight : .clear))
-        .overlay {
-            if isHighlighted && Theme.isTerminal && !inverted { Rectangle().strokeBorder(Theme.Palette.textPrimary) }
-        }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)

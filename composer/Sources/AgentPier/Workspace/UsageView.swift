@@ -298,6 +298,11 @@ struct AccountUsage: View {
                 Image(systemName: "info.circle").accessibilityHidden(true)
             }
             .help(reason)
+        case .loaded(let usage) where Theme.isTerminal:
+            // One line each: "limit = ▰▰▱▱ 31% # resets …".
+            VStack(alignment: .leading, spacing: 10.zoomed) {
+                ForEach(usage.limits.indices, id: \.self) { line(usage.limits[$0]) }
+            }
         case .loaded(let usage):
             // One column where two would cut the texts.
             ViewThatFits(in: .horizontal) {
@@ -305,6 +310,22 @@ struct AccountUsage: View {
                 rows(usage.limits, columns: 1)
             }
         }
+    }
+
+    private func line(_ limit: Usage.Limit) -> some View {
+        let high = limit.level != .normal
+        let filled = min(max(Int((Double(limit.percent) / 10).rounded()), 0), 10)
+        return HStack(spacing: Theme.Space.xs) {
+            Text(limit.title).foregroundStyle(Palette.focus).lineLimit(1).frame(width: 140.zoomed, alignment: .leading)
+            Text("=").foregroundStyle(Palette.textMuted).accessibilityHidden(true)
+            Text("\(Text(String(repeating: "▰", count: filled)).foregroundStyle(high ? Palette.warning : accent))\(Text(String(repeating: "▱", count: 10 - filled)).foregroundStyle(Palette.textMuted))")
+                .accessibilityHidden(true)
+            Text("\(limit.percent)%\(high ? " !" : "")").foregroundStyle(Palette.textPrimary)
+                .accessibilityLabel("\(limit.percent)% used\(high ? ", almost used up" : "")")
+            if let reset = limit.resetText() { Text("# \(reset)").foregroundStyle(Palette.textMuted).lineLimit(1) }
+        }
+        .font(Theme.Typeface.control)
+        .accessibilityElement(children: .combine)
     }
 
     private func note(_ text: String, @ViewBuilder icon: () -> some View) -> some View {

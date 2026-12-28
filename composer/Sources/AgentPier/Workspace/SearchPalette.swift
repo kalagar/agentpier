@@ -224,6 +224,24 @@ final class PalettePanel: OverlayPanel {
 
 // MARK: Views
 
+/// Terminal's name on the palette's top edge.
+private struct PaletteTitle: ViewModifier {
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .topLeading) {
+            if Theme.isTerminal {
+                Text("─ command palette · ⌘K ─")
+                    .font(Theme.Typeface.secondary.weight(.bold))
+                    .foregroundStyle(Theme.Palette.accountOrange)
+                    .padding(.horizontal, 4.zoomed)
+                    .background(Theme.Palette.popoverBackground)
+                    .padding(.leading, 8.zoomed)
+                    .offset(y: -9.zoomed)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
 /// Figma's "05 Search Palette".
 private struct PaletteView: View {
     @Bindable var palette: SearchPalette
@@ -250,8 +268,9 @@ private struct PaletteView: View {
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.popover))
             .overlay(RoundedRectangle(cornerRadius: Theme.Radius.popover).strokeBorder(Theme.isTerminal ? Theme.Palette.accountOrange : Theme.Palette.borderStrong))
             .shadow(color: .black.opacity(0.25), radius: 25, y: 25)
-            .frame(maxWidth: 640.zoomed)
-            .padding(.top, 72.zoomed)
+            .modifier(PaletteTitle())
+            .frame(maxWidth: (Theme.isTerminal ? 720 : 640).zoomed)
+            .padding(.top, (Theme.isTerminal ? 84 : 72).zoomed)
             .padding([.horizontal, .bottom], Theme.Space.md)
         }
         .zoomedDefaults()
@@ -292,7 +311,8 @@ private struct PaletteView: View {
                 .focused($focused)
                 .frame(minWidth: 120.zoomed)
                 .accessibilityLabel(palette.scope.map { "Search the past conversations of \($0.name)" } ?? "Search")
-            Text("⌘K").font(Theme.Typeface.key).foregroundStyle(Theme.Palette.textMuted).fixedSize().accessibilityHidden(true)
+            Text(Theme.isTerminal ? "\(palette.sections.map(\.entries.count).reduce(0, +))" : "⌘K")
+                .font(Theme.Typeface.key).foregroundStyle(Theme.Palette.textMuted).fixedSize().accessibilityHidden(true)
         }
         .padding(.horizontal, Theme.Space.md)
         .frame(height: 47.zoomed)
@@ -301,7 +321,7 @@ private struct PaletteView: View {
     private var hints: some View {
         HStack(spacing: Theme.Space.md) {
             ForEach([("↑↓", "Move"), ("⏎", "Open"), ("⌘⏎", "Open in new tab"), ("esc", "Close")], id: \.0) { keys, label in
-                Text("\(Text(keys).font(Theme.Typeface.key).foregroundStyle(Theme.Palette.textSecondary)) \(label)")
+                Text("\(Text(keys).font(Theme.Typeface.key).foregroundStyle(Theme.Palette.textSecondary)) \(Theme.isTerminal ? label.lowercased() : label)")
                     .font(Theme.Typeface.caption)
                     .foregroundStyle(Theme.Palette.textMuted)
                     .lineLimit(1)
@@ -357,8 +377,9 @@ private struct PaletteResults: View {
                     Color.clear.frame(height: 8.zoomed).id(Self.top)
                     ForEach(sections) { section in
                         if let title = section.title {
-                            Text(title)
-                                .font(Theme.Typeface.sectionLabel)
+                            Text(Theme.isTerminal ? title.lowercased() : title)
+                                .accessibilityLabel(title)
+                                .font(Theme.isTerminal ? Theme.Typeface.secondary : Theme.Typeface.sectionLabel)
                                 .foregroundStyle(Theme.Palette.textMuted)
                                 .padding(.horizontal, Theme.Space.md)
                                 .padding(.bottom, 3.zoomed)

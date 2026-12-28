@@ -32,13 +32,22 @@ Ran `swift build` and `swift run AgentPier --self-check` in composer after the l
 
 Story checks NOT VERIFIED: the five-frame comparison in a scratch app with Claude and Codex, account colors in use, unavailable usage, long title, nested history row, tab states, increased zoom in a narrow window, VoiceOver, switching back during a reply, and a comparison of both themes.
 
-## Differences kept from Figma
+## Figma fidelity pass
 
-- No status bar, account file view, sample commands or new key hints (story and epic boundaries).
-- Selected tab fill, pane titles and pane borders are unchanged. No 10.4 requirement names them. Check them against the epic's "Done when".
-- Controls keep their positions: picker checkmarks stay at the right, and Settings buttons stay in their row.
-- Number and icon hints on a highlighted picker row sit on a dark patch.
+The owner asked for a pixel by pixel match. This replaces the story's "keep control positions" boundary for Terminal only. Default is unchanged. The rows above cite line numbers from the first commit.
+
+Changed: tab bar, titled pane frames, project tree, side panel tabs, composer, user messages, inline code, list markers, diff tints, new chat, pickers, command palette and account blocks. Compared by offscreen render: workspace, new chat, effort menu and signed-out Settings. The command palette, approval, tool and edit cards, side panel content and signed-in usage were not rendered.
+
+## Differences from Figma
+
+- No status bar, and no branch in the composer path. The app does not read the git branch or context use.
+- The tab bar spans the chat column, not the whole window. A full-width bar needs a second layout, which would reset scroll and focus on a theme switch.
+- Settings stays a separate window without the section list. Those sections do not exist.
+- Column widths stay at the app's resizable defaults (Figma: 250, 810, 380).
+- Sample text (login lines, agent counts, account file path, key hints) is not shown.
+- Controls that Figma omits stay: attach, dictate, add project, tab close on hover, side panel buttons.
+- The diff viewer in the Changes tab is unchanged.
 
 ## Review
 
-Medium: one independent two-pass reviewer. It found no missed requirement and five defects, all fixed: unreadable icons on a highlighted picker row, a lost warning color on a dangerous permission mode, a send button that shrank during launch, an open history branch above "Show all", and Settings labels that could wrap away from their controls. The renders then showed a cut "Signed out" and an invisible row number; both were fixed. The reviewer did not see the fixes made after its report. No rejected findings.
+Medium, two independent reviews. The first covered the first commit: five defects, fixed. The second covered the fidelity pass: five defects (hidden picker tags, Stop button overflow, side panel menu position, tab indent, fade color), fixed. Neither reviewer saw the fixes made after its report. No rejected findings.

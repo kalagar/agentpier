@@ -241,7 +241,10 @@ enum MarkdownStyle {
             var attributes: [NSAttributedString.Key: Any] = [.font: traits(font, span), .foregroundColor: NSColor(color)]
             if span.struck { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
             if let link = span.link { attributes[.link] = link }
-            if span.code {
+            if span.code && Theme.isTerminal {
+                // Terminal colours code in a sentence, without a chip.
+                attributes[.foregroundColor] = NSColor(Palette.focus)
+            } else if span.code {
                 attributes[.font] = traits(Typeface.code(font.pointSize / Zoom.shared.scale * 12 / 14), span)
                 attributes[.chip] = NSColor(chip)
                 if result.length > 0 {
@@ -252,7 +255,7 @@ enum MarkdownStyle {
             }
             let start = result.length
             result.append(NSAttributedString(string: span.text, attributes: attributes))
-            if span.code {
+            if span.code && !Theme.isTerminal {
                 result.addAttribute(.kern, value: padding, range: result.mutableString.rangeOfComposedCharacterSequence(at: result.length - 1))
             }
             // A line of its own in the same paragraph.
@@ -271,7 +274,8 @@ enum MarkdownStyle {
     /// With the line break before it, unless it is the first.
     static func paragraph(_ paragraph: Markdown.Paragraph, after previous: Markdown.Paragraph?) -> NSAttributedString {
         let font = Typeface.answer(heading: paragraph.heading)
-        let color = paragraph.done == false ? Palette.textMuted : paragraph.quoted ? Palette.textSecondary : Palette.textPrimary
+        let color = paragraph.done == false ? Palette.textMuted
+            : paragraph.quoted || Theme.isTerminal && paragraph.isItem ? Palette.textSecondary : Palette.textPrimary
         let style = NSMutableParagraphStyle()
         style.lineSpacing = spacing(paragraph)
         let start = paragraph.indent.zoomed, text = (paragraph.indent + paragraph.gutter).zoomed
@@ -297,7 +301,7 @@ enum MarkdownStyle {
                 if case .number(let number) = marker {
                     result.append(NSAttributedString(string: "\(number).", attributes: muted))
                 } else {
-                    result.append(NSAttributedString(string: "•", attributes: base))
+                    result.append(NSAttributedString(string: Theme.isTerminal ? "-" : "•", attributes: Theme.isTerminal ? muted : base))
                 }
                 result.append(NSAttributedString(string: "\t", attributes: base.merging([.copied: " "]) { $1 }))
             }

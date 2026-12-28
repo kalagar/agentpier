@@ -11,13 +11,14 @@ struct ComposerView: View {
         GeometryReader { geo in
             ScrollView(.vertical) {
                 VStack(spacing: 0) {
-                    Color.clear.frame(minHeight: Theme.Space.xl, maxHeight: .infinity)
+                    Color.clear.frame(minHeight: Theme.isTerminal ? Theme.Space.md : Theme.Space.xl,
+                                      maxHeight: Theme.isTerminal ? Theme.Space.md : .infinity)
                     WelcomeHeader(agent: model.agent)
-                        .padding(.bottom, 27.zoomed)
+                        .padding(.bottom, (Theme.isTerminal ? 12 : 27).zoomed)
                     ComposerCard(model: model, dropTargeted: dropTargeted)
                     // As high as the space above, so a note does not move the message box.
                     VStack(spacing: 0) {
-                        if let mode = model.permission {
+                        if !Theme.isTerminal, let mode = model.permission {
                             PermissionButton(mode: mode, isOpen: model.popover == .permission) { model.toggle(.permission) }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.top, Theme.Space.xs)
@@ -30,12 +31,14 @@ struct ComposerView: View {
                         Spacer(minLength: Theme.Space.lg)
                     }
                     .frame(maxHeight: .infinity)
-                    KeyboardHints(showsProjects: !model.hasFixedProject)
-                        .padding(.top, Theme.Space.xs)
-                        .padding(.bottom, 21.zoomed)
+                    if !Theme.isTerminal {
+                        KeyboardHints(showsProjects: !model.hasFixedProject)
+                            .padding(.top, Theme.Space.xs)
+                            .padding(.bottom, 21.zoomed)
+                    }
                 }
-                .frame(maxWidth: model.hasFixedProject ? Theme.contentWidth : Theme.launcherWidth)
-                .padding(.horizontal, geo.size.width < 720.zoomed ? Theme.Space.lg : Theme.Space.xxl)
+                .frame(maxWidth: Theme.isTerminal ? .infinity : model.hasFixedProject ? Theme.contentWidth : Theme.launcherWidth)
+                .padding(.horizontal, Theme.isTerminal ? Theme.Space.md : geo.size.width < 720.zoomed ? Theme.Space.lg : Theme.Space.xxl)
                 .frame(maxWidth: .infinity, minHeight: geo.size.height)
             }
             .scrollIndicators(.automatic)
@@ -182,6 +185,18 @@ private struct WelcomeHeader: View {
     let agent: AgentID
 
     var body: some View {
+        if Theme.isTerminal {
+            Text("What are we building today?")
+                .font(Theme.Typeface.body.weight(.bold))
+                .foregroundStyle(Theme.Palette.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+        } else {
+            standard
+        }
+    }
+
+    private var standard: some View {
         VStack(spacing: 21.zoomed) {
             BrandGlyph(mark: agent.mark, color: agent.accent, size: 40)
                 .id(agent.mark)
@@ -219,6 +234,7 @@ private struct ComposerCard: View {
                     .padding(.horizontal, 18.zoomed)
                     .padding(.top, 19.zoomed)
             }
+            if Theme.isTerminal { ComposerToolbar(model: model).padding(.bottom, Theme.Space.xs) }
             HStack(alignment: .top, spacing: Theme.Space.xs) {
               if Theme.isTerminal { PromptMark() }
               ZStack(alignment: .topLeading) {
@@ -238,11 +254,12 @@ private struct ComposerCard: View {
                              onSubmit: { model.start() },
                              onCancel: { model.cancel() },
                              files: model.hasFixedProject ? .init(add: model.attach, targeted: $filesTargeted, link: link) : nil)
-                    .frame(height: min(max(editorHeight, minEditorHeight.zoomed), maxEditorHeight.zoomed))
+                    .frame(height: min(max(editorHeight, (Theme.isTerminal ? 32 : minEditorHeight).zoomed), maxEditorHeight.zoomed))
               }
+              if Theme.isTerminal { SendButton(model: model) }
             }
-            .padding(.horizontal, 18.zoomed)
-            .padding(.top, (model.attachments.isEmpty ? 19 : 8).zoomed)
+            .padding(.horizontal, Theme.isTerminal ? 0 : 18.zoomed)
+            .padding(.top, Theme.isTerminal ? 0 : (model.attachments.isEmpty ? 19 : 8).zoomed)
 
             SuggestionMenu(text: $model.prompt, agent: model.agent,
                            directory: model.project?.path, focused: focused,
@@ -250,15 +267,17 @@ private struct ComposerCard: View {
                 .padding(.horizontal, 10.zoomed)
                 .padding(.top, 8.zoomed)
 
-            ComposerToolbar(model: model)
-                .padding(.horizontal, Theme.Space.md)
-                .padding(.top, 4.zoomed)
-                .padding(.bottom, Theme.Space.md)
+            if !Theme.isTerminal {
+                ComposerToolbar(model: model)
+                    .padding(.horizontal, Theme.Space.md)
+                    .padding(.top, 4.zoomed)
+                    .padding(.bottom, Theme.Space.md)
+            }
         }
         .background(
             RoundedRectangle(cornerRadius: Theme.Radius.composer, style: .continuous)
-                .fill(Theme.Palette.composerBackground)
-                .shadow(color: .black.opacity(focused ? 0.32 : 0.22), radius: focused ? 22 : 16, y: 8)
+                .fill(Theme.isTerminal ? .clear : Theme.Palette.composerBackground)
+                .shadow(color: .black.opacity(Theme.isTerminal ? 0 : focused ? 0.32 : 0.22), radius: focused ? 22 : 16, y: 8)
         )
         .overlay(
             RoundedRectangle(cornerRadius: Theme.Radius.composer, style: .continuous)
@@ -279,7 +298,7 @@ private struct ComposerCard: View {
 
     private var borderColor: Color {
         if dropTargeted || filesTargeted { return model.agent.accent.opacity(0.8) }
-        return model.agent.accent.opacity(Theme.Tint.composerBorder)
+        return model.agent.accent.opacity(Theme.isTerminal ? 0 : Theme.Tint.composerBorder)
     }
 }
 
@@ -287,7 +306,16 @@ private struct ComposerToolbar: View {
     @Bindable var model: ComposerModel
 
     var body: some View {
-        WrappingRow(spacing: 9.zoomed) {
+        WrappingRow(spacing: (Theme.isTerminal ? 4 : 9).zoomed) {
+            if Theme.isTerminal, let project = model.project {
+                Text(project.abbreviatedPath)
+                    .font(Theme.Typeface.secondary.weight(.bold))
+                    .foregroundStyle(Theme.Palette.focus)
+                    .lineLimit(1).truncationMode(.head)
+                    .padding(.horizontal, 4.zoomed)
+                    .frame(height: 24.zoomed)
+                    .background(Theme.Palette.borderStrong)
+            }
             if model.hasFixedProject { AttachButton(model: model) }
             if !model.hasFixedProject {
                 chip(.project, model.project?.name ?? "Select folder", missing: model.project == nil)
@@ -302,9 +330,12 @@ private struct ComposerToolbar: View {
                 .help("Model (⇧⌘M)")
                 .accessibilityLabel("Model: \(model.modelChipLabel)")
             effortChip
+            if Theme.isTerminal, let mode = model.permission {
+                PermissionButton(mode: mode, isOpen: model.popover == .permission) { model.toggle(.permission) }
+            }
             HStack(spacing: 6.zoomed) {
                 MicButton(model: model)
-                SendButton(model: model)
+                if !Theme.isTerminal { SendButton(model: model) }
             }
         }
     }
@@ -312,7 +343,7 @@ private struct ComposerToolbar: View {
     private func chip(_ kind: PopoverKind, _ label: String, missing: Bool = false, warning: Bool = false) -> some View {
         Button { model.toggle(kind) } label: {
             HStack(spacing: Theme.Space.xs) {
-                Text(label)
+                Text(Theme.isTerminal ? label.lowercased() : label)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .foregroundStyle(missing ? model.agent.accent : Theme.Palette.textPrimary)
@@ -320,7 +351,7 @@ private struct ComposerToolbar: View {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(Theme.font(9)).foregroundStyle(Theme.Palette.warning)
                 }
-                Image(systemName: "chevron.down").font(Theme.font(9, .semibold))
+                if Theme.isTerminal { Text("▾") } else { Image(systemName: "chevron.down").font(Theme.font(9, .semibold)) }
             }
         }
         .buttonStyle(ChipButtonStyle(isActive: model.popover == kind))
@@ -330,9 +361,11 @@ private struct ComposerToolbar: View {
     private var effortChip: some View {
         Button { model.toggle(.effort) } label: {
             HStack(spacing: Theme.Space.xs) {
-                Image(systemName: "bolt").font(Theme.font(11))
-                Text(model.effortChipLabel == "Default effort" ? model.effortChipLabel : "\(model.effortChipLabel) effort")
+                if !Theme.isTerminal { Image(systemName: "bolt").font(Theme.font(11)) }
+                let effort = model.effortChipLabel == "Default effort" ? model.effortChipLabel : "\(model.effortChipLabel) effort"
+                Text(Theme.isTerminal ? effort.lowercased() : effort)
                     .lineLimit(1)
+                if Theme.isTerminal { Text("▾") }
             }
         }
         .buttonStyle(ChipButtonStyle(isActive: model.popover == .effort, accent: model.agent.accent))
@@ -350,7 +383,7 @@ private struct AttachButton: View {
             Image(systemName: "paperclip")
                 .font(Theme.font(16))
                 .foregroundStyle(Theme.Palette.textSecondary)
-                .frame(width: 28.zoomed, height: 36.zoomed)
+                .frame(width: (Theme.isTerminal ? 24 : 28).zoomed, height: (Theme.isTerminal ? 24 : 36).zoomed)
                 .contentShape(Rectangle())
                 .terminalBorder()
         }
@@ -366,9 +399,9 @@ private struct MicButton: View {
     var body: some View {
         Button { model.toggleDictation() } label: {
             Image(systemName: "mic")
-                .font(Theme.font(17))
+                .font(Theme.font(Theme.isTerminal ? 14 : 17))
                 .foregroundStyle(Theme.Palette.textSecondary)
-                .frame(width: 36.zoomed, height: 36.zoomed)
+                .frame(width: (Theme.isTerminal ? 24 : 36).zoomed, height: (Theme.isTerminal ? 24 : 36).zoomed)
                 .contentShape(Rectangle())
                 .terminalBorder()
         }
@@ -390,13 +423,13 @@ private struct SendButton: View {
         Button { model.start() } label: {
             ZStack {
                 RoundedRectangle(cornerRadius: Theme.Radius.send, style: .continuous)
-                    .fill(ready ? model.agent.accent : Theme.Palette.popoverBackground)
+                    .fill(ready || Theme.isTerminal ? model.agent.accent : Theme.Palette.popoverBackground)
                     .brightness(hovering && ready ? 0.06 : 0)
                 if Theme.isTerminal {
                     // Stays while launching, so the button keeps its width.
                     Text("[ send ⌘↩ ]").font(Theme.Typeface.controlSemibold).fixedSize()
                         .padding(.horizontal, Theme.Space.sm)
-                        .foregroundStyle(ready ? model.agent.onAccent : Theme.Palette.textMuted)
+                        .foregroundStyle(model.agent.onAccent)
                         .opacity(model.isLaunching ? 0 : 1)
                 }
                 if model.isLaunching {
@@ -407,7 +440,7 @@ private struct SendButton: View {
                         .foregroundStyle(ready ? model.agent.onAccent : Theme.Palette.textMuted)
                 }
             }
-            .frame(width: Theme.isTerminal ? nil : 36.zoomed, height: 36.zoomed)
+            .frame(width: Theme.isTerminal ? nil : 36.zoomed, height: (Theme.isTerminal ? 32 : 36).zoomed)
             .fixedSize(horizontal: Theme.isTerminal, vertical: false)
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.send))
         }
@@ -462,6 +495,27 @@ private struct RecentProjectsView: View {
     private let collapsedCount = 4
 
     var body: some View {
+        if Theme.isTerminal { commands } else { standard }
+    }
+
+    /// Terminal lists them as "cd path".
+    private var commands: some View {
+        VStack(alignment: .leading, spacing: 4.zoomed) {
+            ForEach(model.recentProjects.prefix(4)) { project in
+                Button { model.selectProject(project) } label: {
+                    Text("cd \(project.abbreviatedPath)").lineLimit(1).truncationMode(.middle)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAction(named: "Start session here") { model.launch(project) }
+            }
+        }
+        .font(Theme.Typeface.secondary)
+        .foregroundStyle(Theme.Palette.textMuted)
+        .padding(.leading, Theme.Space.sm)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var standard: some View {
         let recents = model.recentProjects
         let favorites = model.favoriteProjects.filter { fav in !recents.contains { $0.path == fav.path } }
         let all = recents + favorites
