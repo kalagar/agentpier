@@ -8,7 +8,8 @@ import WebKit
 @Observable
 final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     /// Sign-ins last, in AgentPier's own folder. The self-check keeps nothing.
-    private static let storage: WKWebsiteDataStore = CommandLine.arguments.contains("--self-check") ? .nonPersistent() : .default()
+    private static let storage: WKWebsiteDataStore =
+        CommandLine.arguments.contains("--self-check") ? .nonPersistent() : .default()
 
     /// The last address that was asked for or shown. Nil in a new tab, and
     /// after text that is not an address. Always http or https.
@@ -33,6 +34,12 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     /// Of the page in the web view, seen or not. `view.url` can already be the next one.
     @ObservationIgnored private var pageURL: URL?
 
+    /// For `ask`: the page showed a dialog, and the user wants no more of them.
+    @ObservationIgnored var hasAsked = false
+    @ObservationIgnored var isSilenced = false
+    /// The user loads a page, which may ask again. Until it is there, the last one can still run.
+    @ObservationIgnored private var asksAnew = false
+
     init(address: String? = nil) {
         super.init()
         self.address = address.flatMap(Self.url)
@@ -43,7 +50,8 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     var name: String { shown && !title.isEmpty ? title : text.isEmpty ? "New page" : text }
     /// Without a password that was typed in the address.
     var savedAddress: String? {
-        guard let address, var parts = URLComponents(url: address, resolvingAgainstBaseURL: false) else { return nil }
+        guard let address, var parts = URLComponents(url: address, resolvingAgainstBaseURL: false)
+        else { return nil }
         (parts.user, parts.password) = (nil, nil)
         return parts.string
     }
@@ -58,11 +66,16 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     /// `localhost` and addresses with a port get http, others https.
     static func url(_ entered: String) -> URL? {
         let text = entered.trimmingCharacters(in: .whitespacesAndNewlines)
-        let hasScheme = text.range(of: "^[a-z][a-z0-9+.-]*://", options: [.regularExpression, .caseInsensitive]) != nil
+        let hasScheme =
+            text.range(
+                of: "^[a-z][a-z0-9+.-]*://", options: [.regularExpression, .caseInsensitive]) != nil
         guard var parts = URLComponents(string: hasScheme ? text : "http://\(text)"),
-              ["http", "https"].contains(parts.scheme?.lowercased()),
-              let host = parts.host, !host.isEmpty, !host.contains(where: \.isWhitespace) else { return nil }
-        if !hasScheme, parts.port == nil, host.lowercased() != "localhost" { parts.scheme = "https" }
+            ["http", "https"].contains(parts.scheme?.lowercased()),
+            let host = parts.host, !host.isEmpty, !host.contains(where: \.isWhitespace)
+        else { return nil }
+        if !hasScheme, parts.port == nil, host.lowercased() != "localhost" {
+            parts.scheme = "https"
+        }
         if parts.path.isEmpty { parts.path = "/" }
         return parts.url
     }
@@ -72,11 +85,15 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
         let full = url.absoluteString
         guard let scheme = full.range(of: "://") else { return full }
         var rest = String(full[scheme.upperBound...])
-        if url.path() == "/", url.query() == nil, url.fragment() == nil, rest.hasSuffix("/") { rest.removeLast() }
+        if url.path() == "/", url.query() == nil, url.fragment() == nil, rest.hasSuffix("/") {
+            rest.removeLast()
+        }
         return Self.url(rest) == url ? rest : full
     }
 
-    private static func web(_ url: URL?) -> URL? { ["http", "https"].contains(url?.scheme?.lowercased()) ? url : nil }
+    private static func web(_ url: URL?) -> URL? {
+        ["http", "https"].contains(url?.scheme?.lowercased()) ? url : nil
+    }
 
     // MARK: Actions
 
@@ -100,12 +117,14 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     private func open(_ url: URL) {
         failure = nil
         opened = true
+        asksAnew = true
         // A local app changes all the time, so a stored copy is checked first.
         navigation = view.load(URLRequest(url: url, cachePolicy: .reloadRevalidatingCacheData))
         address = url
     }
 
     func reload() {
+        asksAnew = true
         if shown { navigation = view.reload() } else if let address { open(address) }
     }
 
@@ -114,7 +133,10 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 
     func goBack() {
-        guard hidesPage else { view.goBack(); return }
+        guard hidesPage else {
+            view.goBack()
+            return
+        }
         show(pageURL)
     }
 
@@ -137,12 +159,17 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
         func follow<Value>(_ key: KeyPath<WKWebView, Value>) -> NSKeyValueObservation {
             view.observe(key) { [weak self] _, _ in MainActor.assumeIsolated { self?.update() } }
         }
-        changes = [follow(\.title), follow(\.url), follow(\.isLoading), follow(\.canGoBack), follow(\.canGoForward)]
+        changes = [
+            follow(\.title), follow(\.url), follow(\.isLoading), follow(\.canGoBack),
+            follow(\.canGoForward),
+        ]
         return view
     }
 
     private func update() {
-        func set<Value: Equatable>(_ key: ReferenceWritableKeyPath<BrowserPage, Value>, _ value: Value) {
+        func set<Value: Equatable>(
+            _ key: ReferenceWritableKeyPath<BrowserPage, Value>, _ value: Value
+        ) {
             if self[keyPath: key] != value { self[keyPath: key] = value }
         }
         set(\.title, view.title ?? "")
@@ -175,11 +202,15 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        if asksAnew { (hasAsked, isSilenced, asksAnew) = (false, false, false) }
         show(Self.web(webView.url))
         update()
     }
 
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+    func webView(
+        _ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
+        withError error: Error
+    ) {
         failed(navigation, error as NSError)
     }
 
@@ -192,9 +223,14 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
         self.navigation = nil
         update()
         // Stopped by the user, or by `decidePolicyFor`. The last page stays.
-        let stopped = error.domain == NSURLErrorDomain ? error.code == NSURLErrorCancelled : error.domain == "WebKitErrorDomain" && error.code == 102
+        let stopped =
+            error.domain == NSURLErrorDomain
+            ? error.code == NSURLErrorCancelled
+            : error.domain == "WebKitErrorDomain" && error.code == 102
         guard !stopped else { return }
-        if let url = Self.web(error.userInfo[NSURLErrorFailingURLErrorKey] as? URL) { address = url }
+        if let url = Self.web(error.userInfo[NSURLErrorFailingURLErrorKey] as? URL) {
+            address = url
+        }
         fail(Self.reason(error, host: address.map(Self.host) ?? "The server"))
     }
 
@@ -213,7 +249,7 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
         case NSURLErrorNotConnectedToInternet:
             return "This Mac is not connected to the internet."
         case NSURLErrorServerCertificateUntrusted, NSURLErrorServerCertificateHasBadDate,
-             NSURLErrorServerCertificateHasUnknownRoot, NSURLErrorServerCertificateNotYetValid:
+            NSURLErrorServerCertificateHasUnknownRoot, NSURLErrorServerCertificateNotYetValid:
             return "The certificate of \(host) is not trusted."
         default:
             return error.localizedDescription
@@ -227,16 +263,26 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 
     /// Pages open here, mail links in the mail app. A page cannot start other apps.
-    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
-                 decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
+    func webView(
+        _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+        decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
+    ) {
         let scheme = action.request.url?.scheme?.lowercased() ?? ""
-        if scheme == "mailto", action.navigationType == .linkActivated, let url = action.request.url { NSWorkspace.shared.open(url) }
-        decisionHandler(["http", "https", "about", "blob", "data"].contains(scheme) ? .allow : .cancel)
+        if scheme == "mailto", action.navigationType == .linkActivated, let url = action.request.url
+        {
+            NSWorkspace.shared.open(url)
+        }
+        decisionHandler(
+            ["http", "https", "about", "blob", "data"].contains(scheme) ? .allow : .cancel)
     }
 
-    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
-                 decisionHandler: @escaping @MainActor @Sendable (WKNavigationResponsePolicy) -> Void) {
-        guard response.isForMainFrame, !response.canShowMIMEType else { return decisionHandler(.allow) }
+    func webView(
+        _ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
+        decisionHandler: @escaping @MainActor @Sendable (WKNavigationResponsePolicy) -> Void
+    ) {
+        guard response.isForMainFrame, !response.canShowMIMEType else {
+            return decisionHandler(.allow)
+        }
         decisionHandler(.cancel)
         // A file that the page made itself: the page stays.
         guard let url = Self.web(response.response.url) else { return }
@@ -246,8 +292,10 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 
     /// A link for a new window opens in this tab.
-    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
-                 for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+    func webView(
+        _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+        for action: WKNavigationAction, windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
         if Self.web(action.request.url) != nil { navigation = webView.load(action.request) }
         return nil
     }
