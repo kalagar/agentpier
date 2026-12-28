@@ -60,6 +60,8 @@ final class ComposerModel {
     @ObservationIgnored var onBrowse: (() -> Void)?
     /// In a tab: shows the usage of the chosen account.
     @ObservationIgnored var onUsage: ((AgentID) -> Void)?
+    /// `/mcp`, which opens a tab instead of starting a chat. Nil in the launcher.
+    @ObservationIgnored var onMcp: (() -> Void)?
 
     init(agent: AgentID?, project fixed: Project? = nil) {
         hasFixedProject = fixed != nil
@@ -357,6 +359,10 @@ final class ComposerModel {
         if let onUsage, Usage.isCommand(prompt), attachments.isEmpty, agent.isConfigured {
             prompt = ""
             return onUsage(agent)
+        }
+        if let onMcp, SuggestionCatalog.isMcpCommand(prompt), attachments.isEmpty, agent.isConfigured {
+            prompt = ""
+            return onMcp()
         }
         if hasFixedProject, let project, !project.exists {
             errorMessage = project.missingText

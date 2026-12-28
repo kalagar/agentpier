@@ -89,7 +89,7 @@ final class SidePanel {
 final class SideTab: Identifiable {
     /// The types in the order of the menu. The raw value is saved.
     enum Kind: String, CaseIterable {
-        case sideChat, terminal, changes, browser
+        case sideChat, terminal, changes, browser, mcp
 
         var title: String {
             switch self {
@@ -97,6 +97,7 @@ final class SideTab: Identifiable {
             case .terminal: "Terminal"
             case .changes: "Changes"
             case .browser: "Browser"
+            case .mcp: "MCP Servers"
             }
         }
         var icon: String {
@@ -105,6 +106,7 @@ final class SideTab: Identifiable {
             case .terminal: "terminal"
             case .changes: "plus.forwardslash.minus"
             case .browser: "globe"
+            case .mcp: "server.rack"
             }
         }
         var shortcut: String? { self == .terminal ? "⌘T" : nil }
@@ -152,6 +154,7 @@ final class SideTab: Identifiable {
         case .terminal: program ?? Self.shellName
         case .changes: kind.title
         case .browser: page?.name ?? kind.title
+        case .mcp: "MCP"
         }
     }
     /// With the type, unless that is the name.
@@ -183,7 +186,14 @@ final class SideTab: Identifiable {
 
 extension Session {
     /// The menu dims what this chat does not offer yet.
-    func offers(_ kind: SideTab.Kind) -> Bool { kind != .sideChat || hasMessages }
+    func offers(_ kind: SideTab.Kind) -> Bool {
+        switch kind {
+        case .sideChat: hasMessages
+        // Copilot's come with its own epic.
+        case .mcp: agent.provider != .copilot
+        default: true
+        }
+    }
 
     /// With the number after the highest one in the row.
     func newSideChat() -> (chat: SideChat, number: Int) {
@@ -231,6 +241,8 @@ struct SidePanelView: View {
                         ChangesView(tab: tab, chat: chat, panel: panel)
                     case .browser:
                         if let page = tab.page { BrowserView(tab: tab, page: page, panel: panel) }
+                    case .mcp:
+                        McpView(store: store, chat: chat)
                     }
                 }
                 .id(tab.id)
@@ -464,7 +476,8 @@ private struct SideTabTypes: View {
     var body: some View {
         let offered = Self.offered(beside: chat)
         VStack(spacing: 2.zoomed) {
-            ForEach(SideTab.Kind.allCases, id: \.self) { kind in
+            // Only side chats come later; what a provider lacks does not show.
+            ForEach(SideTab.Kind.allCases.filter { offered.contains($0) || $0 == .sideChat }, id: \.self) { kind in
                 if offered.contains(kind) {
                     SideTabType(kind: kind, highlighted: kind == highlighted) { onOpen(kind) }
                 } else {

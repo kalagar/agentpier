@@ -4,6 +4,62 @@ import os
 
 extension SessionHistory {
 
+    /// The MCP list against a stub, and what it makes of each provider's answers.
+    @MainActor
+    private static func checkMcp(_ folder: URL, stub: (String, String) -> Void, wait: (() -> Bool) -> Void) {
+        stub("claude", #"""
+            while read -r line; do
+              id=$(printf '%s' "$line" | sed 's/.*"request_id":"\([^"]*\)".*/\1/')
+              reply() { printf '{"type":"control_response","response":{"request_id":"%s",%s}}\n' "$id" "$1"; }
+              case "$line" in
+                *'"initialize"'*) reply '"subtype":"success","response":{}' ;;
+                *mcp_status*) reply '"subtype":"success","response":{"mcpServers":[{"name":"a","status":"connected","tools":[1]},{"name":"b","status":"failed","error":"no such command"}]}' ;;
+                *) sleep 0.3; reply '"subtype":"error","error":"refused"' ;;
+              esac
+            done
+            """#)
+        let project = Project(path: folder.path, lastOpened: nil, isFavorite: false)
+        let session = Session(
+            id: UUID(), agent: AgentID(rawValue: "claude-personal"), project: project,
+            preference: LaunchPreference(model: nil, effort: nil),
+            chat: DeferredChat(project: project) { _ in throw ProcessError.failed("No chat here.") })
+        let list = session.mcp
+        func run(_ body: @escaping @MainActor () async -> Void) {
+            var done = false
+            Task { await body(); done = true }
+            wait { done }
+        }
+        run { await list.load() }
+        precondition(list.servers == [McpServer(name: "a", state: .connected(tools: 1)),
+                                      McpServer(name: "b", state: .failed("no such command"))])
+        var changed = false
+        Task { await list.set(list.servers![0], on: false, among: [session]); changed = true }
+        wait { list.switching["a"] == false }
+        wait { changed }
+        precondition(list.switching.isEmpty && list.errors["a"] == "refused")
+        run { await list.reconnect("b") }
+        precondition(list.errors["b"] == "refused" && list.reconnecting.isEmpty)
+
+        let timeout = McpList.timeout
+        McpList.timeout = .seconds(1)
+        defer { McpList.timeout = timeout }
+        stub("claude", "exec sleep 5")
+        run { await list.load() }
+        precondition(list.unreadable)
+
+        let codex = McpList.codexServers(
+            [["name": "own", "runtimeStatus": "notStarted"],
+             ["name": "shared", "runtimeStatus": "connected", "tools": ["t": 1]],
+             ["name": "plugged", "pluginId": "demo@m"]],
+            config: ["layers": [["name": ["type": "project"], "config": ["mcp_servers": ["shared": [:]]]]]])
+        precondition(codex.map(\.state) == [.on, .connected(tools: 1), .off])
+        precondition(codex.map { $0.locked != nil } == [false, true, false] && codex[2].plugin == "demo@m")
+        precondition(McpList.keyPath(["plugins", "demo@m", "mcp_servers", "a-b", "enabled"])
+            == #"plugins."demo@m".mcp_servers.a-b.enabled"#)
+        precondition(SuggestionCatalog.matches("/m", in: [SuggestionCatalog.mcpCommand]).count == 1
+            && SuggestionCatalog.matches("$m", in: [SuggestionCatalog.mcpCommand]).isEmpty)
+    }
+
     /// Records and failed resumes with real processes, but stubs for the agents.
     @MainActor
     static func checkAgentProcesses() {
@@ -54,6 +110,8 @@ extension SessionHistory {
         try! AgentRecords.run(process, tab: tab)
         precondition(recorded() == [tab])
         wait { recorded().isEmpty }
+
+        checkMcp(folder, stub: stub, wait: wait)
 
         /// Starts a chat on a stub, sends two messages and waits for the end.
         func claude(_ script: String) -> (failure: ResumeFailure?, items: [ChatItem]) {
