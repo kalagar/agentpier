@@ -21,9 +21,12 @@ final class Session: Identifiable {
         didSet {
             recalled = nil
             if !chatDraft.isEmpty { suggestion = nil }
+            if chatSkill?.leads(chatDraft) == false { chatSkill = nil }
         }
     }
     var chatAttachments: [Attachment] = []
+    /// Chosen for the name at the start of `chatDraft`, and gone with that name.
+    var chatSkill: Skill?
     /// The earlier message that the arrow keys put in the chat field, until the
     /// text changes in any way.
     private(set) var recalled: UUID?
@@ -63,6 +66,11 @@ final class Session: Identifiable {
     /// The attachments of the same messages.
     var unsentAttachments: [Attachment] {
         (chat.unconfirmed.flatMap(\.attachments) + attached).withoutRepeats
+    }
+    /// For the name at the start of `unsent`.
+    var unsentSkill: Skill? {
+        let typed = Draft(text: typed, skill: locked || setup == nil ? chatSkill : setup?.skill)
+        return Draft.joined((chat.unconfirmed + [typed]).filter { !$0.text.allSatisfy(\.isWhitespace) }).skill
     }
     var hasUnsent: Bool { !unsent.isEmpty || !unsentAttachments.isEmpty }
     /// False when the tab came back but cannot continue as it was.
@@ -121,10 +129,10 @@ final class Session: Identifiable {
     private func returnTexts() {
         chat.onResumeFailed = { [weak self] failure in
             guard let self else { return }
-            putBack([Draft(text: failure.unsent, attachments: failure.attachments)])
+            putBack([Draft(text: failure.unsent, attachments: failure.attachments, skill: failure.skill)])
             guard failure.notStarted, let setup, !locked else { return }
             // Also what was typed since.
-            setup.startFailed(failure.reason, Draft(text: chatDraft, attachments: chatAttachments))
+            setup.startFailed(failure.reason, Draft(text: chatDraft, attachments: chatAttachments, skill: chatSkill))
             (chatDraft, chatAttachments) = ("", [])
         }
         chat.onReturned = { [weak self] drafts, _ in self?.putBack(drafts) }
@@ -165,7 +173,8 @@ final class Session: Identifiable {
         let returned = drafts.map(\.text).filter { !$0.isEmpty }.joined(separator: "\n\n")
         // The recalled text may be a copy of one of them.
         let copy = recalled != nil && "\n\n\(returned)\n\n".contains("\n\n\(chatDraft)\n\n")
-        chatDraft = [returned, copy ? "" : chatDraft].filter { !$0.isEmpty }.joined(separator: "\n\n")
+        let whole = Draft.joined(drafts + (copy ? [] : [Draft(text: chatDraft, skill: chatSkill)]))
+        (chatDraft, chatSkill) = (whole.text, whole.skill)
     }
 
     // MARK: Side panel
@@ -415,7 +424,7 @@ final class SessionStore {
         var tab = session.saved
         // The user ended this turn, not the app.
         if session.busy { tab.stopped = nil }
-        closed.append(SavedDraft(tab: tab, text: session.unsent, attachments: session.unsentAttachments))
+        closed.append(SavedDraft(tab: tab, text: session.unsent, attachments: session.unsentAttachments, skill: session.unsentSkill))
         session.stop()
         change {
             sessions.removeAll { $0.id == session.id }

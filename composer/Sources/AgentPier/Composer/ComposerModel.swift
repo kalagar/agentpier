@@ -21,9 +21,14 @@ final class ComposerModel {
     private(set) var effort: String?
     /// In the workspace only: the one picked last, or else the account's setting.
     private(set) var permission: PermissionMode?
-    var prompt: String = ""
+    var prompt: String = "" {
+        didSet { if skill?.leads(prompt) == false { skill = nil } }
+    }
     /// Workspace only.
     var attachments: [Attachment] = []
+    /// Workspace only. Chosen for the name at the start of `prompt`, and gone
+    /// with that name, the account or the folder.
+    var skill: Skill?
     @ObservationIgnored private var attachIssue: String?
 
     /// Mic: hands off to macOS system dictation (same as Fn-Fn) in the focused prompt.
@@ -72,12 +77,13 @@ final class ComposerModel {
     }
 
     /// A tab from the last run: its own choices win over the project's.
-    func restore(_ choice: LaunchPreference, permission saved: PermissionMode? = nil, prompt: String, attachments: [Attachment]) {
+    func restore(_ choice: LaunchPreference, permission saved: PermissionMode? = nil, prompt: String, attachments: [Attachment], skill: Skill? = nil) {
         model = choice.model
         effort = choice.effort
         if let saved { (permission, picked) = (saved, true) }
         self.prompt = prompt
         self.attachments = attachments
+        self.skill = skill
     }
 
     func attach(_ sources: [Attachment.Source]) {
@@ -94,6 +100,7 @@ final class ComposerModel {
         errorMessage = reason
         prompt = draft.text
         attachments = draft.attachments
+        skill = draft.skill
     }
 
     // MARK: Derived
@@ -200,6 +207,7 @@ final class ComposerModel {
     }
 
     func selectProject(_ project: Project) {
+        if project.path != self.project?.path { skill = nil }
         withMotion(Theme.Motion.quick) {
             self.project = Project(path: project.path, lastOpened: project.lastOpened,
                                    isFavorite: store.isFavorite(project.path))
@@ -237,6 +245,7 @@ final class ComposerModel {
     func selectAgent(_ agent: AgentID) {
         guard agent != self.agent else { return }
         withMotion { self.agent = agent }
+        skill = nil
         errorMessage = nil
         applyPreferences()
         applyPermission()
@@ -356,7 +365,8 @@ final class ComposerModel {
         guard canStart, let project else { return }
         isLaunching = true
         errorMessage = nil
-        let request = LaunchRequest(agent: agent, project: project, model: model, effort: effort, prompt: prompt, attachments: attachments)
+        let request = LaunchRequest(agent: agent, project: project, model: model, effort: effort, prompt: prompt,
+                                    attachments: attachments, skill: skill)
         Task { [weak self] in
             do {
                 if let onLaunch = self?.onLaunch { try onLaunch(request) }

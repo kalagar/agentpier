@@ -10,6 +10,7 @@ struct ChatView: View {
     let directory: String
     @Binding var draft: String
     @Binding var attachments: [Attachment]
+    @Binding var skill: Skill?
     @Binding var suggestion: String?
     /// The draft is an earlier message, unchanged.
     let recalled: Bool
@@ -107,7 +108,8 @@ struct ChatView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .id(request.shownID)
                 }
-                SuggestionMenu(text: $draft, agent: agent, directory: directory, focused: active && !chat.ended && !recalled, maxHeight: listRoom, link: link)
+                SuggestionMenu(text: $draft, agent: agent, directory: directory, focused: active && !chat.ended && !recalled,
+                               maxHeight: listRoom, link: link, skill: $skill)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
                 VStack(spacing: Theme.Space.xs) {
                     inputBar
@@ -381,7 +383,7 @@ struct ChatView: View {
             return onUsage()
         }
         // Not taken while the chat loads or cannot run; keep the text for later.
-        if chat.send(Draft(text: draft, attachments: attachments)) {
+        if chat.send(Draft(text: draft, attachments: attachments, skill: skill)) {
             draft = ""
             attachments = []
         } else if !empty { NSSound.beep() }

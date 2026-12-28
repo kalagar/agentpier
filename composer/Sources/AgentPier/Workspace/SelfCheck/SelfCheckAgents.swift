@@ -91,6 +91,8 @@ extension SessionHistory {
         checkSideChats(in: folder, stub: stub, wait: wait, running: { !recorded().isEmpty })
         checkCodex(
             in: folder, stub: { stub("codex", $0) }, wait: wait, running: { !recorded().isEmpty })
+        checkSkills(
+            in: folder, stub: { stub("codex", $0) }, wait: wait, running: { !recorded().isEmpty })
     }
 
     /// Claude's suggested next message, from the process to the chat field.

@@ -8,6 +8,7 @@ struct ResumeFailure {
     /// The messages that did not reach the conversation.
     var unsent: String
     var attachments: [Attachment] = []
+    var skill: Skill?
     /// The conversation took an earlier message from the same chat.
     var acceptedBefore = false
     /// The agent's program did not run at all, so the next message can start it.
@@ -157,7 +158,9 @@ final class CodexChat: AgentChat {
             close { $0.card.id == ask.card.id }
             if let number = ask.number { respond(number, ask.request.deny) }
         }
-        return deliver(Draft(text: draft.text.trimmingCharacters(in: .whitespacesAndNewlines), attachments: draft.attachments))
+        var draft = draft
+        draft.text = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return deliver(draft)
     }
 
     private func deliver(_ draft: Draft, skip: Bool = false, isAnswer: Bool = false) -> Bool {
@@ -528,6 +531,7 @@ final class CodexChat: AgentChat {
         }
         outbox[index].state = .sent
         let input: [[String: Any]] = (text.isEmpty ? [] : [["type": "text", "text": text]])
+            + (message.draft.namedSkill.map { [["type": "skill", "name": $0.name, "path": $0.path]] } ?? [])
             + message.draft.images.map { ["type": "localImage", "path": $0.path] }
         var params: [String: Any] = ["threadId": threadID, "clientUserMessageId": message.id.uuidString, "input": input]
         params["model"] = model
@@ -666,11 +670,11 @@ final class CodexChat: AgentChat {
                 if !saved { return startThread() }
                 connection.close()
                 ended = true
-                let unsent = take { _ in true }
+                let unsent = Draft.joined(take { _ in true })
                 turn.stopped = true
                 updateBusy()
-                onResumeFailed?(ResumeFailure(reason: error, unsent: unsent.map(\.text).filter { !$0.isEmpty }.joined(separator: "\n\n"),
-                                              attachments: unsent.flatMap(\.attachments), acceptedBefore: accepted))
+                onResumeFailed?(ResumeFailure(reason: error, unsent: unsent.text, attachments: unsent.attachments,
+                                              skill: unsent.skill, acceptedBefore: accepted))
                 return
             }
             guard let id = (result["thread"] as? [String: Any])?["id"] as? String else {

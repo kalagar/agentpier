@@ -10,7 +10,7 @@ extension Draft: ExpressibleByStringLiteral {
 extension SessionHistory {
     /// `AgentPier --self-check`: both parsers against made-up conversations, then
     /// the rows of the message box, tab states, project and tab selection, the saved state, stopped chats, failed
-    /// resumes, both agents with stubs, permission modes, images and files, mentions, cards in a tab, provider looks, leftover agents, past
+    /// resumes, both agents with stubs, permission modes, images and files, mentions, Codex skills, cards in a tab, provider looks, leftover agents, past
     /// conversations, the search, the usage, the arrow keys in a chat, the days log, the zoom,
     /// formatted answers, the cards of edits, commands and reads, the side panel and its layout, and its changes, browser and side chat tabs.
     static func selfCheck() {
