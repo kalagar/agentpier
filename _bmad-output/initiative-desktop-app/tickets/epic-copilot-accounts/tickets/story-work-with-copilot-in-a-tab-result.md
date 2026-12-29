@@ -1,7 +1,7 @@
 ---
 title: "Work with Copilot in a tab"
 ticket: 2
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "268848db7a05a8cdaede23d8fda428a869aae4b4"
