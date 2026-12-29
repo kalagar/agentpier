@@ -1,7 +1,7 @@
 ---
 title: "Past Copilot conversations"
 ticket: 3
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "7f4e36dac65a19ba8a65fe5d06eee1afa5648360"
