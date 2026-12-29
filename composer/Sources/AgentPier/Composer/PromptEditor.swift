@@ -2,8 +2,8 @@ import SwiftUI
 import AppKit
 
 /// Multiline prompt input that grows with its content up to `maxHeight`.
-/// Return inserts a newline; ⌘Return submits; Escape cancels; Tab moves focus.
-/// In a running chat, `chat` decides about these keys.
+/// Return submits; ⌘Return adds a line; Escape cancels; Tab moves focus.
+/// In a running chat, `chat` decides about Return, Escape and Tab.
 struct PromptEditor: NSViewRepresentable {
     /// The message box of a running chat.
     struct Chat {
@@ -72,8 +72,7 @@ struct PromptEditor: NSViewRepresentable {
             }
         } else {
             textView.setAccessibilityLabel("Prompt")
-            textView.setAccessibilityHelp("Optional initial prompt. Command-Return starts the session.")
-            textView.onSubmit = { context.coordinator.parent.onSubmit() }
+            textView.setAccessibilityHelp("Optional initial prompt. Return starts the session. Command-Return adds a line.")
         }
         if let files {
             files.link.textView = textView
@@ -250,6 +249,8 @@ struct PromptEditor: NSViewRepresentable {
         func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
             if let chat = parent.chat, !textView.hasMarkedText(), perform(selector, for: chat, in: textView) { return true }
             switch selector {
+            case #selector(NSResponder.insertNewline(_:)) where parent.chat == nil && !textView.hasMarkedText():
+                parent.onSubmit(); return true
             case #selector(NSResponder.insertTab(_:)):
                 textView.window?.selectNextKeyView(nil); return true
             case #selector(NSResponder.insertBacktab(_:)):
@@ -277,7 +278,6 @@ private final class GrowingScrollView: NSScrollView {
 }
 
 final class PromptTextView: NSTextView {
-    var onSubmit: (() -> Void)?
     var onCancel: (() -> Void)?
     var onFocusChange: ((Bool) -> Void)?
     var onMark: (() -> Void)?
@@ -302,9 +302,11 @@ final class PromptTextView: NSTextView {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         // Every text view in the window gets this call, those of hidden tabs too.
         if window?.firstResponder === self,
-           event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+           // The keypad's Enter also carries a keypad flag.
+           event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command,
            event.keyCode == 36 || event.keyCode == 76 {
-            onSubmit?(); return true
+            if !hasMarkedText() { insertNewlineIgnoringFieldEditor(nil) }
+            return true
         }
         return super.performKeyEquivalent(with: event)
     }

@@ -139,7 +139,8 @@ This installs `~/Applications/AgentPier.app` and
 | Keys | Action |
 | --- | --- |
 | ⌘N (in cmux, via the toolbar action) | Open the window composer with the last-used agent |
-| ⌘↩ | Start session |
+| ↩ | Start session or send the message |
+| ⌘↩ | New line in a message |
 | Esc | Close dropdown, then cancel (no workspace is created) |
 | ⌘O | Browse for folder |
 | ⌘F | Search projects |

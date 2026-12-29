@@ -464,7 +464,7 @@ struct SuggestionMenu: View {
             let items = matches
             // The list can stay open while another field has the keys.
             if let link, event.window?.firstResponder !== link.textView { return event }
-            // Leave modified keys alone (⌘↩ still starts the session).
+            // Leave modified keys alone (⌘↩ still adds a line).
             // A box with no row only takes Esc.
             guard !items.isEmpty || (event.keyCode == 53 && status != nil), !(event.window is OverlayPanel),
                   event.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift])

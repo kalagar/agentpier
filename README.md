@@ -30,7 +30,7 @@ The desktop app runs on its own. You only need the [cmux setup](#set-up-cmux) if
 
 1. Press **⌘O** and choose a project folder.
 2. Press **⌘N**. Pick an account, a model and an effort level. Effort controls how much work the model puts into its answer.
-3. Enter a task and press **⌘Return** to start. For example, try “Read the tests for the orders API. Which cases are missing?”
+3. Enter a task and press **Return** to start (**⌘Return** adds a line). For example, try “Read the tests for the orders API. Which cases are missing?”
 
 ![New Claude chat with the task box, model and effort controls](docs/screenshots/new-chat.png)
 
@@ -67,7 +67,7 @@ From the cloned repository, run the guided setup.
 ./install.sh
 ```
 
-Press Enter to accept the defaults or choose your own account labels. Quit and reopen cmux. Press **⌘N**, select a project and account, then press **⌘Return** to launch.
+Press Enter to accept the defaults or choose your own account labels. Quit and reopen cmux. Press **⌘N**, select a project and account, then press **Return** to launch.
 
 ### Keep work and personal accounts separate
 

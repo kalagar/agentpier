@@ -174,7 +174,7 @@ extension SessionHistory {
         precondition(session.chatDraft == "a\nb\nc" && cursor.length > 0)
         up(.command)
         precondition(session.chatDraft == "a\nb\nc" && cursor == NSRange(location: 0, length: 0))
-        // Return sends; Option-Return is a new line; Tab takes a suggestion.
+        // Return sends; Option- and Command-Return are a new line; Tab takes a suggestion.
         press(36, "\r")
         precondition(
             session.chatDraft.isEmpty && session.chat.started && !field.undoManager!.canUndo)
@@ -185,6 +185,17 @@ extension SessionHistory {
             session.chatDraft == "idea" && session.suggestion == nil && cursor.location == 4)
         press(36, "\r", .option)
         precondition(session.chatDraft == "idea\n")
+        func commandReturn(_ code: UInt16 = 36, _ flags: NSEvent.ModifierFlags = .command) {
+            precondition(window.performKeyEquivalent(with: NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: "\r",
+                charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: code)!))
+            settle()
+        }
+        let sent = session.chat.items.count
+        commandReturn()
+        commandReturn(76, [.command, .numericPad])
+        precondition(session.chatDraft == "idea\n\n\n" && session.chat.items.count == sent)
         // More lines than fit: the last one, with the cursor, is in view.
         session.chatDraft = (0..<40).map(String.init).joined(separator: "\n")
         for _ in 0..<5 { settle() }
@@ -213,8 +224,8 @@ extension SessionHistory {
         precondition(session.suggestion == nil && session.recalled == nil)
 
         // The prompt field of the launcher and of a new chat: the arrows only
-        // move the cursor, and Return is a new line.
-        final class Text { var value = "" }
+        // move the cursor, Command-Return is a new line, and Return starts.
+        final class Text { var value = ""; var starts = 0 }
         let text = Text()
         window.contentView = NSHostingView(
             rootView: PromptEditor(
@@ -223,19 +234,26 @@ extension SessionHistory {
                 } set: {
                     text.value = $0
                 }, height: .constant(80), isFocused: .constant(true), scale: 1, accent: .white,
-                focusToken: 0, onSubmit: { preconditionFailure("started") }, onCancel: {}))
+                focusToken: 0, onSubmit: { text.starts += 1 }, onCancel: {}))
         window.makeFirstResponder(nil)
         for _ in 0..<100 where !(window.firstResponder is PromptTextView) { settle() }
         session.chatDraft = ""
         up()
-        for (code, key) in [(7, "x"), (36, "\r"), (7, "x")] as [(UInt16, String)] {
-            session.chatDraft += key == "\r" ? "\n" : key
-            press(code, key)
-        }
+        session.chatDraft = "x"
+        press(7, "x")
+        session.chatDraft = "x\n"
+        commandReturn()
+        session.chatDraft = "x\nx"
+        press(7, "x")
+        precondition(text.value == "x\nx" && text.starts == 0)
         up()
         precondition(text.value == "x\nx" && cursor.location == 1)
         down()
         precondition(text.value == "x\nx" && cursor.location == 3)
+        press(36, "\r")
+        precondition(text.value == "x\nx" && text.starts == 1)
+        press(36, "\r", .shift)
+        precondition(text.value == "x\nx" && text.starts == 2)
         window.close()
     }
 

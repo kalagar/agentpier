@@ -90,6 +90,7 @@ struct SideChatView: View {
                     .focused($focus, equals: .box)
                     .onSubmit(send)
                     .padding(.vertical, 5.zoomed)
+                    .background(CommandReturnNewLine(active: focus == .box))
                 Button("Send", systemImage: "arrow.up", action: send)
                     .labelStyle(.iconOnly)
                     .buttonStyle(BoxButtonStyle(tint: ready ? agent.onAccent : Palette.textMuted,
@@ -114,5 +115,27 @@ struct SideChatView: View {
     private func send() {
         if chat.send(chat.draft) { chat.draft = "" } else if !chat.draft.allSatisfy(\.isWhitespace) { NSSound.beep() }
         focus = .box
+    }
+}
+
+/// A text field has no ⌘Return of its own.
+private struct CommandReturnNewLine: NSViewRepresentable {
+    /// The field of this view has the keyboard.
+    var active: Bool
+
+    func makeNSView(context: Context) -> Catcher { Catcher() }
+    func updateNSView(_ view: Catcher, context: Context) { view.active = active }
+
+    final class Catcher: NSView {
+        var active = false
+
+        override func performKeyEquivalent(with event: NSEvent) -> Bool {
+            // The keypad's Enter also carries a keypad flag.
+            guard active, event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command,
+                  event.keyCode == 36 || event.keyCode == 76,
+                  let field = window?.firstResponder as? NSTextView else { return super.performKeyEquivalent(with: event) }
+            if !field.hasMarkedText() { field.insertNewlineIgnoringFieldEditor(nil) }
+            return true
+        }
     }
 }

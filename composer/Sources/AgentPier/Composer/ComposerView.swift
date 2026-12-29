@@ -440,7 +440,7 @@ private struct SendButton: View {
                     .brightness(hovering && ready ? 0.06 : 0)
                 if Theme.isTerminal {
                     // Stays while launching, so the button keeps its width.
-                    Text("[ send ⌘↩ ]").font(Theme.Typeface.controlSemibold).fixedSize()
+                    Text("[ send ↩ ]").font(Theme.Typeface.controlSemibold).fixedSize()
                         .padding(.horizontal, Theme.Space.sm)
                         .foregroundStyle(model.agent.onAccent)
                         .opacity(model.isLaunching ? 0 : 1)
@@ -460,7 +460,7 @@ private struct SendButton: View {
         .buttonStyle(PressScaleStyle())
         .disabled(!ready)
         .onHover { hovering = $0 }
-        .help(problem ?? "Start session (⌘↩)")
+        .help(problem ?? "Start session (↩)")
         .accessibilityLabel("Start session")
         .accessibilityHint(problem ?? "Opens a new \(Terminal.current?.newSessionNoun ?? "terminal tab")")
         .motion(Theme.Motion.quick, value: ready)

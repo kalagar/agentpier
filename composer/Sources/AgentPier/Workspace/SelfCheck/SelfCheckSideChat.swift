@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 extension SessionHistory {
     /// Side chats: the questions of a tab, what each agent gets, and what is saved.
@@ -11,6 +11,7 @@ extension SessionHistory {
         defer { (AccountRegistry.accounts, DaysLog.fileURL) = (accounts, days) }
 
         checkSideQuestions(wait: wait)
+        checkSideKeys(wait: wait)
         checkSideTabsSaved(in: folder)
         checkClaudeAside(in: folder, stub: { stub("claude", $0) }, wait: wait)
         checkCodexAside(in: folder, stub: { stub("codex", $0) }, wait: wait)
@@ -57,6 +58,36 @@ extension SessionHistory {
         late.askAgain()
         precondition(late.busy && late.exchanges.count == 1 && late.exchanges[0].failure == nil)
         late.stop()
+    }
+
+    /// Command-Return is a new line in the box, and Return asks.
+    @MainActor
+    private static func checkSideKeys(wait: (() -> Bool) -> Void) {
+        let chat = SideChat { _, _ in "ok" }, panel = SidePanel()
+        let tab = SideTab(.sideChat, in: Project(path: "/nonexistent/keys", lastOpened: nil, isFavorite: false), sideChat: (chat: chat, number: 1))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 500), styleMask: .titled,
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = NSHostingView(rootView: SideChatView(tab: tab, chat: chat, agent: AgentID(rawValue: "claude"), panel: panel))
+        panel.focus(tab)
+        wait { window.firstResponder is NSTextView }
+        let field = window.firstResponder as! NSTextView
+        RunLoop.main.run(until: .now + 0.2) // The focus reaches the view a step later.
+        func press(_ flags: NSEvent.ModifierFlags) {
+            let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
+                                         windowNumber: window.windowNumber, context: nil, characters: "\r",
+                                         charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!
+            if flags.contains(.command) { precondition(window.performKeyEquivalent(with: event)) } else { window.sendEvent(event) }
+            RunLoop.main.run(until: .now + 0.05)
+        }
+        field.insertText("one", replacementRange: field.selectedRange())
+        press(.command)
+        field.insertText("two", replacementRange: field.selectedRange())
+        precondition(chat.draft == "one\ntwo" && chat.exchanges.isEmpty, chat.draft)
+        press([])
+        wait { !chat.busy }
+        precondition(chat.exchanges.map(\.question) == ["one\ntwo"] && chat.draft.isEmpty)
     }
 
     /// The row and the menu, and that no question reaches the disk.
