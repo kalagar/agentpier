@@ -146,7 +146,7 @@ struct WorkspaceView: View {
 
     private var chatTitle: String {
         guard let chat = store.selected else { return "agentpier" }
-        return "\(chat.agent.provider == .codex ? "codex" : "claude") · \(chat.isNew ? "new-chat" : chat.title)"
+        return "\(chat.agent.provider.rawValue) · \(chat.isNew ? "new-chat" : chat.title)"
     }
 
     /// Red while the pane shows that its agent did not start.
@@ -852,7 +852,7 @@ private struct NewSessionView: View {
                     Button("Start") { setup.start() }.keyboardShortcut(.return, modifiers: .command)
                     Button("Model") { setup.toggle(.model) }.keyboardShortcut("m", modifiers: [.command, .shift])
                     Button("Effort") { setup.toggle(.effort) }.keyboardShortcut("e", modifiers: [.command, .shift])
-                    ForEach(Array(AgentID.allCases.prefix(9).enumerated()), id: \.offset) { index, agent in
+                    ForEach(Array(setup.agentChoices.prefix(9).enumerated()), id: \.offset) { index, agent in
                         Button(agent.label) { setup.selectAgent(agent) }
                             .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
                     }

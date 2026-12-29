@@ -147,7 +147,7 @@ extension SessionHistory {
     /// All finished edits of a saved conversation and its subagents, in order.
     /// Nil if they cannot be read.
     static func edits(id: String, agent: AgentID) async -> [AgentEdit]? {
-        guard agent.isKnown else { return nil }
+        guard agent.isKnown, agent.provider != .copilot else { return nil }
         let codex = ExecutableLocator.find("codex")
         return await Task.detached(priority: .userInitiated) {
             if agent.provider == .claude { return claudeEdits(id: id, home: agent.claudeConfigDirectory) }

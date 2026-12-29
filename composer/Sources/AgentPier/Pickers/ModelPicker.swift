@@ -141,7 +141,6 @@ struct ModelPicker: View {
         let catalog = model.catalog
         let age = catalog.map { RelativeTime.string($0.fetchedAt) } ?? ""
         let version = catalog?.agentVersion.map { " \($0)" } ?? ""
-        if model.agent.isPreview { return ("info.circle", Theme.Palette.textMuted, CopilotProvider.notConnected) }
         switch model.status {
         case .failed(let reason):
             if catalog?.source == .documented {

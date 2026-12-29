@@ -53,9 +53,9 @@ enum AccountRegistry {
         return builtIn
     }()
 
-    /// Copilot accounts cannot run yet, and nothing may pass for the preview.
+    /// Copilot uses the CLI's single local sign-in and has no cmux entry.
     static func usable(_ accounts: [AccountConfig]) -> [AccountConfig] {
-        var seen: Set = ["", AgentID.copilotPreview.rawValue]
+        var seen: Set = ["", AgentID.copilot.rawValue]
         return Array(accounts.filter { $0.provider != .copilot && seen.insert($0.id).inserted }.prefix(9))
     }
 
@@ -86,16 +86,15 @@ struct AgentID: Hashable, Codable, Identifiable, Sendable {
         try container.encode(rawValue)
     }
 
-    /// Shows Copilot's look in the workspace. It is no configured account, so nothing runs under it.
-    static let copilotPreview = AgentID(rawValue: "copilot-preview")
-    var isPreview: Bool { self == .copilotPreview }
+    /// Keep the old preview ID so its saved tabs and drafts still open.
+    static let copilot = AgentID(rawValue: "copilot-preview")
 
     static var allCases: [AgentID] { AccountRegistry.accounts.map { AgentID(rawValue: $0.id) } }
     static var fallback: AgentID { allCases[0] }
 
     /// Nil when the id is not a configured account (e.g. a stale preference).
     static func configured(_ id: AgentID?) -> AgentID? {
-        guard let id, allCases.contains(id) else { return nil }
+        guard let id, id == .copilot || allCases.contains(id) else { return nil }
         return id
     }
 
@@ -105,14 +104,14 @@ struct AgentID: Hashable, Codable, Identifiable, Sendable {
 
     /// An unknown account must not pass for another one, so it only has its id.
     var config: AccountConfig {
-        if isPreview {
-            return AccountConfig(id: rawValue, provider: .copilot, label: "Copilot", descriptor: "Not connected yet")
+        if self == .copilot {
+            return AccountConfig(id: rawValue, provider: .copilot, label: "Copilot", descriptor: "GitHub Copilot CLI")
         }
         return known ?? AccountConfig(id: rawValue, provider: rawValue.contains("codex") ? .codex : .claude, label: rawValue)
     }
 
     /// False when nothing but the id is left of a removed account.
-    var isKnown: Bool { known != nil }
+    var isKnown: Bool { self == .copilot || known != nil }
 
     /// Nothing may run under an account that is not configured.
     var isConfigured: Bool { Self.configured(self) != nil }

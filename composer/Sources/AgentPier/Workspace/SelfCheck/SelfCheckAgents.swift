@@ -158,6 +158,8 @@ extension SessionHistory {
         checkSideChats(in: folder, stub: stub, wait: wait, running: { !recorded().isEmpty })
         checkCodex(
             in: folder, stub: { stub("codex", $0) }, wait: wait, running: { !recorded().isEmpty })
+        checkCopilot(in: folder, stub: { stub("copilot", $0) }, wait: wait)
+        wait { recorded().isEmpty }
         checkSkills(
             in: folder, stub: { stub("codex", $0) }, wait: wait, running: { !recorded().isEmpty })
     }

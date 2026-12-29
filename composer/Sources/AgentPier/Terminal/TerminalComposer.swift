@@ -28,7 +28,8 @@ enum TerminalComposer {
 
     static func run(_ args: [String]) async -> Never {
         var options = parse(args)
-        agent = options.agent ?? AgentID.configured(store.data.lastAgent) ?? .fallback
+        let savedAgent = AgentID.configured(store.data.lastAgent)
+        agent = options.agent ?? (savedAgent == .copilot ? nil : savedAgent) ?? .fallback
         project = options.project ?? defaultProject()
         applyPreferences()
         if let m = options.model { model = m }

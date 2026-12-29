@@ -469,6 +469,10 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     private static func startChat(_ agent: AgentID, _ project: Project, _ preference: LaunchPreference,
                                   _ permission: PermissionMode?,
                                   _ prompt: Draft, tab: UUID, resuming id: String? = nil) -> any AgentChat {
+        if agent.provider == .copilot {
+            return CopilotChat(directory: project.path, model: preference.model, effort: preference.effort,
+                               prompt: prompt, tab: tab, resuming: id)
+        }
         guard agent.provider == .claude else {
             return CodexChat(agent: agent, directory: project.path, model: preference.model, effort: preference.effort,
                              permission: permission ?? .account, prompt: prompt, tab: tab, resuming: id)
@@ -502,12 +506,15 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         // A removed account must not fall back to another one.
         let unavailable = blocked.contains(tab.id) ? Self.blockedText : agent.isConfigured ? nil : agent.missingText
         // As the chat was left, Bypass permissions and Full access too.
-        let permission: PermissionMode? = !agent.isConfigured ? nil
+        let permission: PermissionMode? = !agent.isConfigured || agent.provider == .copilot ? nil
             : PermissionMode(saved: tab.permission, for: agent.provider) ?? (agent.provider == .codex ? .account : .accountSetting(for: agent, in: project.path))
         weak var restored: DeferredChat?
         let chat = DeferredChat(restoring: conversation, agent: agent, project: project,
                                 stopped: tab.stopped, unavailable: unavailable, permission: permission) { prompt in
-            Self.startChat(agent, project, preference, restored?.permission, prompt, tab: tab.id, resuming: conversation)
+            if agent.provider == .copilot, !prompt.attachments.isEmpty || prompt.skill != nil {
+                throw SetupError(message: "Copilot chats support text messages.")
+            }
+            return Self.startChat(agent, project, preference, restored?.permission, prompt, tab: tab.id, resuming: conversation)
         }
         restored = chat
         let session = Session(id: tab.id, agent: agent, project: project, preference: preference, chat: chat)

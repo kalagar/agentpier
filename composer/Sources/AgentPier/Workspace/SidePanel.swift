@@ -188,7 +188,7 @@ extension Session {
     /// The menu dims what this chat does not offer yet.
     func offers(_ kind: SideTab.Kind) -> Bool {
         switch kind {
-        case .sideChat: hasMessages
+        case .sideChat: hasMessages && agent.provider != .copilot
         // Copilot's come with its own epic.
         case .mcp: agent.provider != .copilot
         default: true

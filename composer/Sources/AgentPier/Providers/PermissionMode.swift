@@ -17,7 +17,11 @@ enum PermissionMode: String {
     case account
 
     static func offered(for provider: ProviderKind) -> [PermissionMode] {
-        provider == .codex ? [.readOnly, .askForApproval, .approveForMe, .fullAccess] : [.manual, .acceptEdits, .plan, .auto, .bypass]
+        switch provider {
+        case .claude: [.manual, .acceptEdits, .plan, .auto, .bypass]
+        case .codex: [.readOnly, .askForApproval, .approveForMe, .fullAccess]
+        case .copilot: []
+        }
     }
 
     init(reported name: String) { self = Self.claude(name) ?? .unknown }

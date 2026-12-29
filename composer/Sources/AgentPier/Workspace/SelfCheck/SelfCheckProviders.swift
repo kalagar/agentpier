@@ -27,7 +27,7 @@ extension SessionHistory {
             )
         }
         AccountColours.shared.chosen = [:]
-        let copilot = AgentID.copilotPreview
+        let copilot = AgentID.copilot
 
         // The set, and the installer's accounts before any choice.
         precondition(
@@ -96,7 +96,7 @@ extension SessionHistory {
             shows(one, .claude, "#E88952") && shows(two, .claude, "#38BDF8")
                 && shows(three, .codex, "#10A37F"))
         precondition(
-            shows(copilot, .copilot, "#9B7BFF") && !copilot.isConfigured
+            shows(copilot, .copilot, "#9B7BFF") && copilot.isConfigured
                 && AgentID(argument: "copilot") == nil)
         for mark in [BrandMark.claude, .codex, .copilot] {
             precondition(mark.image.isValid && mark.image.size.width > 0)
@@ -178,35 +178,26 @@ extension SessionHistory {
             tabs[0].saved.model == "m" && tabs[1].saved.model == "m"
                 && !tabs.contains { $0.locked || $0.busy })
 
-        // The preview keeps its look with a model that Codex has too, and cannot send.
+        // Copilot is a workspace account even when the CLI is missing.
         setup.selectAgent(copilot)
-        precondition(setup.modelChipLabel == "Auto" && setup.effortChipLabel == "High")
-        setup.selectModel("gpt-5")
+        precondition(setup.modelChipLabel == "Auto" && setup.effortChipLabel == "Default effort")
         precondition(shows(tabs[2].agent, .copilot, "#9B7BFF"))
-        setup.start()
-        precondition(
-            setup.blockingIssue == "Copilot is not connected yet" && !setup.canStart
-                && !setup.isLaunching)
-        do {
-            try setup.onLaunch!(
-                LaunchRequest(
-                    agent: copilot, project: project, model: nil, effort: nil, prompt: "x"))
-            preconditionFailure("started the Copilot preview")
-        } catch { precondition(error.localizedDescription == "Copilot is not connected yet") }
+        precondition(setup.canStart == (ExecutableLocator.find("copilot") != nil))
         precondition(!tabs[2].locked && setup.prompt == "text of one")
         precondition(setup.agentChoices == [one, two, three, copilot])
+        precondition(!ComposerModel(agent: copilot).agentChoices.contains(copilot))
         setup.selectModel(nil)
 
         // It comes back with its text. Older versions could not read a Copilot account in the file.
         store.save()
         let (saved, drafts, _) = SessionStore(folder: folder).load()
         precondition(
-            saved.accounts?.map(\.id) == ["one", "three"] && saved.tabs![2].agent == copilot)
+            saved.accounts?.map(\.id) == ["one", "three", copilot.id] && saved.tabs![2].agent == copilot)
         let back = controller.session(for: saved.tabs![2], in: project, text: drafts[2].text)
         precondition(
             back.agent == copilot && back.setup!.prompt == "text of one" && back.usable
-                && !back.setup!.canStart)
-        precondition(back.setup!.modelChipLabel == "Auto" && back.setup!.effortChipLabel == "High")
+                && back.setup!.canStart == (ExecutableLocator.find("copilot") != nil))
+        precondition(back.setup!.modelChipLabel == "Auto" && back.setup!.effortChipLabel == "Default effort")
         back.setup!.selectAgent(one)
         precondition(
             back.setup!.blockingIssue == nil && !back.setup!.needsMessage

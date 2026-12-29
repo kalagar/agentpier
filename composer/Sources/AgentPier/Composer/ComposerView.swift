@@ -265,7 +265,7 @@ private struct ComposerCard: View {
                              focusToken: model.promptFocusToken,
                              onSubmit: { model.start() },
                              onCancel: { model.cancel() },
-                             files: model.hasFixedProject ? .init(add: model.attach, targeted: $filesTargeted, link: link) : nil)
+                             files: model.hasFixedProject && model.agent.provider != .copilot ? .init(add: model.attach, targeted: $filesTargeted, link: link) : nil)
                     .frame(height: min(max(editorHeight, (Theme.isTerminal ? 32 : minEditorHeight).zoomed), maxEditorHeight.zoomed))
               }
               if Theme.isTerminal { SendButton(model: model) }
@@ -275,7 +275,7 @@ private struct ComposerCard: View {
 
             SuggestionMenu(text: $model.prompt, agent: model.agent,
                            directory: model.project?.path, focused: focused,
-                           link: model.hasFixedProject ? link : nil, skill: model.hasFixedProject ? $model.skill : nil)
+                           link: model.hasFixedProject && model.agent.provider != .copilot ? link : nil, skill: model.hasFixedProject ? $model.skill : nil)
                 .padding(.horizontal, 10.zoomed)
                 .padding(.top, 8.zoomed)
 
@@ -302,7 +302,7 @@ private struct ComposerCard: View {
                 DropHint(text: "Drop files to attach them", icon: "paperclip", accent: model.agent.accent)
             }
         }
-        .dropsFiles(model.hasFixedProject, targeted: $filesTargeted, model.attach)
+        .dropsFiles(model.hasFixedProject && model.agent.provider != .copilot, targeted: $filesTargeted, model.attach)
         .motion(Theme.Motion.standard, value: focused)
         .motion(Theme.Motion.quick, value: dropTargeted)
         .motion(Theme.Motion.quick, value: editorHeight)
@@ -329,14 +329,14 @@ private struct ComposerToolbar: View {
                     .background(Theme.Palette.borderStrong)
                 TerminalBranch(folder: project.path)
             }
-            if model.hasFixedProject { AttachButton(model: model) }
+            if model.hasFixedProject, model.agent.provider != .copilot { AttachButton(model: model) }
             if !model.hasFixedProject {
                 chip(.project, model.project?.name ?? "Select folder", missing: model.project == nil)
                     .help(model.project?.abbreviatedPath ?? "Choose the project folder (⌘F)")
                     .accessibilityLabel(model.project.map { "Project: \($0.name)" } ?? "Select folder")
             }
             chip(.agent, model.agent.label)
-                .help("Agent & account (\(AgentID.shortcutRange))")
+                .help("Agent & account (\(model.hasFixedProject ? "⌘1–\(min(model.agentChoices.count, 9))" : AgentID.shortcutRange))")
                 .accessibilityLabel("Agent: \(model.agent.label)")
             chip(.model, model.modelChipLabel,
                  warning: model.blockingIssue != nil && model.selectedModel == nil && model.model != nil)

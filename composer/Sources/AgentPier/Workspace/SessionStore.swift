@@ -79,7 +79,7 @@ final class Session: Identifiable {
     var hasUnsent: Bool { !unsent.isEmpty || !unsentAttachments.isEmpty }
     /// False when the tab came back but cannot continue as it was.
     var usable: Bool {
-        project.exists && !chat.ended && chat.unavailable == nil && (agent.isConfigured || agent.isPreview)
+        project.exists && !chat.ended && chat.unavailable == nil && agent.isConfigured
     }
 
     func state(front: Bool) -> TabState {
@@ -540,7 +540,7 @@ final class DeferredChat: AgentChat {
         self.unavailable = unavailable
         self.stopped = stopped
         nextPermission = permission
-        agentName = agent.provider == .claude ? "Claude" : "Codex"
+        agentName = agent.provider.name
         name = "Loading…"
         loading = true
         pastEdits = .unread

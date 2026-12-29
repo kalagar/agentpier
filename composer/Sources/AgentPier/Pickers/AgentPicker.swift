@@ -11,12 +11,12 @@ struct AgentPicker: View {
         PopoverSurface(width: 290) {
             SectionLabel(text: "Agent & account")
             ForEach(Array(agents.enumerated()), id: \.element) { index, agent in
-                PickerRowView(title: agent.label, subtitle: agent.descriptor, tag: agent.isPreview ? "Preview" : nil,
+                PickerRowView(title: agent.label, subtitle: agent.descriptor, tag: nil,
                               isSelected: agent == model.agent, isHighlighted: index == highlighted) {
                     AgentTile(agent: agent, size: 28)
                 } trailing: {
-                    if !agent.isPreview {
-                        Text("⌘\(String(agent.shortcutDigit))")
+                    if index < 9 {
+                        Text("⌘\(index + 1)")
                             .font(Theme.Typeface.caption)
                             .foregroundStyle(Theme.Palette.textMuted)
                     }
@@ -31,7 +31,7 @@ struct AgentPicker: View {
         .focused($focused)
         .listKeyboardNavigation(count: agents.count, highlighted: $highlighted,
                                 onSelect: { choose(agents[$0]) },
-                                onDigit: { if $0 <= AgentID.allCases.count { choose(agents[$0 - 1]) } },
+                                onDigit: { if $0 <= agents.count { choose(agents[$0 - 1]) } },
                                 onClose: { model.popover = nil })
         .onAppear {
             highlighted = agents.firstIndex(of: model.agent) ?? 0

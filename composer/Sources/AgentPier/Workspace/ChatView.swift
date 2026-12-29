@@ -302,7 +302,7 @@ struct ChatView: View {
             .stroke(agent.accent.opacity(dropTargeted ? 0.8 : Theme.isTerminal ? 0 : Theme.Tint.composerBorder), lineWidth: dropTargeted ? 1.5 : 1))
         .overlay(alignment: .top) { if Theme.isTerminal { Hairline(.horizontal) } }
         .overlay { if dropTargeted { DropHint(text: "Drop files to attach them", icon: "paperclip", accent: agent.accent) } }
-        .dropsFiles(active && !chat.ended, targeted: $dropTargeted, onAttach)
+        .dropsFiles(active && !chat.ended && agent.provider != .copilot, targeted: $dropTargeted, onAttach)
     }
 
     private var messageLine: some View {
@@ -319,7 +319,7 @@ struct ChatView: View {
                      onSubmit: {}, onCancel: {},
                      chat: .init(label: "Message \(agent.label)", onReturn: pressReturn, onEscape: { _ = answerCard(allow: false) },
                                  completion: { suggestion }, onArrow: onArrow, composing: $composing),
-                     files: .init(add: onAttach, targeted: $dropTargeted, link: link))
+                     files: agent.provider == .copilot ? nil : .init(add: onAttach, targeted: $dropTargeted, link: link))
             .frame(height: min(draftHeight, maxDraftHeight))
             .disabled(chat.ended)
             .overlay(alignment: .leading) {
@@ -340,10 +340,12 @@ struct ChatView: View {
 
     private var footer: some View {
         HStack(spacing: 6.zoomed) {
-            Button("Attach files", systemImage: "paperclip") { Attachment.choose(in: directory, onAttach, done: takeFocus) }
-                .buttonStyle(BoxButtonStyle())
-                .disabled(chat.ended)
-                .help("Attach files")
+            if agent.provider != .copilot {
+                Button("Attach files", systemImage: "paperclip") { Attachment.choose(in: directory, onAttach, done: takeFocus) }
+                    .buttonStyle(BoxButtonStyle())
+                    .disabled(chat.ended)
+                    .help("Attach files")
+            }
             // Fewer where the box is narrow; the tab's tooltip names them all.
             ViewThatFits(in: .horizontal) {
                 chips(choices)
@@ -402,8 +404,10 @@ struct ChatView: View {
                 .background(Palette.borderStrong)
             TerminalBranch(folder: directory)
             Spacer(minLength: 0)
-            Button("Attach files", systemImage: "paperclip") { Attachment.choose(in: directory, onAttach, done: takeFocus) }
-                .help("Attach files")
+            if agent.provider != .copilot {
+                Button("Attach files", systemImage: "paperclip") { Attachment.choose(in: directory, onAttach, done: takeFocus) }
+                    .help("Attach files")
+            }
             Button("Dictate", systemImage: "mic") {
                 NSApp.sendAction(Selector(("startDictation:")), to: nil, from: nil)
             }
@@ -445,12 +449,16 @@ struct ChatView: View {
         guard active, empty, let request = chat.approvals.first, !request.isQuestion,
               let key = NSApp.currentEvent, key.type == .keyDown, !key.isARepeat, [36, 53].contains(key.keyCode),
               key.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift]) else { return false }
-        if allow { chat.allow(request, always: false, answers: nil) } else { chat.deny(request) }
+        if allow {
+            if request.offersAllow { chat.allow(request, always: false, answers: nil) }
+        } else {
+            chat.deny(request)
+        }
         return true
     }
 
     private func send() {
-        if Usage.isCommand(draft), attachments.isEmpty {
+        if Usage.isCommand(draft), attachments.isEmpty, agent.provider != .copilot {
             draft = ""
             return onUsage()
         }
@@ -815,8 +823,10 @@ private struct ApprovalCard: View {
             Button("Always Allow") { chat.allow(request, always: true, answers: nil) }
                 .buttonStyle(AccountButtonStyle(agent: agent, secondary: true))
         }
-        Button("Allow") { chat.allow(request, always: false, answers: nil) }
-            .buttonStyle(AccountButtonStyle(agent: agent, shortcut: "⏎"))
+        if request.offersAllow {
+            Button("Allow") { chat.allow(request, always: false, answers: nil) }
+                .buttonStyle(AccountButtonStyle(agent: agent, shortcut: "⏎"))
+        }
     }
 
     private func quiet(_ text: String, font: Font) -> some View {

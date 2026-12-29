@@ -53,6 +53,7 @@ struct ApprovalRequest: Identifiable {
     var blocks: [Block] = []
     /// Counts changes of the content while the card is open.
     var version = 0
+    var offersAllow = true
     /// Names exactly what the card shows.
     var shownID: String { "\(id)/\(version)" }
 

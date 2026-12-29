@@ -17,6 +17,8 @@ enum SessionHistory {
 
     static func load(id: String, agent: AgentID) async -> Loaded {
         guard agent.isKnown else { return Loaded(unreadable: true) }
+        // Copilot replays the transcript over ACP when the user continues the tab.
+        if agent.provider == .copilot { return Loaded(name: agent.label) }
         let codex = ExecutableLocator.find("codex")
         return await Task.detached(priority: .userInitiated) {
             var loaded = agent.provider == .claude

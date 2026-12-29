@@ -70,7 +70,8 @@ final class ComposerModel {
     init(agent: AgentID?, project fixed: Project? = nil) {
         hasFixedProject = fixed != nil
         let lastHere = fixed.flatMap { [store] in store.data.projectAgents?[$0.path] }
-        self.agent = agent ?? AgentID.configured(lastHere) ?? AgentID.configured(store.data.lastAgent) ?? .fallback
+        let preferred = agent ?? AgentID.configured(lastHere) ?? AgentID.configured(store.data.lastAgent) ?? .fallback
+        self.agent = fixed == nil && preferred == .copilot ? .fallback : preferred
         if let fixed {
             project = fixed
         } else if let last = store.data.lastProjectPath {
@@ -146,7 +147,7 @@ final class ComposerModel {
             return agent.provider == .claude ? "The account's own model setting" : "Codex's default model"
         }
         let name = catalog?.model(id)?.displayName ?? id
-        if agent.isPreview { return name }
+        if agent.provider == .copilot { return name }
         if !defaults.isConfigured { return "\(name), the account's default" }
         return "\(name), from your \(agent.provider == .claude ? "settings" : "config.toml")"
     }
@@ -176,7 +177,10 @@ final class ComposerModel {
     /// Non-nil when the current combination cannot be launched.
     var blockingIssue: String? {
         guard let project else { return "Select a project folder" }
-        if agent.isPreview { return CopilotProvider.notConnected }
+        if agent.provider == .copilot {
+            if ExecutableLocator.find("copilot") == nil { return "Install the GitHub Copilot CLI to start a chat." }
+            if !attachments.isEmpty { return "Copilot chats support text messages." }
+        }
         if !agent.isConfigured { return "\(agent.missingText). Choose an account." }
         // A fixed project is checked in `start()`: nothing re-renders this when the folder comes back.
         if !hasFixedProject, !project.exists { return "\(project.abbreviatedPath) no longer exists" }
@@ -195,8 +199,8 @@ final class ComposerModel {
     /// A tab needs a first message; the launcher also starts without one.
     var needsMessage: Bool { hasFixedProject && attachments.isEmpty && prompt.allSatisfy(\.isWhitespace) }
 
-    /// The accounts of the menu: only the workspace has the Copilot preview.
-    var agentChoices: [AgentID] { AgentID.allCases + (hasFixedProject ? [.copilotPreview] : []) }
+    /// Copilot is available in workspace tabs.
+    var agentChoices: [AgentID] { AgentID.allCases + (hasFixedProject ? [.copilot] : []) }
 
     // MARK: Projects
 
@@ -261,7 +265,7 @@ final class ComposerModel {
 
     func selectModel(_ id: String?) {
         model = id
-        if !agent.isPreview { store.recordModel(id, for: agent) }
+        store.recordModel(id, for: agent)
         dropUnsupportedEffort()
     }
 
@@ -276,7 +280,7 @@ final class ComposerModel {
 
     func selectEffort(_ id: String?) {
         effort = id
-        if !agent.isPreview { store.recordEffort(id, for: agent) }
+        store.recordEffort(id, for: agent)
     }
 
     func selectPermission(_ mode: PermissionMode) {
@@ -323,6 +327,12 @@ final class ComposerModel {
     // MARK: Catalogs
 
     func loadCatalog(_ agent: AgentID) {
+        if agent.provider == .copilot {
+            // The preview cached a fixed effort. Use the current built-in defaults.
+            catalogs[agent] = CopilotProvider().fallbackCatalog(for: agent)
+            catalogStatus[agent] = .ready
+            return
+        }
         if catalogs[agent] == nil {
             if let cached = CatalogCache.load(agent) {
                 catalogs[agent] = cached
@@ -341,13 +351,13 @@ final class ComposerModel {
         Task { [weak self] in
             do {
                 let fresh = try await provider.discover(for: agent)
-                CatalogCache.store(fresh, for: agent)
+                if agent.provider != .copilot { CatalogCache.store(fresh, for: agent) }
                 guard let self else { return }
                 self.store.pinModel(for: agent, in: fresh)
                 withMotion(Theme.Motion.quick) {
                     self.catalogs[agent] = fresh
                     self.catalogStatus[agent] = .ready
-                    guard agent == self.agent, !agent.isPreview else { return }
+                    guard agent == self.agent, agent.provider != .copilot else { return }
                     self.model = self.model.map(fresh.exactID)
                     self.dropLeftoverEffort()
                 }
@@ -361,11 +371,11 @@ final class ComposerModel {
     // MARK: Actions
 
     func start() {
-        if let onUsage, Usage.isCommand(prompt), attachments.isEmpty, agent.isConfigured {
+        if let onUsage, Usage.isCommand(prompt), attachments.isEmpty, agent.isConfigured, agent.provider != .copilot {
             prompt = ""
             return onUsage(agent)
         }
-        if let onMcp, SuggestionCatalog.isMcpCommand(prompt), attachments.isEmpty, agent.isConfigured {
+        if let onMcp, SuggestionCatalog.isMcpCommand(prompt), attachments.isEmpty, agent.isConfigured, agent.provider != .copilot {
             prompt = ""
             return onMcp()
         }
