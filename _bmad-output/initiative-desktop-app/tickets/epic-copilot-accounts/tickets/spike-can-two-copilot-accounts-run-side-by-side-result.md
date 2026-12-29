@@ -1,7 +1,7 @@
 ---
 title: "Can two Copilot accounts run side by side?"
 ticket: 1
-status: built
+status: done
 review: medium
 baseline_revision: "3b9915cf7954ff8a15a8c73808365a74e5793db5"
 ---
