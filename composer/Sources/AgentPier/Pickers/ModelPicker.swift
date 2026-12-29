@@ -159,7 +159,7 @@ struct ModelPicker: View {
             guard let catalog else { return ("clock", Theme.Palette.textMuted, "Discovering models…") }
             switch catalog.source {
             case .live:
-                return ("checkmark.circle", Theme.Palette.success, "Live from \(model.agent.provider == .claude ? "Claude Code" : "Codex")\(version) · \(age)")
+                return ("checkmark.circle", Theme.Palette.success, "Live from \(model.agent.provider == .claude ? "Claude Code" : model.agent.provider.name)\(version) · \(age)")
             case .cached:
                 return ("clock", Theme.Palette.textMuted, "Cached list from \(age) · refreshing")
             case .documented:

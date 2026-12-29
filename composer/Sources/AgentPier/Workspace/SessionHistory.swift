@@ -15,15 +15,15 @@ enum SessionHistory {
     /// The name of an image whose own name is not saved.
     static let image = "Image"
 
-    static func load(id: String, agent: AgentID) async -> Loaded {
+    static func load(id: String, agent: AgentID, directory: String = NSHomeDirectory()) async -> Loaded {
         guard agent.isKnown else { return Loaded(unreadable: true) }
-        // Copilot replays the transcript over ACP when the user continues the tab.
-        if agent.provider == .copilot { return Loaded(name: agent.label) }
         let codex = ExecutableLocator.find("codex")
         return await Task.detached(priority: .userInitiated) {
-            var loaded = agent.provider == .claude
-                ? claude(id: id, home: agent.claudeConfigDirectory)
-                : self.codex(id: id, path: codex, environment: agent.processEnvironment)
+            var loaded = switch agent.provider {
+            case .claude: claude(id: id, home: agent.claudeConfigDirectory)
+            case .codex: self.codex(id: id, path: codex, environment: agent.processEnvironment)
+            case .copilot: copilot(id: id, name: agent.label, directory: directory)
+            }
             loaded.items.stopTools()
             if loaded.items.count > limit {
                 loaded.items = [ChatItem(kind: .notice, text: "Showing the latest part of this conversation.")]
@@ -31,6 +31,56 @@ enum SessionHistory {
             }
             return loaded
         }.value
+    }
+
+    // MARK: Copilot
+
+    /// Copilot replays a conversation when it is loaded. No message is sent.
+    private static func copilot(id: String, name: String, directory: String) -> Loaded {
+        do {
+            let updates = try CopilotACP.run(directory: directory, timeout: 20) { call, updates in
+                _ = try call("session/load", ["sessionId": id, "cwd": directory, "mcpServers": []])
+                return updates()
+            }
+            var items: [ChatItem] = []
+            var tools: [String: [String: Any]] = [:]
+            for update in updates {
+                switch update["sessionUpdate"] as? String {
+                case "user_message_chunk": appendCopilot(update, as: .user, to: &items)
+                case "agent_message_chunk": appendCopilot(update, as: .assistant, to: &items)
+                case "tool_call", "tool_call_update":
+                    guard let id = update["toolCallId"] as? String else { continue }
+                    let tool = (tools[id] ?? [:]).merging(update.filter { !($0.value is NSNull) }) { $1 }
+                    tools[id] = tool
+                    applyCopilot(tool: tool, to: &items)
+                default: break
+                }
+            }
+            return Loaded(items: items, name: name)
+        } catch {
+            let missing = (error as? CopilotError)?.code == -32002
+            return Loaded(name: name, missing: missing, unreadable: !missing)
+        }
+    }
+
+    static func appendCopilot(_ update: [String: Any], as kind: ChatItem.Kind, to items: inout [ChatItem]) {
+        guard let text = (update["content"] as? [String: Any])?["text"] as? String else { return }
+        if let last = items.indices.last, items[last].kind == kind { items[last].text += text }
+        else { items.append(ChatItem(kind: kind, text: text)) }
+    }
+
+    static func applyCopilot(tool: [String: Any], to items: inout [ChatItem]) {
+        guard let id = tool["toolCallId"] as? String else { return }
+        let title = tool["title"] as? String
+        if !items.contains(where: { $0.toolID == id }) {
+            items.append(ChatItem(kind: .tool, text: title ?? "Tool", toolID: id, toolName: title ?? "Tool"))
+        }
+        guard let index = items.firstIndex(where: { $0.toolID == id }) else { return }
+        if let title { items[index].toolName = title; items[index].text = title }
+        if let input = tool["rawInput"] as? [String: Any] { items[index].input = input }
+        if let text = tool["rawOutput"] as? String { items[index].output = text }
+        if tool["status"] as? String == "completed" { items[index].state = .done }
+        if tool["status"] as? String == "failed" { items[index].state = .failed }
     }
 
     // MARK: Codex

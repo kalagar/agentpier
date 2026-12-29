@@ -33,7 +33,32 @@ enum AuthChecker {
         return env.merging(agent.processEnvironment) { $1 }
     }
 
+    /// Changed only by the self-check.
+    nonisolated(unsafe) static var copilotTimeout: TimeInterval = 15
+
+    /// Copilot has no status command. Loading a conversation that does not
+    /// exist tells "not found" only when it is signed in, and creates nothing.
+    private static func checkCopilot() async -> AuthStatus {
+        guard ExecutableLocator.find("copilot") != nil else {
+            return AuthStatus(loggedIn: false, detail: "copilot is not installed")
+        }
+        let timeout = copilotTimeout
+        return await Task.detached {
+            do {
+                try CopilotACP.run(timeout: timeout) { call, _ in
+                    _ = try call("session/load", ["sessionId": "00000000-0000-0000-0000-000000000000",
+                                                  "cwd": CopilotACP.scratch, "mcpServers": []])
+                }
+            } catch let error as CopilotError {
+                if error.code == -32002 { return AuthStatus(loggedIn: true, detail: "") }
+                if error.code == -32000 { return AuthStatus(loggedIn: false, detail: "Not signed in") }
+            } catch {}
+            return AuthStatus(loggedIn: false, detail: "Could not check")
+        }.value
+    }
+
     static func check(_ agent: AgentID) async -> AuthStatus {
+        if agent.provider == .copilot { return await checkCopilot() }
         let binary = agent.provider == .claude ? "claude" : "codex"
         guard let path = ExecutableLocator.find(binary) else {
             return AuthStatus(loggedIn: false, detail: "\(binary) is not installed")
@@ -115,7 +140,7 @@ final class AuthModel {
     /// Reads the usage of accounts whose values are missing or old, or of all with `usage`.
     func refresh(usage: Bool = false) {
         if usage { usageWanted.formUnion(AgentID.allCases) }
-        for agent in AgentID.allCases where !signingOut.contains(agent) { check(agent) }
+        for agent in AgentID.accountRows where !signingOut.contains(agent) { check(agent) }
     }
 
     @discardableResult
@@ -136,7 +161,7 @@ final class AuthModel {
         if !status.loggedIn || statuses[agent].map({ $0 != status }) == true { usage[agent] = nil }
         statuses[agent] = status
         let wanted = usageWanted.remove(agent) != nil
-        guard status.loggedIn, wanted || usage[agent]?.isOlder(than: usageAge) != false else { return }
+        guard status.loggedIn, agent.provider != .copilot, wanted || usage[agent]?.isOlder(than: usageAge) != false else { return }
         let model = usage[agent] ?? UsageModel(agent: agent, load: loadUsage)
         usage[agent] = model
         Task { await model.refresh() }

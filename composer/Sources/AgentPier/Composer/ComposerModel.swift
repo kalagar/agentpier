@@ -171,7 +171,7 @@ final class ComposerModel {
         if let modelDefault = (selectedModel ?? catalog?.model(defaults.modelID))?.defaultEffort {
             return "Model default (\(EffortCopy.option(modelDefault).label))"
         }
-        return agent.provider == .claude ? "Claude Code chooses per model" : "Codex default"
+        return agent.provider == .claude ? "Claude Code chooses per model" : "\(agent.provider.name) default"
     }
 
     /// Non-nil when the current combination cannot be launched.
@@ -187,6 +187,10 @@ final class ComposerModel {
         // Claude also runs models that it does not list, by their full name.
         if let model, let catalog, agent.provider == .codex, catalog.model(model) == nil {
             return "\(model) is not in the current Codex model list"
+        }
+        // The built-in list only has Auto, so it cannot tell.
+        if let model, let catalog, catalog.source != .documented, agent.provider == .copilot, catalog.model(model) == nil {
+            return "\(model) is not in the current Copilot model list"
         }
         if let effort, catalog != nil, !availableEfforts.isEmpty, !availableEfforts.contains(where: { $0.id == effort }) {
             return "\(modelLabel) does not support \(EffortCopy.option(effort).label) effort"
@@ -271,7 +275,7 @@ final class ComposerModel {
 
     private func dropUnsupportedEffort() {
         let efforts = availableEfforts
-        if let effort, selectedModel != nil || !efforts.isEmpty, !efforts.contains(where: { $0.id == effort }) {
+        if let effort, selectedModel != nil || !efforts.isEmpty || agent.provider == .copilot, !efforts.contains(where: { $0.id == effort }) {
             // Incompatible: fall back to the model's documented default.
             let documented = selectedModel?.defaultEffort
             self.effort = efforts.contains(where: { $0.id == documented }) ? documented : nil
@@ -308,7 +312,7 @@ final class ComposerModel {
             picked = true
             return
         }
-        permission = .accountSetting(for: agent, in: folder)
+        permission = agent.provider == .copilot ? .manual : .accountSetting(for: agent, in: folder)
         guard permission != nil, agent.provider == .codex else { return }
         // The last answer may be outdated, so ask again. A pick made meanwhile stays.
         let shown = permission
@@ -327,14 +331,9 @@ final class ComposerModel {
     // MARK: Catalogs
 
     func loadCatalog(_ agent: AgentID) {
-        if agent.provider == .copilot {
-            // The preview cached a fixed effort. Use the current built-in defaults.
-            catalogs[agent] = CopilotProvider().fallbackCatalog(for: agent)
-            catalogStatus[agent] = .ready
-            return
-        }
         if catalogs[agent] == nil {
-            if let cached = CatalogCache.load(agent) {
+            // The preview of Copilot saved its built-in list, with an effort that does not exist.
+            if let cached = CatalogCache.load(agent), agent.provider != .copilot || cached.source != .documented {
                 catalogs[agent] = cached
                 if agent == self.agent { dropLeftoverEffort() }
             } else if let fallback = Providers.provider(for: agent.provider).fallbackCatalog(for: agent) {
@@ -351,13 +350,13 @@ final class ComposerModel {
         Task { [weak self] in
             do {
                 let fresh = try await provider.discover(for: agent)
-                if agent.provider != .copilot { CatalogCache.store(fresh, for: agent) }
+                CatalogCache.store(fresh, for: agent)
                 guard let self else { return }
                 self.store.pinModel(for: agent, in: fresh)
                 withMotion(Theme.Motion.quick) {
                     self.catalogs[agent] = fresh
                     self.catalogStatus[agent] = .ready
-                    guard agent == self.agent, agent.provider != .copilot else { return }
+                    guard agent == self.agent else { return }
                     self.model = self.model.map(fresh.exactID)
                     self.dropLeftoverEffort()
                 }

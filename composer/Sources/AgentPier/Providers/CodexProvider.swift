@@ -160,7 +160,7 @@ enum AppServerSession {
 }
 
 /// Blocking line reader with a deadline, used on a background thread.
-private final class LineReader {
+final class LineReader {
     private let handle: FileHandle
     private var buffer = Data()
     /// Bytes already searched, so a long line is not rescanned for each chunk.

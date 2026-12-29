@@ -471,7 +471,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
                                   _ prompt: Draft, tab: UUID, resuming id: String? = nil) -> any AgentChat {
         if agent.provider == .copilot {
             return CopilotChat(directory: project.path, model: preference.model, effort: preference.effort,
-                               prompt: prompt, tab: tab, resuming: id)
+                               permission: permission ?? .manual, prompt: prompt, tab: tab, resuming: id)
         }
         guard agent.provider == .claude else {
             return CodexChat(agent: agent, directory: project.path, model: preference.model, effort: preference.effort,
@@ -506,8 +506,13 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         // A removed account must not fall back to another one.
         let unavailable = blocked.contains(tab.id) ? Self.blockedText : agent.isConfigured ? nil : agent.missingText
         // As the chat was left, Bypass permissions and Full access too.
-        let permission: PermissionMode? = !agent.isConfigured || agent.provider == .copilot ? nil
-            : PermissionMode(saved: tab.permission, for: agent.provider) ?? (agent.provider == .codex ? .account : .accountSetting(for: agent, in: project.path))
+        let unsaved: PermissionMode? = switch agent.provider {
+        case .claude: .accountSetting(for: agent, in: project.path)
+        case .codex: .account
+        case .copilot: .manual
+        }
+        let permission: PermissionMode? = !agent.isConfigured ? nil
+            : PermissionMode(saved: tab.permission, for: agent.provider) ?? unsaved
         weak var restored: DeferredChat?
         let chat = DeferredChat(restoring: conversation, agent: agent, project: project,
                                 stopped: tab.stopped, unavailable: unavailable, permission: permission) { prompt in
@@ -535,7 +540,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
                     if let mode = await PermissionMode.askCodex(session.agent, in: session.project.path) { chat?.accountPermission(mode) }
                 }
             }
-            let loaded = await SessionHistory.load(id: id, agent: session.agent)
+            let loaded = await SessionHistory.load(id: id, agent: session.agent, directory: session.project.path)
             chat.restored(loaded)
             if loaded.missing { past.refresh(session.project) } // It may still be listed.
         }
@@ -610,7 +615,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         w.title = "Accounts"
         w.backgroundColor = Theme.Palette.nsWindowBackground
         w.isReleasedWhenClosed = false
-        w.contentView = NSHostingView(rootView: SettingsView(auth: auth) { [weak self] agent in self?.signIn(agent) })
+        w.contentView = NSHostingView(rootView: SettingsView(auth: auth, onSignIn: { [weak self] in self?.signIn($0) },
+                                                      onCopilotSignOut: { [weak self] in self?.signIn(.copilot, out: true) }))
         w.delegate = self
         w.center()
         w.makeKeyAndOrderFront(nil)
@@ -625,14 +631,15 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     }
 
     /// Runs the login command in its own window, one per account.
-    private func signIn(_ agent: AgentID) {
+    /// Copilot has no command to sign out, so `out` opens it for `/logout`.
+    private func signIn(_ agent: AgentID, out: Bool = false) {
         if let open = signIns[agent] {
             guard open.terminal.ended else { open.window.makeKeyAndOrderFront(nil); return }
             open.window.close() // It only shows why the last try failed.
         }
         let script: URL
-        do { script = try SessionLauncher.stageLogin(agent) } catch {
-            auth.failure = .init(title: "Could not sign in to \(agent.label)", reason: error.localizedDescription)
+        do { script = try SessionLauncher.stageLogin(agent, out: out) } catch {
+            auth.failure = .init(title: "Could not sign \(out ? "out of" : "in to") \(agent.label)", reason: error.localizedDescription)
             return
         }
         // `-l` loads the login profile so Homebrew/npm paths are found when the
@@ -640,7 +647,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         let terminal = TerminalProcess(executable: "/bin/zsh", args: ["-l", script.path], directory: NSHomeDirectory())
         let w = NSWindow(contentRect: Self.rect(width: 720, height: 440),
                          styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-        w.title = "Sign in to \(agent.label)"
+        w.title = out ? "Sign out of \(agent.label)" : "Sign in to \(agent.label)"
+        if out { w.subtitle = "Type /logout, then close this window." }
         w.isReleasedWhenClosed = false
         w.contentView = terminal.view
         w.delegate = self

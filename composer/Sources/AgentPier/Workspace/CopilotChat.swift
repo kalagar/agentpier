@@ -13,6 +13,8 @@ final class CopilotChat: AgentChat {
     private(set) var answered: Bool
     var onResumeFailed: ((ResumeFailure) -> Void)?
     var onReturned: (([Draft], Bool) -> Void)?
+    /// Copilot's own level. A new one counts at once.
+    private(set) var permission: PermissionMode?
     var undelivered: [Draft] { pending.map { [$0] } ?? [] }
 
     private let directory: String
@@ -22,7 +24,6 @@ final class CopilotChat: AgentChat {
     @ObservationIgnored private var connection: Connection?
     @ObservationIgnored private var pending: Draft?
     @ObservationIgnored private var userItem: UUID?
-    @ObservationIgnored private var loadedHistory = false
     @ObservationIgnored private var approvalOptions: [String: (id: Any, toolID: String, choices: [String: String])] = [:]
 
     private final class Connection {
@@ -30,8 +31,9 @@ final class CopilotChat: AgentChat {
         let input = Pipe()
         var buffer = Data()
         var ready = false
-        var loading = false
-        var history: [ChatItem] = []
+        /// The choices of the tab that Copilot has yet to take.
+        var settings: [String] = []
+        var permissionSent = false
         var tools: [String: [String: Any]] = [:]
 
         func write(_ message: [String: Any]) {
@@ -51,7 +53,9 @@ final class CopilotChat: AgentChat {
         }
     }
 
-    init(directory: String, model: String?, effort: String?, prompt: Draft, tab: UUID, resuming id: String?) {
+    init(directory: String, model: String?, effort: String?, permission: PermissionMode = .manual,
+         prompt: Draft, tab: UUID, resuming id: String?) {
+        self.permission = permission
         self.directory = directory
         self.model = model
         self.effort = effort
@@ -100,6 +104,33 @@ final class CopilotChat: AgentChat {
         ended = true
     }
 
+    func setPermission(_ mode: PermissionMode) {
+        guard !ended, mode != permission else { return }
+        permission = mode
+        // Before that, it goes out with the other choices.
+        if let connection, connection.permissionSent { set("allow_all", on: connection, id: 5) }
+    }
+
+    private func set(_ option: String, on link: Connection, id: Int) {
+        guard let sessionID else { return }
+        let value: String? = switch option {
+        case "model": model ?? "auto"
+        case "reasoning_effort": effort
+        default: permission?.copilotValue
+        }
+        if option == "allow_all" { link.permissionSent = true }
+        request(id, "session/set_config_option", ["sessionId": sessionID, "configId": option, "value": value ?? ""], on: link)
+    }
+
+    /// One choice at a time, then the message.
+    private func configure(_ link: Connection) {
+        guard !link.settings.isEmpty else {
+            link.ready = true
+            return prompt(on: link)
+        }
+        set(link.settings.removeFirst(), on: link, id: 3)
+    }
+
     func allow(_ request: ApprovalRequest, always: Bool, answers: [String: String]?) {
         guard always ? !request.suggestions.isEmpty : request.offersAllow else { return }
         answer(request, kind: always ? "allow_always" : "allow_once")
@@ -134,7 +165,6 @@ final class CopilotChat: AgentChat {
         let process = link.process
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = ["--acp", "--stdio", "--no-auto-update"]
-        if let effort { process.arguments? += ["--reasoning-effort", effort] }
         process.currentDirectoryURL = URL(fileURLWithPath: directory)
         process.environment = CopilotProvider.environment()
         process.standardInput = link.input
@@ -197,7 +227,7 @@ final class CopilotChat: AgentChat {
         if let error = message["error"] as? [String: Any] {
             let text = error["message"] as? String ?? "Copilot could not complete the request."
             if error["code"] as? Int == -32000 {
-                return fail("\(text). Sign in with `copilot login` in Terminal and try again.")
+                return fail("\(text). Sign in to Copilot in Settings and try again.")
             }
             if id == 2, sessionID != nil, let pending,
                ["session not found", "no session found", "session does not exist"].contains(where: {
@@ -219,30 +249,20 @@ final class CopilotChat: AgentChat {
             guard result["protocolVersion"] as? Int == 1 else { return fail("Copilot did not support ACP version 1.") }
             var params: [String: Any] = ["cwd": directory, "mcpServers": []]
             if let sessionID {
+                // The earlier messages that Copilot replays are already in the tab.
                 params["sessionId"] = sessionID
-                link.loading = !loadedHistory && items.allSatisfy { $0.kind != .assistant }
                 request(2, "session/load", params, on: link)
             } else {
                 request(2, "session/new", params, on: link)
             }
         case 2:
             sessionID = (result["sessionId"] as? String) ?? sessionID
-            guard let sessionID else { return fail("Copilot did not return a session ID.") }
-            if link.loading, let userItem, let index = items.firstIndex(where: { $0.id == userItem }) {
-                items.insert(contentsOf: link.history, at: index)
-                loadedHistory = true
-            }
-            link.loading = false
-            link.history = []
-            if let model, model != "auto" {
-                request(3, "session/set_model", ["sessionId": sessionID, "modelId": model], on: link)
-            } else {
-                link.ready = true
-                prompt(on: link)
-            }
+            guard sessionID != nil else { return fail("Copilot did not return a session ID.") }
+            // Auto has no effort levels.
+            link.settings = ["model"] + (effort != nil && (model ?? "auto") != "auto" ? ["reasoning_effort"] : []) + ["allow_all"]
+            configure(link)
         case 3:
-            link.ready = true
-            prompt(on: link)
+            configure(link)
         case 4:
             if pending != nil { answered = true }
             pending = nil
@@ -273,29 +293,21 @@ final class CopilotChat: AgentChat {
         guard method == "session/update", params["sessionId"] as? String == sessionID,
               let update = params["update"] as? [String: Any], let kind = update["sessionUpdate"] as? String else { return }
         switch kind {
-        case "agent_message_chunk", "user_message_chunk":
-            guard let content = update["content"] as? [String: Any], let text = content["text"] as? String else { return }
-            if link.loading {
-                Self.append(text, kind: kind == "user_message_chunk" ? .user : .assistant, to: &link.history)
-            } else if link.ready, kind == "agent_message_chunk" {
+        case "agent_message_chunk":
+            if link.ready {
                 acceptedPrompt()
-                Self.append(text, kind: .assistant, to: &items)
+                SessionHistory.appendCopilot(update, as: .assistant, to: &items)
             }
         case "tool_call", "tool_call_update":
             if link.ready, let id = update["toolCallId"] as? String {
                 acceptedPrompt()
                 let merged = mergeTool(update, id: id, on: link)
-                toolUpdate(merged)
+                SessionHistory.applyCopilot(tool: merged, to: &items)
                 refreshApprovals(toolID: id, tool: merged)
             }
         default:
             break
         }
-    }
-
-    private static func append(_ text: String, kind: ChatItem.Kind, to items: inout [ChatItem]) {
-        if let last = items.indices.last, items[last].kind == kind { items[last].text += text }
-        else { items.append(ChatItem(kind: kind, text: text)) }
     }
 
     private func acceptedPrompt() {
@@ -307,22 +319,6 @@ final class CopilotChat: AgentChat {
         let merged = (link.tools[id] ?? [:]).merging(update.filter { !($0.value is NSNull) }) { _, new in new }
         link.tools[id] = merged
         return merged
-    }
-
-    private func toolUpdate(_ tool: [String: Any]) {
-        guard let id = tool["toolCallId"] as? String else { return }
-        let title = tool["title"] as? String
-        let input = tool["rawInput"] as? [String: Any]
-        let status = tool["status"] as? String
-        if !items.contains(where: { $0.toolID == id }) {
-            items.append(ChatItem(kind: .tool, text: title ?? "Tool", toolID: id, toolName: title ?? "Tool"))
-        }
-        guard let index = items.firstIndex(where: { $0.toolID == id }) else { return }
-        if let title { items[index].toolName = title; items[index].text = title }
-        if let input { items[index].input = input }
-        if let text = tool["rawOutput"] as? String { items[index].output = text }
-        if status == "completed" { items[index].state = .done }
-        if status == "failed" { items[index].state = .failed }
     }
 
     private func showApproval(_ id: Any, toolID: String, tool: [String: Any], options: [[String: Any]]) {

@@ -6,6 +6,7 @@ struct SettingsView: View {
     @Bindable private var theme = Theme.Choice.shared
     /// Opens a window that runs the account's login command.
     let onSignIn: (AgentID) -> Void
+    let onCopilotSignOut: () -> Void
     @State private var confirmSignOut: AgentID?
     /// The account whose colour menu is open.
     @State private var choosing: AgentID?
@@ -35,6 +36,13 @@ struct SettingsView: View {
                 .font(Theme.Typeface.secondary)
                 .foregroundStyle(Theme.Palette.textMuted)
                 .padding(.top, Theme.Space.md)
+                HStack(spacing: 6.zoomed) {
+                    Image(systemName: "lock").accessibilityHidden(true)
+                    Text("AgentPier never reads your passwords or tokens. Sign-in runs through Claude Code, Codex and Copilot.")
+                }
+                .font(Theme.Typeface.secondary)
+                .foregroundStyle(Theme.Palette.textMuted)
+                .padding(.top, Theme.Space.xs)
 
                 Picker("Workspace theme", selection: $theme.style) {
                     ForEach(Theme.Style.allCases, id: \.self) { style in
@@ -56,9 +64,12 @@ struct SettingsView: View {
         .confirmationDialog("Sign out of \(confirmSignOut?.label ?? "")?",
                             isPresented: Binding(get: { confirmSignOut != nil }, set: { if !$0 { confirmSignOut = nil } }),
                             titleVisibility: .visible) {
-            Button("Sign out", role: .destructive) { if let a = confirmSignOut { auth.signOut(a) } }
+            Button("Sign out", role: .destructive) {
+                if let a = confirmSignOut { if a.provider == .copilot { onCopilotSignOut() } else { auth.signOut(a) } }
+            }
         } message: {
-            Text("Running sessions on this account may stop working. You can sign in again later.")
+            Text((confirmSignOut?.provider == .copilot ? "Copilot opens in a window. Type /logout there, then close it. " : "")
+                 + "Running sessions on this account may stop working. You can sign in again later.")
         }
         .alert(auth.failure?.title ?? "", isPresented: Binding(get: { auth.failure != nil }, set: { if !$0 { auth.failure = nil } })) {
         } message: {
@@ -75,7 +86,7 @@ struct SettingsView: View {
 
     @ViewBuilder private var accounts: some View {
         if Theme.isTerminal {
-            VStack(spacing: 12.zoomed) { ForEach(AgentID.allCases) { block($0) } }
+            VStack(spacing: 12.zoomed) { ForEach(AgentID.accountRows) { block($0) } }
         } else {
             standardAccounts
         }
@@ -113,7 +124,7 @@ struct SettingsView: View {
                     }
                 }
                 field("colour") { colourButton(agent) }
-                if status?.loggedIn == true {
+                if status?.loggedIn == true, agent.provider != .copilot {
                     AccountUsage(state: auth.usage[agent]?.state ?? .loading, accent: agent.accent)
                 }
             }
@@ -136,9 +147,10 @@ struct SettingsView: View {
     private var standardAccounts: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.corner(10), style: .continuous)
         return VStack(spacing: 0) {
-            ForEach(AgentID.allCases) { agent in
+            ForEach(AgentID.accountRows) { agent in
                 if agent != AgentID.allCases.first { Theme.Palette.border.frame(height: 1) }
-                let signedIn = auth.statuses[agent]?.loggedIn == true
+                // Copilot reports no usage.
+                let signedIn = auth.statuses[agent]?.loggedIn == true && agent.provider != .copilot
                 VStack(alignment: .leading, spacing: signedIn ? 14.zoomed : 0) {
                     // The controls move below the name where one line would be cut.
                     ViewThatFits(in: .horizontal) {

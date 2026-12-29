@@ -91,6 +91,8 @@ struct AgentID: Hashable, Codable, Identifiable, Sendable {
 
     static var allCases: [AgentID] { AccountRegistry.accounts.map { AgentID(rawValue: $0.id) } }
     static var fallback: AgentID { allCases[0] }
+    /// The accounts in Settings.
+    static var accountRows: [AgentID] { allCases + [.copilot] }
 
     /// Nil when the id is not a configured account (e.g. a stale preference).
     static func configured(_ id: AgentID?) -> AgentID? {

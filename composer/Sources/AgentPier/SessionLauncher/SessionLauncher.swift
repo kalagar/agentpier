@@ -81,15 +81,25 @@ enum SessionLauncher {
         return scriptURL
     }
 
-    /// One-shot script that signs the account in (`claude auth login` / `codex login`).
-    static func stageLogin(_ agent: AgentID) throws -> URL {
+    /// One-shot script that signs the account in (`claude auth login` / `codex login` /
+    /// `copilot login`). With `out`, it opens Copilot itself, where `/logout` signs out.
+    static func stageLogin(_ agent: AgentID, out: Bool = false) throws -> URL {
         let fm = FileManager.default
         try fm.createDirectory(at: runDirectory, withIntermediateDirectories: true,
                                attributes: [.posixPermissions: 0o700])
         let url = runDirectory.appendingPathComponent("\(UUID().uuidString).zsh")
-        let login = agent.provider == .claude ? "auth login" : "login"
-        let mkdir = agent.homeDirectory.map { "mkdir -p -- \(quote($0.path))\n" } ?? ""
-        let script = "rm -f -- ${0:A}\n\(mkdir)\(agent.executablePrefix.joined(separator: " ")) \(login)\n"
+        let command: String
+        if agent.provider == .copilot {
+            guard let copilot = ExecutableLocator.find("copilot") else { throw ProcessError.notFound("copilot") }
+            // As in a chat: the login profile must not bring another sign-in.
+            command = "unset GH_TOKEN GITHUB_TOKEN COPILOT_GITHUB_TOKEN COPILOT_PROVIDERS_CONFIG\nunset -m 'COPILOT_PROVIDER_*'\n"
+                + quote(copilot) + (out ? "" : " login")
+        } else {
+            let login = agent.provider == .claude ? "auth login" : "login"
+            let mkdir = agent.homeDirectory.map { "mkdir -p -- \(quote($0.path))\n" } ?? ""
+            command = "\(mkdir)\(agent.executablePrefix.joined(separator: " ")) \(login)"
+        }
+        let script = "rm -f -- ${0:A}\n\(command)\n"
         guard fm.createFile(atPath: url.path, contents: Data(script.utf8), attributes: [.posixPermissions: 0o600]) else {
             throw ProcessError.failed("Could not stage the sign-in script.")
         }

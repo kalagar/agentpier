@@ -11,6 +11,8 @@ enum PermissionMode: String {
 
     // Codex: a combination of approval policy, reviewer and sandbox.
     case readOnly, askForApproval, approveForMe, fullAccess
+    // Copilot: `manual` and these two.
+    case assisted, allowAll
     /// The account's own combination, unlike the four.
     case custom
     /// Whatever the account's setting is; Codex has not said it yet.
@@ -20,7 +22,7 @@ enum PermissionMode: String {
         switch provider {
         case .claude: [.manual, .acceptEdits, .plan, .auto, .bypass]
         case .codex: [.readOnly, .askForApproval, .approveForMe, .fullAccess]
-        case .copilot: []
+        case .copilot: [.manual, .assisted, .allowAll]
         }
     }
 
@@ -38,11 +40,22 @@ enum PermissionMode: String {
     }
 
     /// Removes the limits.
-    var isDangerous: Bool { self == .bypass || self == .fullAccess }
+    var isDangerous: Bool { self == .bypass || self == .fullAccess || self == .allowAll }
+
+    /// The value of Copilot's `allow_all` option.
+    var copilotValue: String {
+        switch self {
+        case .assisted: "auto"
+        case .allowAll: "on"
+        default: "off"
+        }
+    }
 
     var title: String {
         switch self {
         case .manual: "Manual"
+        case .assisted: "Assisted"
+        case .allowAll: "Allow All"
         case .acceptEdits: "Accept edits"
         case .plan: "Plan"
         case .auto: "Auto"
@@ -61,6 +74,8 @@ enum PermissionMode: String {
     var detail: String {
         switch self {
         case .manual: "Asks before edits and most commands"
+        case .assisted: "A reviewer model approves what it judges safe"
+        case .allowAll: "Runs every tool without asking"
         case .acceptEdits: "Edits and deletes project files without asking"
         case .plan: "Explores and presents a plan before editing"
         case .auto: "Runs what it judges lower-risk, blocks the rest, rarely asks"
@@ -80,11 +95,11 @@ enum PermissionMode: String {
         case .acceptEdits: "chevron.left.forwardslash.chevron.right"
         case .plan: "doc.text"
         case .auto: "a.circle"
-        case .bypass, .fullAccess: "shield.slash"
+        case .bypass, .fullAccess, .allowAll: "shield.slash"
         case .dontAsk: "nosign"
         case .unknown: "questionmark.circle"
         case .readOnly: "eye"
-        case .approveForMe: "checkmark.shield"
+        case .approveForMe, .assisted: "checkmark.shield"
         case .custom, .account: "slider.horizontal.3"
         }
     }

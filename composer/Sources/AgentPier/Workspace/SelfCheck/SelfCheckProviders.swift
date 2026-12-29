@@ -186,7 +186,10 @@ extension SessionHistory {
         precondition(!tabs[2].locked && setup.prompt == "text of one")
         precondition(setup.agentChoices == [one, two, three, copilot])
         precondition(!ComposerModel(agent: copilot).agentChoices.contains(copilot))
+        // Default runs Auto, which has no effort levels.
+        setup.selectEffort("high")
         setup.selectModel(nil)
+        precondition(setup.effort == nil)
 
         // It comes back with its text. Older versions could not read a Copilot account in the file.
         store.save()
