@@ -448,6 +448,14 @@ private struct ChatTabLayout: Layout {
             ?? finite.replacingUnspecifiedDimensions()
     }
 
+    // The defaults ask every subview, which lays out all the hidden transcripts
+    // again on each tab switch: half a second in long chats.
+    func explicitAlignment(of guide: HorizontalAlignment, in bounds: CGRect, proposal: ProposedViewSize,
+                           subviews: Subviews, cache: inout [UUID: CGSize]) -> CGFloat? { nil }
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize,
+                           subviews: Subviews, cache: inout [UUID: CGSize]) -> CGFloat? { nil }
+    func spacing(subviews: Subviews, cache: inout [UUID: CGSize]) -> ViewSpacing { ViewSpacing() }
+
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout [UUID: CGSize]) {
         for subview in subviews {
             var size = bounds.size
