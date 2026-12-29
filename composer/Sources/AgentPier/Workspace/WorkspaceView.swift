@@ -341,7 +341,7 @@ struct WorkspaceView: View {
     }
 
     private var tabContent: some View {
-        ZStack {
+        ChatTabLayout(visible: panel.maximized ? nil : store.selected?.id) {
             // Every session view stays alive; only the selected one is visible.
             ForEach(store.sessions) { session in
                 let selected = session.id == store.selected?.id
@@ -362,6 +362,7 @@ struct WorkspaceView: View {
                     .allowsHitTesting(selected)
                     .disabled(!selected)
                     .accessibilityHidden(!selected)
+                    .layoutValue(key: ChatTabID.self, value: session.id)
             }
             if store.selected == nil { emptyState }
         }
@@ -382,6 +383,45 @@ struct WorkspaceView: View {
                        text: "Add a project folder to work in it with Claude or Codex.") {
                 PushButton(title: "Add Project (⌘O)", action: onAddProject).buttonStyle(.borderedProminent)
             }
+        }
+    }
+}
+
+private struct ChatTabID: LayoutValueKey {
+    static let defaultValue: UUID? = nil
+}
+
+/// Keep hidden tabs mounted at their last size so their transcripts and editors
+/// don't reflow on every step of a window or divider drag.
+private struct ChatTabLayout: Layout {
+    let visible: UUID?
+
+    func makeCache(subviews: Subviews) -> [UUID: CGSize] { [:] }
+
+    func updateCache(_ cache: inout [UUID: CGSize], subviews: Subviews) {
+        let ids = Set(subviews.compactMap { $0[ChatTabID.self] })
+        cache = cache.filter { ids.contains($0.key) }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout [UUID: CGSize]) -> CGSize {
+        if let width = proposal.width, width.isFinite, let height = proposal.height, height.isFinite {
+            return CGSize(width: width, height: height)
+        }
+        let finite = ProposedViewSize(width: proposal.width.flatMap { $0.isFinite ? $0 : nil },
+                                      height: proposal.height.flatMap { $0.isFinite ? $0 : nil })
+        return subviews.first(where: { $0[ChatTabID.self] == visible })?.sizeThatFits(finite)
+            ?? finite.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout [UUID: CGSize]) {
+        for subview in subviews {
+            var size = bounds.size
+            if let id = subview[ChatTabID.self] {
+                if id != visible, let previous = cache[id] { size = previous }
+                cache[id] = size
+            }
+            let center = CGPoint(x: bounds.minX + size.width / 2, y: bounds.minY + size.height / 2)
+            subview.place(at: center, anchor: .center, proposal: ProposedViewSize(size))
         }
     }
 }
@@ -530,9 +570,14 @@ struct TabRow: View {
                 .scrollIndicators(.never)
                 .frame(maxWidth: Theme.isTerminal ? used : nil)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-                .onChange(of: [store.selected?.id.uuidString, "\(width) \(Zoom.shared.percent) \(Theme.Space.tabGap)"], initial: true) {
+                .onChange(of: [store.selected?.id.uuidString, "\(Zoom.shared.percent) \(Theme.Space.tabGap)"], initial: true) {
                     // Once the new tab has its place.
                     DispatchQueue.main.async { if let id = store.selected?.id { proxy.scrollTo(id) } }
+                }
+                .task(id: width) {
+                    // Coalesce resize steps before revealing a tab that moved out of view.
+                    do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
+                    if let id = store.selected?.id { proxy.scrollTo(id) }
                 }
             }
             .padding(.leading, Theme.isTerminal ? 0 : Theme.Space.sm)

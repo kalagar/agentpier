@@ -79,6 +79,27 @@ extension SessionHistory {
         settle(0.2)
         checkButtons()
         Zoom.shared.reset()
+        panel.shown = false
+        settle(0.5)
+
+        func editors(in view: NSView) -> [PromptTextView] {
+            ((view as? PromptTextView).map { [$0] } ?? []) + view.subviews.flatMap(editors)
+        }
+        store.select(sessions[0])
+        settle()
+        store.select(sessions[1])
+        settle()
+        let prompts = editors(in: window.contentView!)
+        precondition(prompts.count == 2, "Both tab editors must stay mounted")
+        let widths = prompts.map { $0.frame.width }
+        window.setContentSize(NSSize(width: 800, height: 660))
+        settle()
+        let resized = prompts.indices.filter { prompts[$0].frame.width != widths[$0] }
+        precondition(resized.count == 1, "Only the visible tab editor should resize")
+        let hidden = 1 - resized[0]
+        store.select(sessions[0])
+        settle(0.2)
+        precondition(prompts[hidden].frame.width != widths[hidden], "A tab must resize when it becomes visible")
     }
 }
 

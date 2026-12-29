@@ -384,12 +384,16 @@ private struct SideTabRow: View {
             }
             .onChange(
                 of: [chat?.sideTab?.id.uuidString, chat?.sideTab?.page?.name,
-                     "\(width) \(Zoom.shared.percent) \(Theme.Space.tabGap)"], initial: true
+                     "\(Zoom.shared.percent) \(Theme.Space.tabGap)"], initial: true
             ) {
                 // Once a new tab has its place, or a page's title. In the middle, where no fade covers it.
                 DispatchQueue.main.async {
                     if let id = chat?.sideTab?.id { proxy.scrollTo(id, anchor: .center) }
                 }
+            }
+            .task(id: width) {
+                do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
+                if let id = chat?.sideTab?.id { proxy.scrollTo(id, anchor: .center) }
             }
         }
     }

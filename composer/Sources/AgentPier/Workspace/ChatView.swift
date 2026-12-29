@@ -88,7 +88,8 @@ struct ChatView: View {
             .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { old, new in
                 place.scroll = new
                 // A card or a longer draft took room from the chat; its end stays in view.
-                if new.containerSize.height != old.containerSize.height, old.visibleRect.maxY >= old.contentSize.height - 2 {
+                if new.containerSize.height != old.containerSize.height, old.visibleRect.maxY >= old.contentSize.height - 2,
+                   new.visibleRect.maxY < new.contentSize.height - 2 {
                     position.scrollTo(edge: .bottom)
                 }
             }
