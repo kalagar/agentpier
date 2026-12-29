@@ -1,19 +1,16 @@
 # AgentPier
 
-**Claude Code and Codex in one Mac window.** Ask Claude to make a change, open a second tab for a Codex review, and run tests beside the chat. AgentPier groups chats by project and keeps each chat’s terminals together.
+**Claude Code, Codex and GitHub Copilot in one Mac window.** Ask Claude to make a change, open a second tab for a Codex review, and run tests beside the chat. AgentPier groups chats by project and keeps each chat’s terminals together.
 
-[Run the Mac app](#run-the-mac-app) · [Start a session](#start-a-session) · [Check account usage](#check-account-usage) · [Set up cmux](#set-up-cmux)
+[Website](https://kalagar.github.io/agentpier/) · [Run the Mac app](#run-the-mac-app) · [Start a session](#start-a-session) · [Check account usage](#check-account-usage) · [Set up cmux](#set-up-cmux)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark.png">
-  <img src="docs/screenshots/light.png" alt="AgentPier workspace with projects on the left, a Claude conversation in the middle and file changes on the right">
-</picture>
+![An AgentPier chat with projects on the left, Claude's edits in the middle and the Changes panel showing the diff](docs/screenshots/changes.png)
 
-*These are Figma previews. The Changes panel and some controls may differ from the app. Copilot is a design preview only.*
+*Screenshots show the app with demo projects and a stand-in agent.*
 
 ## Run the Mac app
 
-You need macOS 15 or later, Git and Swift 6. For chat, install and sign in to [Claude Code](https://claude.com/claude-code) or [Codex](https://developers.openai.com/codex/cli/) on your Mac. You can use either one.
+You need macOS 15 or later, Git and Swift 6. For chat, install and sign in to [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex/cli/) or [GitHub Copilot CLI](https://github.com/features/copilot/cli) on your Mac. One is enough.
 
 Run these commands in Terminal to try the app without replacing an installed copy.
 
@@ -36,24 +33,27 @@ The desktop app runs on its own. You only need the [cmux setup](#set-up-cmux) if
 
 Each chat gets its own tab. To get a second opinion, open another session in the same project and choose a different agent. Both agents can work on the same files. Ask one to review while the other makes edits.
 
+When an agent needs permission to run a command, the chat asks you first.
+
+![Claude asking to run an npm command, with Deny, Always Allow and Allow buttons](docs/screenshots/approval.png)
+
 Press **⌘K** to find a project, tab or past chat by name. AgentPier saves unsent drafts locally in `drafts.json`. Your agent may also keep its own chat history.
 
 ## Run tests beside the chat
 
 Press **⌘T** to open a terminal beside the chat. Run your project's test command and compare the output with the agent's answer. Each chat keeps its own terminals. **⌘J** hides and shows the side panel. Drag its edge to change its width, or use the arrows button at its top right to cover the chat with it. The same button brings the chat back.
 
-![Codex reviews test coverage beside three terminal tabs and a failed test](docs/screenshots/terminals.png)
+![A test run in a terminal beside the chat](docs/screenshots/terminal.png)
+
+The side panel also holds the changes, a side chat, a browser and your MCP servers.
 
 ## Check account usage
 
 Send `/usage` in a chat to check the current account. AgentPier opens a usage window and keeps the command out of the conversation.
 
-**Design preview.** The Settings screen below shows how you could compare limits and reset times across accounts. This view is not yet available on `main`.
+**Settings** (⌘,) shows the limits and reset times of each account, when the agent reports them.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/usage-dark.png">
-  <img src="docs/screenshots/usage-light.png" alt="Accounts in Settings with separate five-hour and weekly limits for two Claude accounts">
-</picture>
+![Accounts in Settings with five-hour and weekly limits for two Claude accounts](docs/screenshots/usage.png)
 
 ## Set up cmux
 
