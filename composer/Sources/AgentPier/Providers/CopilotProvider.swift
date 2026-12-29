@@ -51,9 +51,9 @@ struct CopilotProvider: ModelProvider {
         }.value
     }
 
-    private typealias Choice = (value: String, name: String, detail: String)
+    typealias Choice = (value: String, name: String, detail: String)
 
-    private static func option(_ id: String, in result: [String: Any]) -> (current: String?, values: [Choice])? {
+    static func option(_ id: String, in result: [String: Any]) -> (current: String?, values: [Choice])? {
         guard let option = (result["configOptions"] as? [[String: Any]])?.first(where: { $0["id"] as? String == id }) else { return nil }
         let values: [Choice] = (option["options"] as? [[String: Any]] ?? []).compactMap {
             guard let value = $0["value"] as? String else { return nil }

@@ -21,6 +21,8 @@ final class CopilotChat: AgentChat {
     private let tab: UUID
     private let model: String?
     private let effort: String?
+    /// The conversation existed before this chat, with a model of its own.
+    private let resumed: Bool
     @ObservationIgnored private var connection: Connection?
     @ObservationIgnored private var pending: Draft?
     @ObservationIgnored private var userItem: UUID?
@@ -61,6 +63,7 @@ final class CopilotChat: AgentChat {
         self.effort = effort
         self.tab = tab
         sessionID = id
+        resumed = id != nil
         answered = id != nil
         _ = send(prompt)
     }
@@ -259,7 +262,8 @@ final class CopilotChat: AgentChat {
             sessionID = (result["sessionId"] as? String) ?? sessionID
             guard sessionID != nil else { return fail("Copilot did not return a session ID.") }
             // Auto has no effort levels.
-            link.settings = ["model"] + (effort != nil && (model ?? "auto") != "auto" ? ["reasoning_effort"] : []) + ["allow_all"]
+            // Without a choice, an earlier conversation keeps its model.
+            link.settings = (resumed && model == nil ? [] : ["model"]) + (effort != nil && (model ?? "auto") != "auto" ? ["reasoning_effort"] : []) + ["allow_all"]
             configure(link)
         case 3:
             configure(link)

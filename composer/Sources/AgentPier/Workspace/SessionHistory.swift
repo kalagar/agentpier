@@ -9,6 +9,8 @@ enum SessionHistory {
         /// The agent no longer has this conversation, so it cannot continue.
         var missing = false
         var unreadable = false
+        /// What the conversation last ran with, if loading it tells.
+        var choice = LaunchPreference()
     }
 
     private static let limit = 200
@@ -38,9 +40,9 @@ enum SessionHistory {
     /// Copilot replays a conversation when it is loaded. No message is sent.
     private static func copilot(id: String, name: String, directory: String) -> Loaded {
         do {
-            let updates = try CopilotACP.run(directory: directory, timeout: 20) { call, updates in
-                _ = try call("session/load", ["sessionId": id, "cwd": directory, "mcpServers": []])
-                return updates()
+            let (result, updates) = try CopilotACP.run(directory: directory, timeout: 20) { call, updates in
+                let result = try call("session/load", ["sessionId": id, "cwd": directory, "mcpServers": []])
+                return (result, updates())
             }
             var items: [ChatItem] = []
             var tools: [String: [String: Any]] = [:]
@@ -56,7 +58,10 @@ enum SessionHistory {
                 default: break
                 }
             }
-            return Loaded(items: items, name: name)
+            let title = updates.last { $0["sessionUpdate"] as? String == "session_info_update" && $0["title"] is String }
+            let choice = LaunchPreference(model: CopilotProvider.option("model", in: result)?.current,
+                                          effort: CopilotProvider.option("reasoning_effort", in: result)?.current)
+            return Loaded(items: items, name: (title?["title"] as? String)?.firstLine ?? name, choice: choice)
         } catch {
             let missing = (error as? CopilotError)?.code == -32002
             return Loaded(name: name, missing: missing, unreadable: !missing)

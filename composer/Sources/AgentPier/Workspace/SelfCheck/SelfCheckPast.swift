@@ -272,13 +272,17 @@ extension SessionHistory {
         ]
         final class Source: @unchecked Sendable {
             let lock = NSLock()
-            var calls: [String] = [], times = ["one": 1.0, "two": 2], broken = true
+            var calls: [String] = [], times = ["one": 1.0, "two": 2], broken = true, held = true
         }
         let source = Source()
         let past = PastConversations { agent, folder, first in
             let (times, broken) = source.lock.withLock {
                 source.calls.append("\(agent.rawValue) \(folder)")
                 return (source.times, source.broken)
+            }
+            if agent == .copilot {
+                while source.lock.withLock({ source.held }) { try await Task.sleep(for: .milliseconds(5)) }
+                return []
             }
             if agent.rawValue == "c" {
                 first([
@@ -311,9 +315,9 @@ extension SessionHistory {
 
         // Ten requests are one round, and ten more while it runs are a second one.
         for _ in 0..<10 { past.refresh(a) }
-        wait { calls() == 2 }
+        wait { calls() == 3 }
         for _ in 0..<10 { past.refresh(a) }
-        wait { !past.failures(in: a).isEmpty && ids(a).count == 3 }
+        wait { !past.failures(in: a).isEmpty && ids(a).count == 3 && calls() == 5 }
         precondition(
             ids(a) == ["index", "two", "one"] && ids(a, except: ["a two"]) == ["index", "one"]
                 && ids(b).isEmpty)
@@ -321,8 +325,11 @@ extension SessionHistory {
             past.failures(in: a) == [
                 "Can't read the conversations of Second. Codex app-server did not respond in time."
             ])
+        // All that shows while Copilot has not answered. Then it is asked once more.
+        precondition(!past.isIdle)
+        source.lock.withLock { source.held = false }
         wait { past.isIdle }
-        precondition(calls() == 4)
+        precondition(calls() == 6)
 
         // Later all accounts can be read. The full list removes what the index had.
         source.lock.withLock {
@@ -340,7 +347,15 @@ extension SessionHistory {
         source.lock.withLock { source.calls = [] }
         past.refresh(a)
         wait { past.isIdle }
-        precondition(source.calls == ["c /x/a"])
+        precondition(source.calls.sorted() == ["c /x/a", "copilot-preview /x/a"])
+
+        // Copilot lists every folder at once, so its projects are asked together.
+        source.lock.withLock { (source.calls, source.held) = ([], true) }
+        past.refresh(all: [a, b])
+        wait { source.lock.withLock { source.calls.filter { $0.hasPrefix("copilot") }.count == 2 } }
+        precondition(past.isReading([a]) == false) // Both were read before.
+        source.lock.withLock { source.held = false }
+        wait { past.isIdle }
     }
 
     /// Opening past conversations. Nothing is sent, and no main queue runs here.
@@ -422,6 +437,16 @@ extension SessionHistory {
         controller.open(copy, in: project)
         precondition(
             store.selected!.agent == copy.agent && store.selected!.id != back.id && store.canReopen)
+
+        // Copilot tells model and effort when the conversation loads.
+        let copilot = PastConversation(id: "g1", agent: .copilot, title: "t", last: Date())
+        controller.open(copilot, in: project)
+        let reopened = store.selected!
+        precondition(reopened.agent == .copilot && reopened.saved.model == nil && !reopened.chat.started)
+        precondition(store.openConversations.contains(copilot.key))
+        reopened.chat.restored(SessionHistory.Loaded(name: "Given name", choice: LaunchPreference(model: "deep", effort: "high")))
+        precondition(reopened.title == "Given name" && reopened.modelAndEffort == ["deep", "High"], "\(reopened.modelAndEffort)")
+        precondition(reopened.saved.model == "deep" && reopened.saved.effort == "high")
 
         // Models come from Claude's own reply; "default" only marks one of them.
         func reply(_ latest: String, older: [String]) -> ModelCatalog {

@@ -58,11 +58,13 @@ extension SessionHistory {
             echo '{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"fixture","update":{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"remember"}}}}'
             echo '{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"fixture","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Lantern"}}}}'
             echo '{"jsonrpc":"2.0","id":2,"result":{}}'
-            """# + "\n" + choices + #"""
+            """# + "\n" + takes("allow_all", "off") + #"""
             read -r line
+            case "$line" in *session*prompt*) ;; *) exit 1;; esac
             echo '{"jsonrpc":"2.0","id":4,"result":{"stopReason":"end_turn"}}'
             while read -r line; do :; done
             """#)
+        // Without a choice, the conversation keeps its model.
         let resumed = start("fixture")
         wait { !resumed.busy }
         // The tab already has the replayed messages.
@@ -178,7 +180,55 @@ extension SessionHistory {
             """#)
         precondition(past.items.map(\.text) == ["remember", "Read it", "Refused", "Lantern"] && past.items[1].state == .done && !past.unreadable)
         precondition(past.items[1].output == "two lines" && past.items[2].output == "rejected")
+        let chosenBefore = replay(#"""
+            echo '{"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"session_info_update","title":"Given name\\nsecond line"}}}'
+            echo '{"jsonrpc":"2.0","id":2,"result":{"configOptions":[{"id":"model","currentValue":"deep"},{"id":"reasoning_effort","currentValue":"high"}]}}'
+            """#)
+        precondition(chosenBefore.name == "Given name" && chosenBefore.choice == LaunchPreference(model: "deep", effort: "high"))
+        precondition(past.name == "Copilot" && past.choice == LaunchPreference())
         precondition(replay(refusal(-32002)).missing)
         precondition(replay(refusal(-32000)).unreadable)
+
+        // The list: every page once, and only what began in the folder itself.
+        let worktree = folder.path + "-worktree"
+        for path in [folder.path + "/sub", worktree] {
+            try! FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
+        }
+        defer { try? FileManager.default.removeItem(atPath: worktree) }
+        func entry(_ id: String, _ cwd: String, _ title: String, _ time: String) -> String {
+            #"{"sessionId":"\#(id)","cwd":"\#(cwd)","title":"\#(title)","updatedAt":"\#(time)"}"#
+        }
+        func page(_ number: Int, _ entries: [String], next: String? = nil) -> String {
+            let cursor = next.map { #","nextCursor":"\#($0)""# } ?? ""
+            return #"echo '{"jsonrpc":"2.0","id":\#(number),"result":{"sessions":[\#(entries.joined(separator: ","))]\#(cursor)}}'"#
+        }
+        func list(_ second: String) -> Result<[PastConversation], Error> {
+            stub(initialize + "\n" + second + "\nwhile read -r line; do :; done")
+            let path = folder.path
+            return answer {
+                do { return .success(try await PastReader.read(.copilot, path) { _ in }) }
+                catch { return .failure(error) }
+            }
+        }
+        let first = entry("one", folder.path, "First\\\\nmore", "2026-07-01T10:00:00.000Z")
+        let pages = page(2, [first, entry("sub", folder.path + "/sub", "s", "2026-07-02T10:00:00Z"),
+                             entry("tree", worktree, "w", "2026-07-02T10:00:00Z")], next: "2")
+            + "\nread -r line\ncase \"$line\" in *cursor*) ;; *) exit 1;; esac\n"
+            + page(3, [first, entry("two", folder.path, "Second", "2026-07-03T10:00:00.000Z")])
+        let listed = try! list(pages).get().sorted(by: PastConversation.isNewer)
+        precondition(listed.map(\.id) == ["two", "one"] && listed.map(\.title) == ["Second", "First"], "\(listed)")
+        precondition(listed.allSatisfy { $0.agent == .copilot && $0.model == nil })
+        precondition(try! list(page(2, [])).get().isEmpty) // Never used: nothing, and no failure.
+        func reason(_ result: Result<[PastConversation], Error>) -> String? {
+            if case .failure(let error) = result { error.localizedDescription } else { nil }
+        }
+        precondition(reason(list(refusal(-32000))) == "no")
+        PastReader.copilotTimeout = 0.5
+        precondition(reason(list(":")) == "Copilot did not respond in time.")
+        PastReader.copilotTimeout = 20
+        do {
+            _ = try PastReader.copilot(executable: nil)
+            preconditionFailure()
+        } catch { precondition(error.localizedDescription == "Copilot is not installed.") }
     }
 }

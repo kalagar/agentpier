@@ -50,8 +50,8 @@ final class Session: Identifiable {
     /// Model and effort, as the composer names them.
     var choices: String { modelAndEffort.joined(separator: " · ") }
     var modelAndEffort: [String] {
-        let model = setup?.modelChipLabel ?? fixedPreference?.model ?? "Default model"
-        let effort = setup?.effortChipLabel ?? fixedPreference?.effort.map { EffortCopy.option($0).label } ?? "Default effort"
+        let model = setup?.modelChipLabel ?? fixedPreference?.model ?? chat.reported.model ?? "Default model"
+        let effort = setup?.effortChipLabel ?? (fixedPreference?.effort ?? chat.reported.effort).map { EffortCopy.option($0).label } ?? "Default effort"
         return [model, effort]
     }
     /// Options can only change until the first message starts the agent.
@@ -101,8 +101,8 @@ final class Session: Identifiable {
     /// What is needed to reopen this tab, without its unsent text.
     var saved: SavedTab {
         SavedTab(id: id, project: project.path, agent: agent,
-                 model: setup?.model ?? fixedPreference?.model,
-                 effort: setup?.effort ?? fixedPreference?.effort,
+                 model: setup?.model ?? fixedPreference?.model ?? chat.reported.model,
+                 effort: setup?.effort ?? fixedPreference?.effort ?? chat.reported.effort,
                  permission: (isNew ? setup?.permission : chat.permission)?.saved(for: agent.provider),
                  conversation: chat.resumableID, stopped: chat.savedStop,
                  side: savedSideTabs.isEmpty ? nil : savedSideTabs, sideFront: frontSideTab)
@@ -489,6 +489,8 @@ final class DeferredChat: AgentChat {
     /// Messages sent while the conversation could not be reopened yet.
     private var sent: [Draft] = []
     private var history: [ChatItem] = []
+    /// What the reopened conversation last ran with, if its agent told.
+    private(set) var reported = LaunchPreference()
     private var loading = false
     /// The edits from before the tab was opened. Only a changes tab needs them,
     /// and it shows more of them than the chat has messages.
@@ -552,6 +554,7 @@ final class DeferredChat: AgentChat {
         loading = false
         name = loaded.name ?? "Earlier session"
         history = loaded.items
+        reported = loaded.choice
         defer {
             if let stopped {
                 let today = Calendar.current.isDateInToday(stopped)

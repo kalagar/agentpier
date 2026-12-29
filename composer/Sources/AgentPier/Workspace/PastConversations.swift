@@ -59,7 +59,7 @@ final class PastConversations {
 
     /// The accounts that could not be read, each once and with the reason.
     func failures(in projects: [Project]) -> [String] {
-        AgentID.allCases.compactMap { agent in
+        AgentID.accountRows.compactMap { agent in
             projects.lazy.compactMap { self.lists[$0.path]?.failures[agent] }.first
                 .map { "Can't read the conversations of \(agent.label). \($0)" }
         }
@@ -73,16 +73,18 @@ final class PastConversations {
     }
 
     /// Reads one project after the other, so each account has one process.
+    /// Copilot's projects share one, so they are read together.
     func refresh(all projects: [Project]) {
-        for agent in AgentID.allCases {
+        for agent in AgentID.accountRows {
             queues[agent] = projects + (queues[agent] ?? []).filter { !projects.contains($0) }
             guard sweeping.insert(agent).inserted else { continue }
             Task {
-                while let project = queues[agent]?.first {
-                    queues[agent]?.removeFirst()
-                    let key = Key(path: project.path, agent: agent)
-                    if running[key] == nil { start(key) }
-                    await tasks[key]?.value
+                while let queue = queues[agent], !queue.isEmpty {
+                    let batch = queue.prefix(agent == .copilot ? queue.count : 1)
+                    queues[agent]?.removeFirst(batch.count)
+                    let keys = batch.map { Key(path: $0.path, agent: agent) }
+                    for key in keys where running[key] == nil { start(key) }
+                    for key in keys { await tasks[key]?.value }
                 }
                 sweeping.remove(agent)
             }
@@ -92,7 +94,7 @@ final class PastConversations {
     /// Reads all accounts in the background. The old list stays until then.
     func refresh(_ project: Project?) {
         guard let path = project?.path else { return }
-        for agent in AgentID.allCases { start(Key(path: path, agent: agent)) }
+        for agent in AgentID.accountRows { start(Key(path: path, agent: agent)) }
     }
 
     /// If it runs already, it runs once more.
@@ -143,7 +145,11 @@ enum PastReader {
     @Sendable
     static func read(_ agent: AgentID, _ folder: String,
                      _ first: @escaping @Sendable ([PastConversation]) -> Void) async throws -> [PastConversation] {
-        try await Task.detached(priority: .userInitiated) {
+        if agent.provider == .copilot {
+            var here = Folder(folder)
+            return try await copilotList.read().filter { here.matches($0.folder) }.map(\.conversation)
+        }
+        return try await Task.detached(priority: .userInitiated) {
             if let home = agent.claudeConfigDirectory { return try claude(agent, home: home, folder: folder, archived: archivedInClaudeApp()) }
             // An account that was never used is no failure, also without Codex.
             guard FileManager.default.fileExists(atPath: agent.codexHome.appendingPathComponent("sessions").path) else { return [] }
@@ -170,6 +176,55 @@ enum PastReader {
             known[other] = answer
             return answer
         }
+    }
+
+    // MARK: Copilot
+
+    struct CopilotConversation: Sendable {
+        var folder: String
+        var conversation: PastConversation
+    }
+
+    /// Copilot lists all folders at once, so who asks meanwhile gets the same answer.
+    private actor CopilotList {
+        private var running: Task<[CopilotConversation], Error>?
+
+        func read() async throws -> [CopilotConversation] {
+            if let running { return try await running.value }
+            let task = Task.detached(priority: .userInitiated) { try PastReader.copilot() }
+            running = task
+            defer { running = nil }
+            return try await task.value
+        }
+    }
+    private static let copilotList = CopilotList()
+    /// Changed only by the self-check.
+    nonisolated(unsafe) static var copilotTimeout: TimeInterval = 20
+
+    /// Asks Copilot. It leaves out empty conversations and those on GitHub's servers.
+    static func copilot(executable: String? = ExecutableLocator.find("copilot")) throws -> [CopilotConversation] {
+        guard executable != nil else { throw ProcessError.failed("Copilot is not installed.") }
+        return try CopilotACP.run(timeout: copilotTimeout) { call, _ in
+            var found: [String: CopilotConversation] = [:]
+            var cursor: String?, seen: Set<String> = []
+            repeat {
+                var params: [String: Any] = [:]
+                params["cursor"] = cursor
+                let result = try call("session/list", params)
+                for entry in result["sessions"] as? [[String: Any]] ?? [] {
+                    guard let id = entry["sessionId"] as? String, let folder = entry["cwd"] as? String,
+                          let last = (entry["updatedAt"] as? String).flatMap(date) else { continue }
+                    let title = (entry["title"] as? String)?.firstLine ?? "Copilot conversation"
+                    found[id] = CopilotConversation(folder: folder, conversation: PastConversation(id: id, agent: .copilot, title: title, last: last))
+                }
+                cursor = (result["nextCursor"] as? String).flatMap { seen.insert($0).inserted ? $0 : nil }
+            } while cursor != nil
+            return Array(found.values)
+        }
+    }
+
+    fileprivate static func date(_ text: String) -> Date? {
+        (try? Date(text, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))) ?? (try? Date(text, strategy: .iso8601))
     }
 
     // MARK: Codex
@@ -348,7 +403,7 @@ private struct Transcript {
         var last: Date?
         let answer: [String: Any]? = backward { entry in
             guard !SessionHistory.isHidden(entry), let body = entry["message"] as? [String: Any] else { return nil }
-            func time() -> Date? { (entry["timestamp"] as? String).flatMap(Self.date) }
+            func time() -> Date? { (entry["timestamp"] as? String).flatMap(PastReader.date) }
             switch entry["type"] as? String {
             case "assistant":
                 // Claude Code writes these itself, such as sign-in errors.
@@ -367,10 +422,6 @@ private struct Transcript {
         let title = title("custom-title", "customTitle") ?? title("ai-title", "aiTitle") ?? message
         return PastConversation(id: id, agent: agent, title: title, last: last ?? changed,
                                 model: (answer["message"] as? [String: Any])?["model"] as? String, effort: answer["effort"] as? String)
-    }
-
-    private static func date(_ text: String) -> Date? {
-        (try? Date(text, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))) ?? (try? Date(text, strategy: .iso8601))
     }
 
     /// The last title of a kind, which can be anywhere in the file.

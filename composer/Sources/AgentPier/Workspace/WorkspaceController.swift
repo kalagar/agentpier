@@ -373,6 +373,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         // Its closed tab may hold unsent text, and must not come back as a second one.
         let closed = store.takeClosed(conversation)
         var tab = closed?.tab ?? SavedTab(id: UUID(), project: project.path, agent: conversation.agent, conversation: conversation.id)
+        // Copilot tells both when the conversation loads, also after a turn in a terminal.
+        if conversation.agent.provider == .copilot { (tab.model, tab.effort) = (nil, nil) }
         tab.model = conversation.model ?? tab.model
         if let model = tab.model, conversation.agent.provider == .claude {
             tab.model = ClaudeProvider.withContext(model, default: ClaudeProvider().defaults(for: conversation.agent, catalog: nil).modelID)

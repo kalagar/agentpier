@@ -31,6 +31,7 @@ extension SessionHistory {
         let gate = OSAllocatedUnfairLock(initialState: false)
         let past = PastConversations { agent, folder, _ in
             if agent.rawValue == "c" { throw ProcessError.timedOut("Codex app-server") }
+            if agent == .copilot { throw ProcessError.failed("Copilot is not installed.") }
             while !gate.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(5)) }
             return (titles[folder] ?? []).enumerated().map {
                 // The later in the list, the older. The one of the other project is the newest.
@@ -88,10 +89,11 @@ extension SessionHistory {
         precondition(
             early.chosenEntry?.name == "rate-card" && none.chosenEntry?.name == "Tune rate limits"
                 && all.chosenEntry?.name == "rate-card")
-        // The account that fails is named once for both projects.
+        // Each account that fails is named once for both projects.
         precondition(
             early.failures == [
-                "Can't read the conversations of Second. Codex app-server did not respond in time."
+                "Can't read the conversations of Second. Codex app-server did not respond in time.",
+                "Can't read the conversations of Copilot. Copilot is not installed.",
             ])
 
         // Any case, inside a word, newest first, from all listed projects and no other.
