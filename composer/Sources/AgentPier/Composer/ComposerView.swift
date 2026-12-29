@@ -18,10 +18,15 @@ struct ComposerView: View {
                     ComposerCard(model: model, dropTargeted: dropTargeted)
                     // As high as the space above, so a note does not move the message box.
                     VStack(spacing: 0) {
-                        if !Theme.isTerminal, let mode = model.permission {
-                            PermissionButton(mode: mode, isOpen: model.popover == .permission) { model.toggle(.permission) }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.top, Theme.Space.xs)
+                        if !Theme.isTerminal, model.permission != nil || FolderStatus.shared.git[model.project?.path ?? ""] != nil {
+                            HStack {
+                                if let mode = model.permission {
+                                    PermissionButton(mode: mode, isOpen: model.popover == .permission) { model.toggle(.permission) }
+                                }
+                                Spacer(minLength: Theme.Space.md)
+                                BranchLabel(folder: model.project?.path ?? "")
+                            }
+                            .padding(.top, Theme.Space.xs)
                         }
                         StatusLine(model: model)
                         past
@@ -54,8 +59,15 @@ struct ComposerView: View {
             DropdownHost(model: model, anchors: anchors)
         }
         .modifier(FolderDrop(model: model, targeted: $dropTargeted))
+        // The launcher has no workspace around it to read the branch.
+        .onChange(of: model.project?.path, initial: true) { readBranch() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in readBranch() }
         .preferredColorScheme(.dark)
         .zoomedDefaults()
+    }
+
+    private func readBranch() {
+        if let path = model.project?.path { FolderStatus.shared.readGit(path) }
     }
 }
 
@@ -315,6 +327,7 @@ private struct ComposerToolbar: View {
                     .padding(.horizontal, 4.zoomed)
                     .frame(height: 24.zoomed)
                     .background(Theme.Palette.borderStrong)
+                TerminalBranch(folder: project.path)
             }
             if model.hasFixedProject { AttachButton(model: model) }
             if !model.hasFixedProject {

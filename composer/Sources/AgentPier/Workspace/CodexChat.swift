@@ -54,6 +54,9 @@ protocol AgentChat: AnyObject {
     func deny(_ request: ApprovalRequest)
     /// What the agent may do without asking. Nil if it has no such modes.
     var permission: PermissionMode? { get }
+    /// How much of its context window the conversation fills, 0 to 100. Nil
+    /// until the agent reports it.
+    var contextUsed: Int? { get }
     /// For Claude, `permission` changes when it has confirmed it. For Codex it counts from the next message.
     func setPermission(_ mode: PermissionMode)
 }
@@ -62,6 +65,7 @@ extension AgentChat {
     var busy: Bool { turn.busy }
     var edits: [AgentEdit] { [] }
     var permission: PermissionMode? { nil }
+    var contextUsed: Int? { nil }
     func setPermission(_ mode: PermissionMode) {}
     // Codex makes no suggestions.
     var onSuggestion: ((String?) -> Void)? { get { nil } set {} }
@@ -85,6 +89,7 @@ final class CodexChat: AgentChat, McpLine {
     private(set) var turn = TurnState()
     private(set) var ended = false
     private(set) var answered = false
+    private(set) var contextUsed: Int?
     @ObservationIgnored var onResumeFailed: ((ResumeFailure) -> Void)?
     @ObservationIgnored var onReturned: ((_ drafts: [Draft], _ accepted: Bool) -> Void)?
 
@@ -751,6 +756,12 @@ final class CodexChat: AgentChat, McpLine {
             // Not over a level that was picked for the next message.
             if permission == connection.permission { permission = reported }
             connection.permission = reported
+
+        case "thread/tokenUsage/updated":
+            let usage = params["tokenUsage"] as? [String: Any]
+            guard let used = ((usage?["last"] as? [String: Any])?["totalTokens"] as? NSNumber)?.doubleValue,
+                  let window = (usage?["modelContextWindow"] as? NSNumber)?.doubleValue, window > 0 else { return contextUsed = nil }
+            contextUsed = min(100, max(0, Int((used * 100 / window).rounded())))
 
         case "turn/started":
             guard let id = (params["turn"] as? [String: Any])?["id"] as? String, id != lastTurn else { return }

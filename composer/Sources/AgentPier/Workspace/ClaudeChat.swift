@@ -109,6 +109,9 @@ final class ClaudeChat: AgentChat, McpLine {
     private(set) var ended = false
     private(set) var sessionID: String?
     private(set) var answered = false
+    private(set) var contextUsed: Int?
+    /// The newest question about the context, without an answer yet.
+    @ObservationIgnored private var contextRequest: String?
     /// The process opened a turn, so it started, with or without an answer.
     private var opened = false
     /// The chosen mode, then whatever Claude reports.
@@ -559,6 +562,11 @@ final class ClaudeChat: AgentChat, McpLine {
                 return answer.resume(returning: reply["response"] as? [String: Any] ?? [:])
             }
             let details = reply["response"] as? [String: Any]
+            if let id = reply["request_id"] as? String, id == contextRequest {
+                contextRequest = nil
+                contextUsed = (details?["percentage"] as? NSNumber).map { min(100, max(0, $0.intValue)) }
+                return
+            }
             if let mode = details?["current_permission_mode"] as? String { // Of `initialize`.
                 permission = PermissionMode(reported: mode)
             }
@@ -584,6 +592,10 @@ final class ClaudeChat: AgentChat, McpLine {
             if !failed, !turn.stopped { items.addTime(milliseconds: message["duration_ms"] as? Int) }
             turn.busy = false
             approvals = []
+            // Claude answers this itself; nothing goes to a model.
+            let id = UUID().uuidString
+            contextRequest = id
+            write(["type": "control_request", "request_id": id, "request": ["subtype": "get_context_usage", "detail": "summary"]])
             if failed {
                 notice(message["result"] as? String ?? (errors.isEmpty ? "The turn stopped before finishing." : errors))
             }

@@ -116,13 +116,18 @@ struct ChatView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
                 VStack(spacing: Theme.Space.xs) {
                     inputBar
-                    if !Theme.isTerminal, let mode = chat.permission {
-                        PermissionButton(mode: mode, isOpen: choosesPermission) { choosesPermission.toggle() }
-                            .disabled(chat.ended)
-                            // Its icon lies below the edge of the message box; the area to click is larger.
-                            .padding(.horizontal, -10.zoomed)
-                            .padding(.vertical, -5.zoomed)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                    if !Theme.isTerminal, chat.permission != nil || FolderStatus.shared.git[directory] != nil {
+                        HStack {
+                            if let mode = chat.permission {
+                                PermissionButton(mode: mode, isOpen: choosesPermission) { choosesPermission.toggle() }
+                                    .disabled(chat.ended)
+                                    // Its icon lies below the edge of the message box; the area to click is larger.
+                                    .padding(.horizontal, -10.zoomed)
+                                    .padding(.vertical, -5.zoomed)
+                            }
+                            Spacer(minLength: Theme.Space.md)
+                            BranchLabel(folder: directory)
+                        }
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -394,6 +399,7 @@ struct ChatView: View {
                 .padding(.horizontal, 4.zoomed)
                 .frame(height: 24.zoomed)
                 .background(Palette.borderStrong)
+            TerminalBranch(folder: directory)
             Spacer(minLength: 0)
             Button("Attach files", systemImage: "paperclip") { Attachment.choose(in: directory, onAttach, done: takeFocus) }
                 .help("Attach files")

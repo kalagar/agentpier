@@ -272,7 +272,7 @@ extension SessionHistory {
 
         // Sent while Claude works, and taken into that turn: nothing opens another. It fails with the turn.
         for failed in [false, true] {
-            stub("read -r _; read -r _; echo '\(begin)'; read -r _; echo '{\"type\":\"result\",\"is_error\":\(failed),\"result\":\"bad image\"}'; read -r _")
+            stub("read -r _; read -r _; echo '\(begin)'; read -r _; echo '{\"type\":\"result\",\"is_error\":\(failed),\"result\":\"bad image\"}'; cat >/dev/null")
             let chat = DeferredChat(project: project) { ClaudeChat(agent: agent, directory: folder.path, arguments: [], prompt: $0, tab: UUID()) }
             tab = Session(id: UUID(), agent: agent, project: project, preference: LaunchPreference(), chat: chat)
             precondition(chat.send("one"))

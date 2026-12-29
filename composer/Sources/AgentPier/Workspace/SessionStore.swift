@@ -616,6 +616,7 @@ final class DeferredChat: AgentChat {
         pastEdits = await read(savedID).map(PastEdits.read) ?? .failed
     }
     var approvals: [ApprovalRequest] { inner?.approvals ?? [] }
+    var contextUsed: Int? { inner?.contextUsed }
     /// The running agent, to ask about its MCP servers.
     var mcpLine: McpLine? { inner as? McpLine }
     var turn: TurnState {

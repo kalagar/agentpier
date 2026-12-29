@@ -104,6 +104,7 @@ extension SessionHistory {
         checkZoom()
         checkTabs()
         checkDaysLog()
+        checkGitState()
         checkMarkdown()
         checkTools()
         MainActor.assumeIsolated {
@@ -132,6 +133,16 @@ extension SessionHistory {
         }
         checkLeftovers()
         print("Self-check passed.")
+    }
+
+    /// The branch and count from `git status`: a rename is one file, a detached HEAD shows its commit.
+    static func checkGitState() {
+        func state(_ lines: String...) -> GitState? { GitState(status: lines.map { $0 + "\0" }.joined()) }
+        let changed = state("# branch.oid 1234567890", "# branch.head main", "1 .M a", "2 R. b", "1 old name", "? c")
+        precondition(changed?.branch == "main" && changed?.changed == 3)
+        let detached = state("# branch.oid 1234567890", "# branch.head (detached)")
+        precondition(detached?.branch == "1234567" && detached?.changed == 0)
+        precondition(state() == nil)
     }
 
     /// A new chat that nothing may start.

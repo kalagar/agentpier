@@ -26,6 +26,33 @@ struct WorkspaceView: View {
     @State private var columns = NavigationSplitViewVisibility.automatic
 
     var body: some View {
+        VStack(spacing: 0) {
+            split
+            if Theme.isTerminal { StatusBar(project: store.selectedProject, chat: store.selected) }
+        }
+        // Also when a turn ends, or a new chat takes another account.
+        .onChange(of: statusKey, initial: true) { readStatus() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in readStatus() }
+        // With less, the sidebar and the side panel would run out of the window.
+        .frame(minWidth: panel.shown ? 900 : 640, minHeight: 540)
+    }
+
+    /// What makes the branch and the limit worth reading again.
+    private var statusKey: [String] {
+        let chat = store.selected
+        return [chat?.id.uuidString ?? "", store.selectedPath ?? "", chat.map { "\($0.agent)" } ?? "",
+                // Also a tab behind, which works in the same folder.
+                store.sessions.filter { $0.project.path == store.selectedPath }.map { $0.chat.busy ? "1" : "0" }.joined(),
+                "\(Theme.isTerminal)"]
+    }
+
+    private func readStatus() {
+        if let path = store.selectedPath { FolderStatus.shared.readGit(path) }
+        // Only the status bar shows it.
+        if Theme.isTerminal, let agent = store.selected?.agent { FolderStatus.shared.readUsage(agent) }
+    }
+
+    private var split: some View {
         NavigationSplitView(columnVisibility: $columns) {
             VStack(spacing: 0) {
                 // Terminal opens a chat with the "+" after the tabs.
@@ -111,8 +138,6 @@ struct WorkspaceView: View {
             past.refresh(store.selectedProject)
         }
         .onChange(of: store.selectedPath, initial: true) { past.refresh(store.selectedProject) }
-        // With less, the sidebar and the side panel would run out of the window.
-        .frame(minWidth: panel.shown ? 900 : 640, minHeight: 540)
     }
 
     private var chatTitle: String {
