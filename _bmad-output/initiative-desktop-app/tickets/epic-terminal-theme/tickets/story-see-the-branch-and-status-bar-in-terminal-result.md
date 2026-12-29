@@ -1,7 +1,7 @@
 ---
 title: "See the git branch, and the status bar in Terminal"
 ticket: 7
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "f48cf36ec1ee277c7b2e098107a71aba80873846"
