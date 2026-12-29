@@ -1,7 +1,7 @@
 ---
 title: "Choose skills and follow refresh in Terminal"
 ticket: 6
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "0595db37e653161d4ccc37b5f6b17ff6da98dd3d"
