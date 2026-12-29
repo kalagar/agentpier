@@ -78,7 +78,11 @@ enum SessionHistory {
         guard let index = items.firstIndex(where: { $0.toolID == id }) else { return }
         if let title { items[index].toolName = title; items[index].text = title }
         if let input = tool["rawInput"] as? [String: Any] { items[index].input = input }
-        if let text = tool["rawOutput"] as? String { items[index].output = text }
+        // An object with the output, or with why there is none.
+        let output = tool["rawOutput"] as? [String: Any]
+        if let text = tool["rawOutput"] as? String ?? output?["content"] as? String ?? output?["message"] as? String {
+            items[index].output = text
+        }
         if tool["status"] as? String == "completed" { items[index].state = .done }
         if tool["status"] as? String == "failed" { items[index].state = .failed }
     }

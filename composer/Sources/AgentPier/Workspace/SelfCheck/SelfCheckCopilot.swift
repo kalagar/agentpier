@@ -171,11 +171,13 @@ extension SessionHistory {
         let past = replay(#"""
             echo '{"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"remember"}}}}'
             echo '{"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"tool_call","toolCallId":"t","title":"Read it"}}}'
-            echo '{"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"tool_call_update","toolCallId":"t","status":"completed"}}}'
+            echo '{"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"tool_call_update","toolCallId":"t","status":"completed","rawOutput":{"content":"two lines","structuredContent":{}}}}}'
+            echo '{"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"tool_call","toolCallId":"no","title":"Refused","status":"failed","rawOutput":{"message":"rejected","code":"rejected"}}}}'
             echo '{"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Lantern"}}}}'
             echo '{"jsonrpc":"2.0","id":2,"result":{}}'
             """#)
-        precondition(past.items.map(\.text) == ["remember", "Read it", "Lantern"] && past.items[1].state == .done && !past.unreadable)
+        precondition(past.items.map(\.text) == ["remember", "Read it", "Refused", "Lantern"] && past.items[1].state == .done && !past.unreadable)
+        precondition(past.items[1].output == "two lines" && past.items[2].output == "rejected")
         precondition(replay(refusal(-32002)).missing)
         precondition(replay(refusal(-32000)).unreadable)
     }

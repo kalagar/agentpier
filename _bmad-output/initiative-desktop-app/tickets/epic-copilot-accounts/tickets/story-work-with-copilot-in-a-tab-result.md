@@ -22,7 +22,7 @@ Paths are under `composer/Sources/AgentPier/`. "SC" is `swift run AgentPier --se
 | E06-REQ-04 | `Workspace/AuthStatus.swift:41` | SC: not found, sign-in required, other error, timeout. Live: signed in and empty home | Only "not found" reads as signed in. Signed out with `gh` signed in: NOT VERIFIED |
 | E06-REQ-06 | `Composer/ComposerModel.swift:181` | Unchanged | NOT VERIFIED |
 | E06-REQ-07 | `Workspace/CopilotChat.swift:229` | SC | Copilot's words show and the message returns |
-| E06-REQ-08 | `Workspace/CopilotChat.swift:281` | SC (stub) | Text arrives. Live in the app: NOT VERIFIED |
+| E06-REQ-08 | `Workspace/CopilotChat.swift:281` | SC (stub), tool output in both of Copilot's shapes. Live: replayed shape | Text arrives; tool output and refusal reasons are read. Live in the app: NOT VERIFIED |
 | E06-REQ-09 | `Providers/CopilotProvider.swift:21`, `Workspace/CopilotChat.swift:126` | SC. Live: 26 models, effort per model | Model and effort are set before the message. A gone model sends nothing |
 | E06-REQ-10 | `Workspace/CopilotChat.swift:83` | SC: stop before connect | Stop during `sleep 60`: NOT VERIFIED |
 | E06-REQ-11 | `Workspace/CopilotChat.swift:281` | SC. Live: Manual | Copilot asked before `touch` |
