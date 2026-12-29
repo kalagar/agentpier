@@ -28,7 +28,7 @@ extension SessionHistory {
 
         let folder = root.appendingPathComponent("skills")
         defer { try? FileManager.default.removeItem(at: folder) }
-        for name in ["project/.agents/skills/scanned", "other", "home-a", "home-b"] {
+        for name in ["project/.agents/skills/scanned", "other", "broken", "bare", "home-a", "home-b"] {
             try! FileManager.default.createDirectory(at: folder.appendingPathComponent(name), withIntermediateDirectories: true)
         }
         try! Data("---\nname: real-name\ndescription: From the folder\n---\n".utf8)
@@ -124,6 +124,19 @@ extension SessionHistory {
         let scanned = list(a, project, inLauncher: true)
         precondition(scanned.contains(Suggestion(name: "$scanned", detail: "From the folder")) && scanned.allSatisfy { $0.skill == nil && $0.place == nil })
         precondition(received("skills/list").count == 3)
+
+        // No answer is a failure, and asking again clears it. No skills is not one.
+        let broken = Project(path: folder.appendingPathComponent("broken").path, lastOpened: nil, isFavorite: false)
+        let bare = Project(path: folder.appendingPathComponent("bare").path, lastOpened: nil, isFavorite: false)
+        func failed(_ project: Project) -> Bool { SuggestionCatalog.failed(agent: a, directory: project.path, inLauncher: false) }
+        answer("home-a", "broken", [skill("late", "/p/late/SKILL.md")])
+        answer("home-a", "bare", [])
+        set("dead")
+        precondition(list(a, broken).isEmpty && failed(broken) && !failed(project))
+        set("ok")
+        precondition(list(a, broken).map(\.name) == ["$late"] && !failed(broken))
+        precondition(list(a, bare).isEmpty && !failed(bare))
+        precondition(SuggestionCatalog.known(agent: a, directory: bare.path, inLauncher: false) == [])
 
         let store = SessionStore(folder: folder), controller = WorkspaceController(store: store)
         store.open(project)

@@ -24,6 +24,13 @@ enum SuggestionCatalog {
         [agent.rawValue, directory, inLauncher ? "launcher" : ""].joined(separator: "\n")
     }
 
+    /// The accounts and folders whose last question got no answer.
+    private static var failures: Set<String> = []
+
+    static func failed(agent: AgentID, directory: String, inLauncher: Bool) -> Bool {
+        failures.contains(key(agent, directory, inLauncher))
+    }
+
     /// The last list, however old, to show while `load` reads a new one.
     static func known(agent: AgentID, directory: String, inLauncher: Bool) -> [Suggestion]? {
         cache[key(agent, directory, inLauncher)]?.items
@@ -38,7 +45,7 @@ enum SuggestionCatalog {
         if let cached = cache[key], -cached.read.timeIntervalSinceNow < 10 { return cached.items }
         if let running = questions[key] { return await running.value }
         let question = Task { () -> [Suggestion] in
-            var found: [Suggestion]
+            let found: [Suggestion]?
             if agent.provider == .claude {
                 found = await Task.detached { claude(agent, directory: directory) }.value
             } else if !inLauncher {
@@ -47,9 +54,13 @@ enum SuggestionCatalog {
                 let home = agent.codexHome
                 found = await Task.detached { codex(home: home, directory: directory) }.value
             }
-            let answered = !found.isEmpty
-            if answered { cache[key] = (found, Date()) }
-            return answered ? found : cache[key]?.items ?? found
+            guard let found else {
+                failures.insert(key)
+                return cache[key]?.items ?? []
+            }
+            failures.remove(key)
+            cache[key] = (found, Date())
+            return found
         }
         questions[key] = question
         let found = await question.value
@@ -62,9 +73,9 @@ enum SuggestionCatalog {
 
     /// The `initialize` reply lists every command, skill and plugin command
     /// Claude accepts in this project. No model call is made.
-    private nonisolated static func claude(_ agent: AgentID, directory: String) -> [Suggestion] {
+    private nonisolated static func claude(_ agent: AgentID, directory: String) -> [Suggestion]? {
         let reply = ClaudeHandshake.run(agent, directory: directory, timeout: 30)
-        return (reply?["commands"] as? [[String: Any]] ?? []).compactMap { entry in
+        return (reply?["commands"] as? [[String: Any]])?.compactMap { entry in
             (entry["name"] as? String).map {
                 Suggestion(name: "/" + $0, detail: entry["description"] as? String ?? "")
             }
@@ -72,16 +83,16 @@ enum SuggestionCatalog {
     }
 
     /// The skills that Codex itself finds for the account and the folder. This
-    /// needs no conversation and starts no turn. Empty if it does not answer.
-    private static func askCodex(_ agent: AgentID, in directory: String) async -> [Suggestion] {
+    /// needs no conversation and starts no turn. Nil if it does not answer.
+    private static func askCodex(_ agent: AgentID, in directory: String) async -> [Suggestion]? {
         let environment = agent.processEnvironment
-        return await Task.detached { () -> [Suggestion] in
-            guard let codex = ExecutableLocator.find("codex") else { return [] }
+        return await Task.detached { () -> [Suggestion]? in
+            guard let codex = ExecutableLocator.find("codex") else { return nil }
             // Without folders, Codex takes the one that it runs in.
             let reply = try? AppServerSession.run(codexPath: codex, environment: environment, directory: directory, timeout: 20) { call in
                 try call("skills/list", [:])
             }
-            return skills(in: reply ?? [:])
+            return reply.map { skills(in: $0) }
         }.value
     }
 
@@ -160,6 +171,10 @@ struct SuggestionMenu: View {
     @State private var selected = 0
     @State private var dismissed: String?
     @State private var monitor: Any?
+    /// The `place` that is being asked, and the one whose question failed.
+    @State private var loading: String?
+    @State private var failed: String?
+    @State private var attempt = 0
 
     private var mention: Mention? {
         focused ? link?.cursor.flatMap { Mention(in: text, cursor: $0) } : nil
@@ -182,8 +197,11 @@ struct SuggestionMenu: View {
         let place = place, inLauncher = skill == nil
         let folder = directory ?? FileManager.default.homeDirectoryForCurrentUser.path
         if let known = SuggestionCatalog.known(agent: agent, directory: folder, inLauncher: inLauncher) { show(known, for: place) }
+        loading = place
         let found = await SuggestionCatalog.load(agent: agent, directory: folder, inLauncher: inLauncher)
+        if loading == place { loading = nil }
         guard !Task.isCancelled else { return }
+        failed = SuggestionCatalog.failed(agent: agent, directory: folder, inLauncher: inLauncher) ? place : nil
         show(found, for: place)
     }
 
@@ -213,12 +231,35 @@ struct SuggestionMenu: View {
         if mention?.query == query, files != found { (files, selected) = (found, 0) }
     }
 
+    /// What Terminal says above the rows.
+    private enum Status { case ready, loading, refreshing, empty, failed, outdated }
+
+    /// Nil where there is nothing to say: Default, files, or no skill being typed.
+    private var status: Status? {
+        guard Theme.isTerminal, querying, mention == nil, text != dismissed else { return nil }
+        let listed = loaded.flatMap { $0.place == place ? $0.items : nil }
+        let any = listed?.isEmpty == false
+        if loading == place { return any ? .refreshing : .loading }
+        if failed == place { return any ? .outdated : .failed }
+        guard listed != nil else { return nil }
+        return any ? .ready : .empty
+    }
+
     var body: some View {
         let items = matches
+        // With no row, "ready" has nothing to say. A filter must not hide the other states.
+        let status = status.flatMap { items.isEmpty && $0 == .ready ? nil : $0 }
+        let visible = !items.isEmpty || status != nil
         VStack(spacing: 0) {
-            if !items.isEmpty { list(items) }
+            if let status {
+                terminalBox(status, items)
+            } else if !items.isEmpty {
+                list(items, maxHeight: maxHeight)
+                    .background(items[0].isFile ? Theme.Palette.popoverBackground : Theme.Palette.elevated, in: shape(items[0]))
+                    .overlay(shape(items[0]).stroke(items[0].isFile ? Theme.Palette.borderStrong : Theme.Palette.border))
+            }
         }
-        .task(id: [place, "\(needsList)", "\(querying)"]) { await loadList() }
+        .task(id: [place, "\(needsList)", "\(querying)", "\(attempt)"]) { await loadList() }
         .task(id: mention?.query) { await findFiles() }
         .task(id: mention != nil) {
             guard mention != nil, let directory else { return }
@@ -226,35 +267,133 @@ struct SuggestionMenu: View {
             await findFiles()
         }
         .onChange(of: text) { selectChosen() }
-        .onChange(of: items.isEmpty, initial: true) { _, empty in watchKeys(!empty) }
+        .onChange(of: visible, initial: true) { _, visible in watchKeys(visible) }
         .onDisappear { watchKeys(false) }
     }
 
-    private func list(_ items: [Suggestion]) -> some View {
+    /// Figma's skills list: what the list is and how old, the rows, and their keys.
+    private func terminalBox(_ status: Status, _ items: [Suggestion]) -> some View {
+        VStack(spacing: 0) {
+            terminalHeader(status)
+            if !items.isEmpty {
+                Theme.Palette.divider.frame(height: 1)
+                // The header and the keys take their room from the rows.
+                list(items, maxHeight: max(32.zoomed, maxHeight - 56.zoomed))
+                Theme.Palette.divider.frame(height: 1)
+                Text("↑↓ move  ⏎ use  esc close")
+                    .font(Theme.Typeface.caption)
+                    .foregroundStyle(Theme.Palette.textMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Theme.Space.sm)
+                    .padding(.vertical, 4.zoomed)
+                    .accessibilityHidden(true)
+            }
+        }
+        .background(Theme.Palette.windowBackground)
+        .overlay(Rectangle().stroke(agent.accent))
+    }
+
+    private func terminalHeader(_ status: Status) -> some View {
+        let count = loaded.flatMap { $0.place == place ? $0.items.count : nil } ?? 0
+        let project = directory.map { " in " + ($0 as NSString).lastPathComponent } ?? ""
+        return HStack(spacing: Theme.Space.xs) {
+            Text("❯").foregroundStyle(Theme.Palette.success).accessibilityHidden(true)
+            Text("skills").fontWeight(.bold).foregroundStyle(Theme.Palette.textPrimary)
+            if count > 0 {
+                Text("\(count) available\(project)").foregroundStyle(Theme.Palette.textMuted)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            Spacer(minLength: 0)
+            switch status {
+            case .ready: EmptyView()
+            case .loading, .refreshing:
+                Text(status == .loading ? "⠹ loading skills" : "⠹ refreshing")
+                    .foregroundStyle(Theme.Palette.focus)
+                    .accessibilityLabel(status == .loading ? "Loading skills" : "Refreshing skills")
+            case .empty: Text("no skills found").foregroundStyle(Theme.Palette.textMuted)
+            case .failed, .outdated:
+                Text(status == .failed ? "! couldn’t load skills" : "! couldn’t refresh, this list may be outdated")
+                    .foregroundStyle(Theme.Palette.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(1)
+                    .accessibilityLabel(status == .failed ? "Couldn’t load skills" : "Couldn’t refresh, this list may be outdated")
+                Button("[ try again ]") { attempt += 1 }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Theme.Palette.textSecondary)
+                    .fixedSize()
+                    .accessibilityLabel("Try again")
+            }
+        }
+        .font(Theme.Typeface.secondary)
+        .lineLimit(2)
+        .padding(.horizontal, Theme.Space.sm)
+        .padding(.vertical, 6.zoomed)
+    }
+
+    private func list(_ items: [Suggestion], maxHeight: CGFloat) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                         Button { accept(item) } label: {
-                            if item.isFile { fileRow(item, selected: index == selected) } else { commandRow(item, selected: index == selected) }
+                            if item.isFile {
+                                fileRow(item, selected: index == selected)
+                            } else if Theme.isTerminal {
+                                terminalRow(item, selected: index == selected)
+                            } else {
+                                commandRow(item, selected: index == selected)
+                            }
                         }
                         .buttonStyle(.plain)
                         .help(item.isFile ? item.name : item.detail)
+                        .accessibilityAddTraits(index == selected ? .isSelected : [])
                         .id(item.id)
                     }
                 }
-                .padding((items[0].isFile ? 6 : 4).zoomed)
+                .padding(Theme.isTerminal && !items[0].isFile ? 0 : (items[0].isFile ? 6 : 4).zoomed)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowsHeight = $0 }
             }
             .frame(height: min(max((items[0].isFile ? CGFloat(items.count) * 34 + 10 : CGFloat(items.count) * 28 + 8).zoomed,
-                                   items.contains { $0.place != nil } ? rowsHeight : 0), 232.zoomed, maxHeight))
+                                   Theme.isTerminal || items.contains { $0.place != nil } ? rowsHeight : 0), 232.zoomed, maxHeight))
             .onAppear { if selected > 0, items.indices.contains(selected) { proxy.scrollTo(items[selected].id) } }
             .onChange(of: selected) {
                 if items.indices.contains(selected) { proxy.scrollTo(items[selected].id) }
             }
         }
-        .background(items[0].isFile ? Theme.Palette.popoverBackground : Theme.Palette.elevated, in: shape(items[0]))
-        .overlay(shape(items[0]).stroke(items[0].isFile ? Theme.Palette.borderStrong : Theme.Palette.border))
+    }
+
+    /// Name and description in columns. The selected row shows all of its
+    /// description and, where Codex tells it, the file.
+    private func terminalRow(_ item: Suggestion, selected: Bool) -> some View {
+        let source = item.place ?? (selected ? item.skill.map { ($0.path as NSString).abbreviatingWithTildeInPath } : nil)
+        return VStack(alignment: .leading, spacing: 2.zoomed) {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.xs) {
+                Text(item.name).font(Theme.Typeface.path).fontWeight(selected ? .bold : .regular)
+                    .foregroundStyle(Theme.Palette.focus)
+                    .lineLimit(1)
+                    .frame(minWidth: 172.zoomed, alignment: .leading)
+                    .layoutPriority(1)
+                Text(item.detail).font(Theme.Typeface.secondary)
+                    .foregroundStyle(selected ? Theme.Palette.textSecondary : Theme.Palette.textMuted)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(selected ? nil : 1)
+                    .fixedSize(horizontal: false, vertical: selected)
+                Spacer(minLength: 0)
+            }
+            if let source {
+                Text(source).font(Theme.Typeface.caption)
+                    .foregroundStyle(Theme.Palette.textSecondary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, Theme.Space.md)
+        .padding(.vertical, 6.zoomed)
+        .frame(minHeight: 32.zoomed)
+        .background(selected ? Theme.Palette.selection : .clear)
+        .overlay(alignment: .leading) { if selected { agent.accent.frame(width: 3.zoomed) } }
+        .contentShape(Rectangle())
     }
 
     private func shape(_ item: Suggestion) -> RoundedRectangle {
@@ -326,10 +465,11 @@ struct SuggestionMenu: View {
             // The list can stay open while another field has the keys.
             if let link, event.window?.firstResponder !== link.textView { return event }
             // Leave modified keys alone (⌘↩ still starts the session).
-            guard !items.isEmpty, !(event.window is OverlayPanel),
+            // A box with no row only takes Esc.
+            guard !items.isEmpty || (event.keyCode == 53 && status != nil), !(event.window is OverlayPanel),
                   event.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift])
             else { return event }
-            let current = min(selected, items.count - 1)
+            let current = max(0, min(selected, items.count - 1))
             switch event.keyCode {
             case 126: selected = (current + items.count - 1) % items.count
             case 125: selected = (current + 1) % items.count
