@@ -24,6 +24,7 @@ struct WorkspaceView: View {
     @FocusState private var focusedContinue: String?
     @FocusState private var listFocused: Bool
     @State private var columns = NavigationSplitViewVisibility.automatic
+    @State private var openInShown = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -114,6 +115,9 @@ struct WorkspaceView: View {
             }
             .ignoresSafeArea(.container, edges: .top)
             .background(Theme.Palette.windowBackground)
+            // Here, or the chat would be in front of it.
+            .overlay(alignment: .topTrailing) { openInMenu.ignoresSafeArea(.container, edges: .top) }
+            .onChange(of: [store.selectedPath, store.selected?.id.uuidString]) { openInShown = false }
             .overlay(alignment: .top) { ZoomIndicator().padding(.top, WindowHeader.height + Theme.Space.sm) }
             .overlay(alignment: .leading) { Hairline(.vertical).ignoresSafeArea() }
             .zoomedDefaults()
@@ -231,6 +235,16 @@ struct WorkspaceView: View {
             } else {
                 Spacer(minLength: 0)
             }
+            if openInProject != nil {
+                Button { openInShown.toggle() } label: {
+                    // SF Symbols has no vertical ellipsis.
+                    Image(systemName: "ellipsis").rotationEffect(.degrees(90))
+                }
+                .buttonStyle(IconButtonStyle(tint: Theme.Palette.textSecondary))
+                .padding(.trailing, panel.shown ? Theme.Space.xs : Theme.Space.xxs)
+                .help("Open the project in another app")
+                .accessibilityLabel("Open In")
+            }
             if !panel.shown {
                 Button("Side Panel", systemImage: "sidebar.right") { panel.toggle(beside: store.selected) }
                     .labelStyle(.iconOnly)
@@ -242,6 +256,27 @@ struct WorkspaceView: View {
         // Without the sidebar, the window's buttons are here.
         .padding(.leading, columns == .detailOnly ? WindowHeader.buttonsWidth : 0)
         .modifier(WindowHeader())
+    }
+
+    /// None where there is no folder to open.
+    private var openInProject: Project? {
+        store.selectedProject.flatMap { store.isMissing($0) ? nil : $0 }
+    }
+
+    @ViewBuilder
+    private var openInMenu: some View {
+        if openInShown, !panel.maximized, let project = openInProject {
+            ZStack(alignment: .topTrailing) {
+                Color.black.opacity(0.001)
+                    .contentShape(Rectangle())
+                    .onTapGesture { openInShown = false }
+                    .accessibilityHidden(true)
+                OpenInMenu(folder: project.url) { openInShown = false }
+                    .padding(.top, WindowHeader.height)
+                    // Under the button, which the side panel's button may follow.
+                    .padding(.trailing, panel.shown ? Theme.Space.xs : Theme.Space.sm + Theme.Space.xxs + 24.zoomed)
+            }
+        }
     }
 
     private func pastList(in project: Project, compact: Bool) -> PastList {

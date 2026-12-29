@@ -103,6 +103,8 @@ extension SessionHistory {
         checkTheme()
         checkZoom()
         checkTabs()
+        let finderOnly = OpenTarget.installed { $0 == OpenTarget.finder.rawValue ? URL(filePath: "/") : nil }
+        precondition(finderOnly.map(\.target) == [.finder])
         checkDaysLog()
         checkGitState()
         checkMarkdown()
