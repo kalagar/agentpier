@@ -36,11 +36,9 @@ A Copilot account is chosen and used like any other account. This epic moves no 
 
 **Accounts**
 
-- **E06-REQ-01 — Choose Copilot:** AgentPier shall list each Copilot account in the account menu of a new session.
-- **E06-REQ-02 — Add an account:** The installer shall ask how many Copilot accounts to set up, with 0 as the default.
-- **E06-REQ-03 — Sign in and out:** AgentPier shall sign a Copilot account in or out through the Copilot CLI.
-- **E06-REQ-04 — Sign-in state:** The Accounts window shall show whether each Copilot account is signed in.
-- **E06-REQ-05 — Side by side:** WHILE two Copilot tabs use different accounts, AgentPier shall keep each tab on its own account.
+- **E06-REQ-01 — Choose Copilot:** AgentPier shall list the Copilot account in the account menu of a new session.
+- **E06-REQ-03 — Sign in and out:** WHEN Mansour chooses to sign the Copilot account in or out, AgentPier shall open the Copilot CLI in the sign-in window.
+- **E06-REQ-04 — Sign-in state:** The Accounts window shall show whether the Copilot account is signed in.
 - **E06-REQ-06 — CLI missing:** IF the Copilot CLI is not installed, THEN AgentPier shall say so in the new session view.
 - **E06-REQ-07 — Not allowed:** IF GitHub refuses the account, THEN AgentPier shall show GitHub's reason in the tab.
 
@@ -67,8 +65,8 @@ A Copilot account is chosen and used like any other account. This epic moves no 
 
 | Story | Chunky Vertical Slice | Requirements Covered | Binding Invariants | OKRs Moved |
 |---|---|---|---|---|
-| **S1** | Trial: can two Copilot accounts run side by side? | None; it settles E06-REQ-05 | INV-2 | None |
-| **S2** | Work with Copilot in a tab | E06-REQ-01 to E06-REQ-16, E06-REQ-20 | INV-1 to INV-7 | None |
+| **S1** | Trial: can two Copilot accounts run side by side? | None; it settled the chat connection | INV-2 | None |
+| **S2** | Work with Copilot in a tab | E06-REQ-01, 03, 04, 06 to 16, 20 | INV-1 to INV-7 | None |
 | **S3** | Past Copilot conversations | E06-REQ-17 to E06-REQ-19 | INV-1, INV-2, INV-6, INV-7 | None |
 
 ## Done when
@@ -109,8 +107,7 @@ A Copilot account is chosen and used like any other account. This epic moves no 
 - Decision: 2026-12-26 — S2 and S3 have test cases but stay drafts until S1 has its result.
 - Decision: 2026-12-27 — Mansour can select the permission level in Copilot tabs too, from Copilot's own levels. Stated by Mansour.
 - Decision: 2026-12-29 — Agent Client Protocol (ACP) is the shared route for Copilot and Antigravity. Claude and Codex keep their own connections. Antigravity stays outside this epic and has no epic yet. Stated by Mansour.
-- Open question: Which permission levels does Copilot offer? The trial (S1) lists them; the CLI is not installed here.
-- Open question: Can two Copilot accounts run side by side? S1 answers it. IF they cannot, THEN E06-REQ-05 is dropped and AgentPier offers one Copilot account.
+- Open question: Which permission levels does Copilot offer over ACP? The CLI shows ask, assisted and allow all; the trial did not list them. Story 6.2 reads them.
 - Known from GitHub's documentation: the sign-in is saved in the Keychain under one name, and the CLI remembers the last used account. `COPILOT_HOME` moves settings and conversations; whether it separates sign-ins is not documented.
 - Known from GitHub's changelog: since 1.0.129 (2026-12-18), switching the account in one session leaves other sessions on theirs. How to choose the account at the start is open.
 - Known from the same sources, not tried: the Copilot connection (Agent Client Protocol) is in public preview. It has approvals, stop, model and effort choice, diffs and loading earlier conversations.
@@ -120,4 +117,6 @@ A Copilot account is chosen and used like any other account. This epic moves no 
 - Known from T3 Code's documentation, read 2026-12-29, not tried: its Copilot providers that use the same login are signed out together, and a second account for one provider needs a pasted GitHub token (https://github.com/pingdotgg/t3code/blob/b0dc0ad5941290fa55b425a28e7340b7c7b41818/docs/user/providers-copilot.md). This epic rules out passing a token, so E06-REQ-05 may not be possible as written. S1 still decides.
 - Known from T3 Code's source and documentation, read 2026-12-29, not tried: it runs Antigravity over ACP (`agy acp`, https://github.com/pingdotgg/t3code/blob/b0dc0ad5941290fa55b425a28e7340b7c7b41818/docs/user/providers-antigravity.md). For Copilot it uses GitHub's Copilot SDK, and also accepts Copilot as a general ACP agent.
 - For the builder: tool filters and effort are fixed when Copilot's server starts, so each tab may need its own process.
-- Checked: the Copilot CLI is not installed on this Mac. A `~/.copilot` folder exists.
+- Checked 2026-12-29: Copilot CLI 1.0.129 is installed. It has `copilot login`; sign-out is `/logout` inside Copilot; no status command was found.
+- Decision: 2026-12-29 — One Copilot account. E06-REQ-02 (installer question) and E06-REQ-05 (side by side) are dropped. This replaces the 2026-12-26 decisions on two accounts and their names. Stated by Mansour.
+- Decision: 2026-12-29 — Sign-in stays in story 6.2. Sign out opens Copilot in the sign-in window, where Mansour types /logout. Stated by Mansour.
