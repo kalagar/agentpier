@@ -108,6 +108,7 @@ A Copilot account is chosen and used like any other account. This epic moves no 
 - Decision: 2026-12-26 — Stop also ends a running command, as in Codex tabs.
 - Decision: 2026-12-26 — S2 and S3 have test cases but stay drafts until S1 has its result.
 - Decision: 2026-12-27 — Mansour can select the permission level in Copilot tabs too, from Copilot's own levels. Stated by Mansour.
+- Decision: 2026-12-29 — Agent Client Protocol (ACP) is the shared route for Copilot and Antigravity. Claude and Codex keep their own connections. Antigravity stays outside this epic and has no epic yet. Stated by Mansour.
 - Open question: Which permission levels does Copilot offer? The trial (S1) lists them; the CLI is not installed here.
 - Open question: Can two Copilot accounts run side by side? S1 answers it. IF they cannot, THEN E06-REQ-05 is dropped and AgentPier offers one Copilot account.
 - Known from GitHub's documentation: the sign-in is saved in the Keychain under one name, and the CLI remembers the last used account. `COPILOT_HOME` moves settings and conversations; whether it separates sign-ins is not documented.
@@ -116,5 +117,7 @@ A Copilot account is chosen and used like any other account. This epic moves no 
 - Known from GitHub's documentation, read 2026-12-26, not tried: without a sign-in of its own, Copilot uses the variables `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN`, and in the end the account of the `gh` command. A tab could so run under the wrong account (INV-6). The variables even come before the saved sign-in.
 - Known, not tried: signing out (`/logout`) and asking who is signed in (`/user`) are documented only inside Copilot's own terminal window, not as commands for other programs. S1 looks for a way.
 - Known, not tried: Stop ends the turn, but commands in the background go on (since 1.0.107). A message can join a running turn (1.0.125). `copilot sessions list --json` lists conversations (1.0.125).
+- Known from T3 Code's documentation, read 2026-12-29, not tried: its Copilot providers that use the same login are signed out together, and a second account for one provider needs a pasted GitHub token (https://github.com/pingdotgg/t3code/blob/b0dc0ad5941290fa55b425a28e7340b7c7b41818/docs/user/providers-copilot.md). This epic rules out passing a token, so E06-REQ-05 may not be possible as written. S1 still decides.
+- Known from T3 Code's source and documentation, read 2026-12-29, not tried: it runs Antigravity over ACP (`agy acp`, https://github.com/pingdotgg/t3code/blob/b0dc0ad5941290fa55b425a28e7340b7c7b41818/docs/user/providers-antigravity.md). For Copilot it uses GitHub's Copilot SDK, and also accepts Copilot as a general ACP agent.
 - For the builder: tool filters and effort are fixed when Copilot's server starts, so each tab may need its own process.
 - Checked: the Copilot CLI is not installed on this Mac. A `~/.copilot` folder exists.
