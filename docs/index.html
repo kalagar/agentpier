@@ -4,9 +4,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AgentPier — Claude Code and Codex for Mac</title>
+  <title>AgentPier — Claude Code, Codex and Copilot for Mac</title>
   <meta name="description"
-    content="Keep Claude Code and Codex chats in project tabs, run tests beside your chat and check account usage in one Mac window.">
+    content="Keep Claude Code, Codex and Copilot chats in project tabs, run tests beside your chat and check account usage in one Mac window.">
   <link rel="icon" href="boat.svg">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -24,28 +24,30 @@
     <section class="hero" aria-labelledby="headline">
       <div class="intro">
         <p class="label">AgentPier for macOS</p>
-        <h1 id="headline">Two agents.<br>One <em>window.</em></h1>
-        <p>Run Claude Code and Codex side by side. Keep chats in project tabs and a terminal beside each conversation.
+        <h1 id="headline">Your agents.<br>One <em>window.</em></h1>
+        <p>Run Claude Code, Codex and GitHub Copilot side by side. Keep chats in project tabs and a terminal beside each conversation.
         </p>
         <a class="action" href="#quick-start">Get started <span aria-hidden="true">↓</span></a>
       </div>
       <figure id="tour">
-        <a class="screen" href="screenshots/dark.png">
-          <img src="screenshots/dark.png" width="1280" height="1024"
-            alt="Claude editing a rate limiter in a project tab. Open full image.">
+        <a class="screen" href="screenshots/changes.png">
+          <img src="screenshots/changes.png" width="1382" height="760"
+            alt="Claude editing a rate limiter, with the diff beside the chat. Open full image.">
         </a>
         <figcaption>
-          <div class="views" role="group" aria-label="Choose a design preview" hidden>
-            <button aria-pressed="true" data-image="dark"
-              data-alt="Claude editing a rate limiter in a project tab">Workspace</button>
+          <div class="views" role="group" aria-label="Choose a screenshot" hidden>
+            <button aria-pressed="true" data-image="changes"
+              data-alt="Claude editing a rate limiter, with the diff beside the chat">Changes</button>
+            <button aria-pressed="false" data-image="approval"
+              data-alt="Claude asking permission to run a command">Approvals</button>
             <button aria-pressed="false" data-image="new-chat"
-              data-alt="A new Claude chat with model and effort controls">New chat</button>
-            <button aria-pressed="false" data-image="terminals"
-              data-alt="Codex reviewing tests beside three terminal tabs">Terminals</button>
-            <button aria-pressed="false" data-image="usage-dark"
+              data-alt="A new Claude chat with account, model and effort controls">New chat</button>
+            <button aria-pressed="false" data-image="terminal"
+              data-alt="A test run in a terminal beside the chat">Terminal</button>
+            <button aria-pressed="false" data-image="usage"
               data-alt="Account limits and reset times in Settings">Usage</button>
           </div>
-          Figma previews · Changes, Copilot and usage in Settings are still in design or development.
+          Demo projects with a stand-in agent.
         </figcaption>
       </figure>
       <svg class="sea" aria-hidden="true" viewBox="0 0 1440 180" preserveAspectRatio="none">
@@ -99,9 +101,10 @@
       </div>
       <div>
         <p>You’ll need macOS 15 or later, Git and Swift 6. Install and sign in to <a
-            href="https://claude.com/claude-code">Claude Code</a> or <a
-            href="https://developers.openai.com/codex/cli/">Codex</a>. Either works on its own.</p>
-        <p>With access to the repository, run these commands in Terminal. They leave your installed app in place.</p>
+            href="https://claude.com/claude-code">Claude Code</a>, <a
+            href="https://developers.openai.com/codex/cli/">Codex</a> or <a
+            href="https://github.com/features/copilot/cli">GitHub Copilot CLI</a>. One is enough.</p>
+        <p>Run these commands in Terminal. They leave your installed app in place.</p>
         <div class="shell">
           <button id="copy" hidden aria-live="polite">Copy commands</button>
           <pre><code>git clone https://github.com/kalagar/agentpier.git &amp;&amp;
