@@ -47,6 +47,13 @@ Press **⌘T** to open a terminal beside the chat. Run your project's test comma
 
 The side panel also holds the changes, a side chat, a browser and your MCP servers.
 
+## Voice input
+
+The mic button uses macOS Dictation. In Settings, on the Voice tab, you can
+download a Whisper model (147 MB to 1.6 GB, from Hugging Face) and use it
+instead. Audio is transcribed on your Mac. Click the mic to start recording
+and again to stop.
+
 ## Check account usage
 
 Send `/usage` in a chat to check the current account. AgentPier opens a usage window and keeps the command out of the conversation.

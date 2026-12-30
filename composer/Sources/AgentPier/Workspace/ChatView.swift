@@ -355,12 +355,14 @@ struct ChatView: View {
             }
             Spacer(minLength: 0)
             HStack(spacing: Theme.Space.xs) {
-                Button("Dictate", systemImage: "mic") {
-                    NSApp.sendAction(Selector(("startDictation:")), to: nil, from: nil)
+                MicSlot {
+                    Button("Dictate", systemImage: "mic") {
+                        Voice.shared.toggle()
+                    }
+                    .buttonStyle(BoxButtonStyle())
+                    .disabled(chat.ended)
+                    .help("Dictate")
                 }
-                .buttonStyle(BoxButtonStyle())
-                .disabled(chat.ended)
-                .help("Dictate")
                 sendButton
             }
         }
@@ -408,10 +410,12 @@ struct ChatView: View {
                 Button("Attach files", systemImage: "paperclip") { Attachment.choose(in: directory, onAttach, done: takeFocus) }
                     .help("Attach files")
             }
-            Button("Dictate", systemImage: "mic") {
-                NSApp.sendAction(Selector(("startDictation:")), to: nil, from: nil)
+            MicSlot {
+                Button("Dictate", systemImage: "mic") {
+                    Voice.shared.toggle()
+                }
+                .help("Dictate")
             }
-            .help("Dictate")
             ViewThatFits(in: .horizontal) {
                 chips(choices)
                 chips(Array(choices.prefix(1)))

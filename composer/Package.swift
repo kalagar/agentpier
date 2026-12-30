@@ -6,11 +6,12 @@ let package = Package(
     platforms: [.macOS(.v15)],
     dependencies: [
         .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", from: "1.0.0"),
+        .package(url: "https://github.com/argmaxinc/argmax-oss-swift.git", from: "1.2.0"),
     ],
     targets: [
         .executableTarget(
             name: "AgentPier",
-            dependencies: ["SwiftTerm"],
+            dependencies: ["SwiftTerm", .product(name: "WhisperKit", package: "argmax-oss-swift")],
             path: "Sources/AgentPier",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
