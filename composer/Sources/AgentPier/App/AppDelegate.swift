@@ -17,6 +17,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if Self.standalone {
             workspace = WorkspaceController()
             workspace?.start()
+            // So the first dictation does not wait for the model.
+            Voice.shared.warm()
             return
         }
         NSApp.mainMenu = makeMainMenu()

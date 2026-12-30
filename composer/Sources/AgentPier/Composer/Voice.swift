@@ -3,6 +3,9 @@ import AVFoundation
 import Observation
 import WhisperKit
 
+// Lets the load task hand its instance back. Only `Voice`, on the main actor, holds one.
+extension WhisperKit: @unchecked @retroactive Sendable {}
+
 struct VoiceModel: Identifiable {
     /// Folder name in argmaxinc/whisperkit-coreml.
     let id: String
@@ -47,6 +50,8 @@ final class Voice {
 
     @ObservationIgnored private var tasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var loaded: (id: String, kit: WhisperKit)?
+    /// A load under way, so that whoever asks meanwhile waits for it.
+    @ObservationIgnored private var loading: (id: String, task: Task<WhisperKit, Error>)?
     @ObservationIgnored private var recorder: AVAudioRecorder?
     @ObservationIgnored private weak var target: NSTextView?
     /// Return was pressed while at work: send the prompt once the text is in.
@@ -106,11 +111,12 @@ final class Voice {
 
     func delete(_ id: String) {
         if selected == id { selected = nil }
-        if loaded?.id == id { loaded = nil }
         remove(id)
     }
 
     private func remove(_ id: String) {
+        if loaded?.id == id { loaded = nil }
+        if loading?.id == id { loading = nil }
         installed.remove(id)
         try? FileManager.default.removeItem(at: Self.folder(id))
         try? FileManager.default.removeItem(at: Self.repo.appending(path: ".cache/huggingface/download/\(id)"))
@@ -125,13 +131,30 @@ final class Voice {
         return total
     }
 
+    /// Loads the chosen model ahead of its use. A failure shows when it is used.
+    func warm() {
+        guard let selected, installed.contains(selected) else { return }
+        Task { _ = try? await kit(selected) }
+    }
+
     private func kit(_ id: String) async throws -> WhisperKit {
         if let loaded, loaded.id == id { return loaded.kit }
-        let kit = try await WhisperKit(WhisperKitConfig(
-            downloadBase: Self.base, modelFolder: Self.folder(id).path,
-            verbose: false, load: true, download: false))
-        loaded = (id, kit)
-        return kit
+        if let loading, loading.id == id { return try await loading.task.value }
+        let task = Task {
+            try await WhisperKit(WhisperKitConfig(
+                downloadBase: Self.base, modelFolder: Self.folder(id).path,
+                verbose: false, load: true, download: false))
+        }
+        loading = (id, task)
+        do {
+            let kit = try await task.value
+            // Not kept if the model was deleted, or another one asked for, meanwhile.
+            if loading?.task == task { (loaded, loading) = ((id, kit), nil) }
+            return kit
+        } catch {
+            if loading?.task == task { loading = nil }
+            throw error
+        }
     }
 
     // MARK: Mic
@@ -167,6 +190,8 @@ final class Voice {
                 self.recorder = recorder
                 state = .recording(since: Date())
                 watchReturn()
+                // Loads while the user talks.
+                warm()
             } catch {
                 fail("Could not record: \(error.localizedDescription)")
             }
