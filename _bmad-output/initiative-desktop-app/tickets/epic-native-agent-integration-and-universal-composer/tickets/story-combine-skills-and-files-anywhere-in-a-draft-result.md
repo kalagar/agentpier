@@ -1,7 +1,7 @@
 ---
 title: "Combine skills and files anywhere in a draft"
 ticket: 3
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "1df1840d3df9e0b5ecb8a4a5c79a41cf7dd2a334"
@@ -64,3 +64,7 @@ Paths are under `composer/Sources/AgentPier`. "Self-check" is `cd composer && sw
 ## Follow-up: files after an account switch
 
 Mansour asked for this fix, which is outside the story's requirements. A new tab that opened on Copilot and was switched to another account took no pasted or dropped files (composer/Sources/AgentPier/Composer/PromptEditor.swift, `connectFiles`). The self-check failed before the fix and passes after it: drop types are registered, a pasted image is attached, and Copilot takes none again. A real drag by hand: NOT VERIFIED. Review: read by the author only.
+
+## Hand check
+
+- 2026-12-30: Mansour ran the seven hand checks (skill click, send with skills and files, Cmd+Z, same name, cut and paste, quit and reopen, switched new tab) on a build of main and reported "All passed". This covers the NOT VERIFIED items above.
