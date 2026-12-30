@@ -49,6 +49,9 @@ final class Voice {
     @ObservationIgnored private var loaded: (id: String, kit: WhisperKit)?
     @ObservationIgnored private var recorder: AVAudioRecorder?
     @ObservationIgnored private weak var target: NSTextView?
+    /// Return was pressed while at work: send the prompt once the text is in.
+    @ObservationIgnored private var sends = false
+    @ObservationIgnored private var returnKey: Any?
 
     private static let base = URL.applicationSupportDirectory.appending(path: "AgentPier/Whisper")
     private static let repo = base.appending(path: "models/argmaxinc/whisperkit-coreml")
@@ -163,6 +166,7 @@ final class Voice {
                 guard recorder.record() else { throw CocoaError(.fileWriteUnknown) }
                 self.recorder = recorder
                 state = .recording(since: Date())
+                watchReturn()
             } catch {
                 fail("Could not record: \(error.localizedDescription)")
             }
@@ -176,14 +180,38 @@ final class Voice {
         alert.runModal()
     }
 
+    /// Return stops the recording and sends. Shift-Return stays a new line.
+    private func watchReturn() {
+        sends = false
+        returnKey = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            // 36 is Return, 76 the keypad's Enter.
+            guard let self, [36, 76].contains(event.keyCode),
+                  event.modifierFlags.isDisjoint(with: [.shift, .command, .option, .control]),
+                  let target, event.window === target.window, target === event.window?.firstResponder
+            else { return event }
+            sends = true
+            if case .recording = state { finish() }
+            return nil
+        }
+    }
+
+    private func unwatchReturn() {
+        returnKey.map(NSEvent.removeMonitor)
+        returnKey = nil
+    }
+
     private func finish() {
-        guard let recorder, let selected else { return state = .idle }
+        guard let recorder, let selected else {
+            unwatchReturn()
+            return state = .idle
+        }
         recorder.stop()
         self.recorder = nil
         state = loaded?.id == selected ? .transcribing : .preparing
         Task {
             defer {
                 recorder.deleteRecording()
+                unwatchReturn()
                 state = .idle
             }
             do {
@@ -191,6 +219,8 @@ final class Voice {
                 state = .transcribing
                 let text = try await Self.text(of: recorder.url.path, with: kit)
                 if !text.isEmpty { target?.insertText(text, replacementRange: target?.selectedRange() ?? NSRange()) }
+                // Through the text view's delegate, as a typed Return would go.
+                if sends { target?.doCommand(by: #selector(NSResponder.insertNewline(_:))) }
             } catch {
                 fail("Could not transcribe: \(error.localizedDescription)")
             }
