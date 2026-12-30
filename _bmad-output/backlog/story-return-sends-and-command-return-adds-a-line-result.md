@@ -1,7 +1,7 @@
 ---
 title: "Return sends and Command-Return adds a line in every chat"
 ticket: 22
-status: built
+status: done
 interactive: true
 review: "low"
 baseline_revision: "8d52fbcefdbf161285119e93ab2372f7ac5f6818"
