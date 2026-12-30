@@ -7,8 +7,8 @@ macOS 15+ launcher and workspace for Claude Code and Codex. A Swift 6 package in
 
 ## Policy
 
-- Do not run `./install.sh`, `./uninstall.sh` or `composer/scripts/build.sh`
-  without flags unless asked: they replace the user's installed app and config.
+- Do not run `./install.sh`, `./uninstall.sh`, `./update.sh` or
+  `composer/scripts/build.sh` without flags unless asked: they replace the user's installed app and config.
   Use the sandbox and `--no-install` forms below.
 - Never store prompt text in preferences.
 - The launcher must not write to agent settings. Only `install.sh` sets
@@ -34,6 +34,7 @@ macOS 15+ launcher and workspace for Claude Code and Codex. A Swift 6 package in
 - Run the code beside the installed app, with its own home folder:
   `./composer/scripts/scratch-app.sh`.
 - App bundle without installing: `./composer/scripts/build.sh --no-install`.
+- Update script check: `./update.sh --no-pull --no-install`.
 - Installer check: `./install.sh --yes --home "$(mktemp -d)"`.
 - There is no test target or CI; say what you checked by hand.
 

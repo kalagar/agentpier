@@ -21,6 +21,14 @@ cd agentpier
 open composer/.build/bundle/AgentPier.app
 ```
 
+To install the app in `~/Applications`, or to update an installed copy, run this from the cloned repository.
+
+```sh
+./update.sh
+```
+
+It pulls the latest code, builds it and replaces the app and the `agentpier` command. Your settings stay as they are. Use `--no-pull` to install the code as it is in your folder. If AgentPier is open, quit and reopen it afterwards.
+
 The desktop app runs on its own. You only need the [cmux setup](#set-up-cmux) if you want to launch agents from cmux.
 
 ## Start a session
