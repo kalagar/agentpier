@@ -194,6 +194,8 @@ final class ChatSnapshots {
         var ranges: [SnapshotRange]
         /// Before the turn that was running.
         var open: String?
+        /// Whose trees these are. Nil in files of older versions.
+        var folder: String?
     }
 
     /// Nil until they were read, and without a repository.
@@ -205,13 +207,18 @@ final class ChatSnapshots {
     @ObservationIgnored private var ranges: [SnapshotRange] = []
     @ObservationIgnored private var begin: Task<String?, Never>?
     @ObservationIgnored private let source: ProjectSnapshots
+    @ObservationIgnored private let folder: String
     @ObservationIgnored private var conversation: () -> String? = { nil }
 
     /// `restoring`: the agent's id of a conversation from before a restart.
     init(project: String, restoring id: String? = nil) {
         source = .of(project)
+        folder = project
         complete = id == nil
         guard let id, let file = Self.file(id), let saved: Saved = try? file.load() else { return }
+        // The chat moved: the other folder's trees are not here, so the agent's
+        // records have to do. ponytail: keep ranges per folder if that is missed.
+        if let other = saved.folder, other != project { complete = false; return }
         (complete, ranges) = (saved.complete, saved.ranges)
         // The app ended during a turn.
         if let open = saved.open {
@@ -268,7 +275,7 @@ final class ChatSnapshots {
 
     private func save(open: String?) {
         guard let id = conversation(), let file = Self.file(id) else { return }
-        file.save(Saved(complete: complete, ranges: ranges, open: open))
+        file.save(Saved(complete: complete, ranges: ranges, open: open, folder: folder))
     }
 
     /// For a changes tab. Also shows what the running turn has changed so far.

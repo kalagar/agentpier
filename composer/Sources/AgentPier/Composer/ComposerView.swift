@@ -18,13 +18,13 @@ struct ComposerView: View {
                     ComposerCard(model: model, dropTargeted: dropTargeted)
                     // As high as the space above, so a note does not move the message box.
                     VStack(spacing: 0) {
-                        if !Theme.isTerminal, model.permission != nil || FolderStatus.shared.git[model.project?.path ?? ""] != nil {
+                        if !Theme.isTerminal, model.permission != nil || FolderStatus.shared.git[model.folder ?? ""] != nil {
                             HStack {
                                 if let mode = model.permission {
                                     PermissionButton(mode: mode, isOpen: model.popover == .permission) { model.toggle(.permission) }
                                 }
                                 Spacer(minLength: Theme.Space.md)
-                                BranchLabel(folder: model.project?.path ?? "")
+                                BranchLabel(folder: model.folder ?? "", actions: model.folderActions)
                             }
                             .padding(.top, Theme.Space.xs)
                         }
@@ -60,14 +60,14 @@ struct ComposerView: View {
         }
         .modifier(FolderDrop(model: model, targeted: $dropTargeted))
         // The launcher has no workspace around it to read the branch.
-        .onChange(of: model.project?.path, initial: true) { readBranch() }
+        .onChange(of: model.folder, initial: true) { readBranch() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in readBranch() }
         .preferredColorScheme(.dark)
         .zoomedDefaults()
     }
 
     private func readBranch() {
-        if let path = model.project?.path { FolderStatus.shared.readGit(path) }
+        if let path = model.folder { FolderStatus.shared.readGit(path) }
     }
 }
 
@@ -129,7 +129,7 @@ private struct DropdownHost: View {
         case .effort: EffortPicker(model: model)
         case .permission:
             if let mode = model.permission {
-                PermissionPicker(account: model.agent, directory: model.project?.path ?? "", current: mode, onSelect: model.selectPermission) { model.popover = nil }
+                PermissionPicker(account: model.agent, directory: model.folder ?? "", current: mode, onSelect: model.selectPermission) { model.popover = nil }
             }
         }
     }
@@ -274,7 +274,7 @@ private struct ComposerCard: View {
             .padding(.top, Theme.isTerminal ? 0 : (model.attachments.isEmpty ? 19 : 8).zoomed)
 
             SuggestionMenu(text: $model.prompt, agent: model.agent,
-                           directory: model.project?.path, focused: focused,
+                           directory: model.folder, focused: focused,
                            link: model.hasFixedProject && model.agent.provider != .copilot ? link : nil, skills: model.hasFixedProject ? $model.skills : nil)
                 .padding(.horizontal, 10.zoomed)
                 .padding(.top, 8.zoomed)
@@ -320,14 +320,14 @@ private struct ComposerToolbar: View {
     var body: some View {
         WrappingRow(spacing: (Theme.isTerminal ? 4 : 9).zoomed) {
             if Theme.isTerminal, let project = model.project {
-                Text(project.abbreviatedPath)
+                Text(((model.folder ?? project.path) as NSString).abbreviatingWithTildeInPath)
                     .font(Theme.Typeface.secondary.weight(.bold))
                     .foregroundStyle(Theme.Palette.focus)
                     .lineLimit(1).truncationMode(.head)
                     .padding(.horizontal, 4.zoomed)
                     .frame(height: 24.zoomed)
                     .background(Theme.Palette.borderStrong)
-                TerminalBranch(folder: project.path)
+                TerminalBranch(folder: model.folder ?? project.path, actions: model.folderActions)
             }
             if model.hasFixedProject, model.agent.provider != .copilot { AttachButton(model: model) }
             if !model.hasFixedProject {
@@ -392,7 +392,7 @@ private struct AttachButton: View {
     let model: ComposerModel
 
     var body: some View {
-        Button { Attachment.choose(in: model.project?.path, model.attach) { model.promptFocusToken += 1 } } label: {
+        Button { Attachment.choose(in: model.folder, model.attach) { model.promptFocusToken += 1 } } label: {
             Image(systemName: "paperclip")
                 .font(Theme.font(16))
                 .foregroundStyle(Theme.Palette.textSecondary)

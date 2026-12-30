@@ -8,6 +8,7 @@ struct ChatView: View {
     /// Model and effort.
     var choices: [String] = []
     let directory: String
+    var switcher: FolderActions?
     @Binding var draft: String
     @Binding var attachments: [Attachment]
     @Binding var skills: [Skill]
@@ -136,7 +137,7 @@ struct ChatView: View {
                                     .padding(.vertical, -5.zoomed)
                             }
                             Spacer(minLength: Theme.Space.md)
-                            BranchLabel(folder: directory)
+                            BranchLabel(folder: directory, actions: switcher)
                         }
                     }
                 }
@@ -423,7 +424,7 @@ struct ChatView: View {
                 .padding(.horizontal, 4.zoomed)
                 .frame(height: 24.zoomed)
                 .background(Palette.borderStrong)
-            TerminalBranch(folder: directory)
+            TerminalBranch(folder: directory, actions: switcher)
             Spacer(minLength: 0)
             if agent.provider != .copilot {
                 Button("Attach files", systemImage: "paperclip") { Attachment.choose(in: directory, onAttach, done: takeFocus) }

@@ -34,6 +34,14 @@ struct WorkspaceView: View {
         // Also when a turn ends, or a new chat takes another account.
         .onChange(of: statusKey, initial: true) { readStatus() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in readStatus() }
+        // A branch can change in any terminal.
+        // ponytail: asks git every 3 s; watch the repository's HEAD if that costs too much.
+        .task(id: store.selected?.folder ?? store.selectedPath) {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(3))
+                if NSApp.isActive, let path = store.selected?.folder ?? store.selectedPath { FolderStatus.shared.readGit(path, poll: true) }
+            }
+        }
         // With less, the sidebar and the side panel would run out of the window.
         .frame(minWidth: panel.shown ? 900 : 640, minHeight: 540)
     }
@@ -41,14 +49,14 @@ struct WorkspaceView: View {
     /// What makes the branch and the limit worth reading again.
     private var statusKey: [String] {
         let chat = store.selected
-        return [chat?.id.uuidString ?? "", store.selectedPath ?? "", chat.map { "\($0.agent)" } ?? "",
+        return [chat?.id.uuidString ?? "", chat?.folder ?? store.selectedPath ?? "", chat.map { "\($0.agent)" } ?? "",
                 // Also a tab behind, which works in the same folder.
                 store.sessions.filter { $0.project.path == store.selectedPath }.map { $0.chat.busy ? "1" : "0" }.joined(),
                 "\(Theme.isTerminal)"]
     }
 
     private func readStatus() {
-        if let path = store.selectedPath { FolderStatus.shared.readGit(path) }
+        if let path = store.selected?.folder ?? store.selectedPath { FolderStatus.shared.readGit(path) }
         // Only the status bar shows it.
         if Theme.isTerminal, let agent = store.selected?.agent { FolderStatus.shared.readUsage(agent) }
     }
@@ -421,7 +429,7 @@ private struct SessionPage: View {
                 focus: $focusedContinue, onOpen: { workspace.onOpenPast($0, session.project) },
                 onShowAll: { workspace.onSearch(session.project) }))
         } else {
-            ChatView(chat: session.chat, agent: session.agent, choices: session.modelAndEffort, directory: session.project.path,
+            ChatView(chat: session.chat, agent: session.agent, choices: session.modelAndEffort, directory: session.folder, switcher: session.folderActions,
                      draft: Bindable(session).chatDraft, attachments: Bindable(session).chatAttachments,
                      skills: Bindable(session).chatSkills, suggestion: Bindable(session).suggestion,
                      recalled: session.recalled != nil, onArrow: session.recall, onAttach: session.attach,

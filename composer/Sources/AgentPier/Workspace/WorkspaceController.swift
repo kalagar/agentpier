@@ -32,6 +32,11 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     init(store: SessionStore? = nil, past: PastConversations? = nil, blocked: Set<UUID> = []) {
         self.store = store ?? SessionStore()
         self.past = past ?? PastConversations()
+        self.past.folders = { [weak store = self.store] path in
+            store?.remember(worktrees: await GitRepo.worktrees(path).map { PastReader.canonical($0.folder) }
+                .filter { $0 != PastReader.canonical(path) }, of: path)
+            return [path] + (store?.worktrees[path] ?? [])
+        }
         self.blocked = blocked
         super.init()
         self.store.onSelect = { [weak panel] in panel?.maximized = false }
@@ -333,7 +338,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
 
     @discardableResult
     private func addSideTab(_ kind: SideTab.Kind, id: UUID = UUID(), address: String? = nil, beside chat: Session) -> SideTab {
-        let tab = SideTab(id: id, kind, in: chat.project, address: address, sideChat: kind == .sideChat ? chat.newSideChat() : nil)
+        let tab = SideTab(id: id, kind, in: chat.place, address: address, sideChat: kind == .sideChat ? chat.newSideChat() : nil)
         tab.onEnd = { [weak self, weak chat, weak tab] in
             if let chat, let tab { self?.drop(tab, beside: chat) }
         }
@@ -383,7 +388,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         if let tab = store.sessions.first(where: { $0.agent == conversation.agent && $0.chat.sessionID == conversation.id }) { return store.select(tab) }
         // Its closed tab may hold unsent text, and must not come back as a second one.
         let closed = store.takeClosed(conversation)
-        var tab = closed?.tab ?? SavedTab(id: UUID(), project: project.path, agent: conversation.agent, conversation: conversation.id)
+        var tab = closed?.tab ?? SavedTab(id: UUID(), project: project.path, agent: conversation.agent, conversation: conversation.id, folder: conversation.folder)
         // Copilot tells both when the conversation loads, also after a turn in a terminal.
         if conversation.agent.provider == .copilot { (tab.model, tab.effort) = (nil, nil) }
         tab.model = conversation.model ?? tab.model
@@ -441,15 +446,17 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         comeForward()
     }
 
-    private func unstartedSession(id: UUID = UUID(), agent: AgentID? = nil, in project: Project) -> Session {
-        let setup = ComposerModel(agent: agent, project: project)
+    private func unstartedSession(id: UUID = UUID(), agent: AgentID? = nil, in project: Project,
+                                  folder: String? = nil) -> Session {
+        let setup = ComposerModel(agent: agent, project: project, worktree: folder)
+        let place = folder.map { Project(path: $0, lastOpened: nil, isFavorite: false) } ?? project
         let isBlocked = blocked.contains(id)
         if isBlocked { setup.errorMessage = Self.blockedText }
-        let chat = DeferredChat(project: project, unavailable: isBlocked ? Self.blockedText : nil) { [weak setup] prompt in
+        let chat = DeferredChat(project: place, unavailable: isBlocked ? Self.blockedText : nil) { [weak setup] prompt in
             if isBlocked { throw SetupError(message: Self.blockedText) }
             guard let setup else { throw SetupError(message: "This tab was closed") }
             if let issue = setup.blockingIssue { throw SetupError(message: issue) }
-            return try Self.startChat(setup.agent, project, LaunchPreference(model: setup.model, effort: setup.effort),
+            return try Self.startChat(setup.agent, place, LaunchPreference(model: setup.model, effort: setup.effort),
                                   setup.permission, prompt, tab: id)
         }
         setup.onUsage = { [weak self] in self?.showUsage(of: $0) }
@@ -460,7 +467,9 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             guard !draft.isEmpty else { throw SetupError(message: "Write a first message") }
             try chat?.start(draft)
         }
+        chat.inWorktree = folder != nil
         let session = Session(id: id, setup: setup, project: project, chat: chat)
+        addSwitchers(to: session)
         // Esc closes a session that never started, unless it holds a draft or a side panel tab.
         setup.onFinished = { [weak self, weak session] launched in
             if !launched, let session, session.isUnused { self?.store.close(session) }
@@ -472,12 +481,97 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     /// which takes the unsent text. Nothing is sent.
     func newChat(from old: Session) {
         let choice = LaunchPreference(model: old.saved.model, effort: old.saved.effort)
-        let session = unstartedSession(agent: old.agent, in: old.project)
+        let session = unstartedSession(agent: old.agent, in: old.project,
+                                       folder: old.folder != old.project.path && old.place.exists ? old.folder : nil)
         session.setup?.restore(choice, prompt: old.chatDraft, attachments: old.chatAttachments, skills: old.chatSkills)
         old.chatDraft = ""
         old.chatAttachments = []
         old.chatSkills = []
         store.add(session)
+    }
+
+    // MARK: Branch and worktree
+
+    private func addSwitchers(to session: Session) {
+        let actions = FolderActions(switchBranch: { [weak self, weak session] branch in
+            guard let self, let session else { return }
+            Task { await self.switchBranch(of: session, to: branch) }
+        }, switchWorktree: { [weak self, weak session] tree in
+            guard let self, let session else { return }
+            Task { await self.move(session, to: tree) }
+        }, allowsWorktree: { [weak session] in session?.agent.provider != .copilot })
+        session.folderActions = actions
+        session.setup?.folderActions = actions
+        session.setup?.onLeaveWorktree = { [weak self, weak session] in
+            guard let self, let session, !session.hasMessages else { return }
+            rebuild(session, in: nil)
+        }
+    }
+
+    private static func explain(_ title: String, _ detail: String) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = detail
+        alert.runModal()
+    }
+
+    /// A chat with messages leaves its work only once that is merged and pushed.
+    /// False after saying why not.
+    private func mayLeave(_ session: Session, _ title: String) async -> Bool {
+        guard session.hasMessages else { return true }
+        let working = "\(session.agent.label) is still working in this chat."
+        if session.busy { Self.explain(title, working); return false }
+        // A worktree that is gone holds nothing to lose, but the chat cannot be read from it either.
+        guard session.place.exists else { Self.explain(title, "This chat's worktree no longer exists."); return false }
+        if let why = await GitRepo.unfinished(session.folder) { Self.explain(title, why); return false }
+        if session.busy { Self.explain(title, working); return false }
+        return true
+    }
+
+    private func switchBranch(of session: Session, to branch: String) async {
+        let title = "Cannot switch to \(branch)", folder = session.folder
+        guard await mayLeave(session, title) else { return }
+        let changed = await GitState.read(folder)?.changed ?? 0
+        let working = store.sessions.filter { $0.folder == folder && $0.busy }
+        let found = [working.first.map { "\($0.agent.label) is working in this folder." },
+                     changed > 0 ? "The folder has \(GitRepo.count(changed, "uncommitted file"))." : nil].compactMap { $0 }
+        if !found.isEmpty, !Self.confirm("Switch to \(branch)?", found.joined(separator: " "), action: "Switch Branch",
+                                         cancelFirst: true) { return }
+        if let why = await GitRepo.switchBranch(folder, to: branch) { Self.explain(title, why) }
+        FolderStatus.shared.readGit(folder)
+    }
+
+    /// The same conversation in another folder: a new tab object in the old one's
+    /// place. Nothing runs until the next message.
+    private func move(_ session: Session, to tree: GitRepo.Worktree) async {
+        let title = "Cannot move to \(tree.name)"
+        // A new id would lift the block.
+        if blocked.contains(session.id) { return Self.explain(title, Self.blockedText) }
+        guard await mayLeave(session, title) else { return }
+        if session.hasMessages, session.chat.resumableID == nil {
+            return Self.explain(title, "This conversation cannot be reopened yet. Wait for the first answer.")
+        }
+        let lost = [Self.commandText(Self.commands(in: [session])),
+                    session.sideTabs.contains { $0.kind == .sideChat } ? "Its side chats will close." : nil].compactMap { $0 }
+        if !lost.isEmpty, !Self.confirm("Move to \(tree.name)?", lost.joined(separator: " "), action: "Move",
+                                        cancelFirst: true) { return }
+        // Closed or moved while git or an alert was waiting.
+        guard store.sessions.contains(where: { $0 === session }) else { return }
+        let folder = PastReader.canonical(tree.folder) == PastReader.canonical(session.project.path) ? nil : tree.folder
+        rebuild(session, in: folder)
+    }
+
+    /// Nil: in the project folder.
+    private func rebuild(_ session: Session, in folder: String?) {
+        let project = session.project
+        var tab = session.saved
+        tab.id = UUID()
+        tab.folder = folder
+        if !session.hasMessages { tab.conversation = nil }
+        let new = self.session(for: tab, in: project, text: session.unsent, attachments: session.unsentAttachments,
+                               skills: session.unsentSkills)
+        store.replace(session, with: new)
+        loadConversation(of: new)
     }
 
     private static func startChat(_ agent: AgentID, _ project: Project, _ preference: LaunchPreference,
@@ -512,9 +606,10 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     private func chat(for tab: SavedTab, in project: Project, text: String, attachments: [Attachment], skills: [Skill]) -> Session {
         // New, for the terminals of an earlier version.
         guard let agent = tab.agent else { return unstartedSession(id: tab.id, in: project) }
+        let place = tab.folder.map { Project(path: $0, lastOpened: nil, isFavorite: false) } ?? project
         let preference = LaunchPreference(model: tab.model, effort: tab.effort)
         guard let conversation = tab.conversation else {
-            let session = unstartedSession(id: tab.id, agent: agent, in: project)
+            let session = unstartedSession(id: tab.id, agent: agent, in: project, folder: tab.folder)
             session.setup?.restore(preference, permission: PermissionMode(saved: tab.permission, for: agent.provider), prompt: text, attachments: attachments, skills: skills)
             return session
         }
@@ -522,22 +617,24 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         let unavailable = blocked.contains(tab.id) ? Self.blockedText : agent.isConfigured ? nil : agent.missingText
         // As the chat was left, Bypass permissions and Full access too.
         let unsaved: PermissionMode? = switch agent.provider {
-        case .claude: .accountSetting(for: agent, in: project.path)
+        case .claude: .accountSetting(for: agent, in: place.path)
         case .codex: .account
         case .copilot: .manual
         }
         let permission: PermissionMode? = !agent.isConfigured ? nil
             : PermissionMode(saved: tab.permission, for: agent.provider) ?? unsaved
         weak var restored: DeferredChat?
-        let chat = DeferredChat(restoring: conversation, agent: agent, project: project,
+        let chat = DeferredChat(restoring: conversation, agent: agent, project: place,
                                 stopped: tab.stopped, unavailable: unavailable, permission: permission) { prompt in
             if agent.provider == .copilot, !prompt.attachments.isEmpty || !prompt.skills.isEmpty {
                 throw SetupError(message: "Copilot chats support text messages.")
             }
-            return try Self.startChat(agent, project, preference, restored?.permission, prompt, tab: tab.id, resuming: conversation)
+            return try Self.startChat(agent, place, preference, restored?.permission, prompt, tab: tab.id, resuming: conversation)
         }
         restored = chat
+        chat.inWorktree = tab.folder != nil
         let session = Session(id: tab.id, agent: agent, project: project, preference: preference, chat: chat)
+        addSwitchers(to: session)
         session.chatDraft = text
         session.chatAttachments = attachments
         session.chatSkills = skills
@@ -552,10 +649,10 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             guard let id = chat.resumableID else { return }
             if chat.permission == .account {
                 Task { [weak chat] in
-                    if let mode = await PermissionMode.askCodex(session.agent, in: session.project.path) { chat?.accountPermission(mode) }
+                    if let mode = await PermissionMode.askCodex(session.agent, in: session.folder) { chat?.accountPermission(mode) }
                 }
             }
-            let loaded = await SessionHistory.load(id: id, agent: session.agent, directory: session.project.path)
+            let loaded = await SessionHistory.load(id: id, agent: session.agent, directory: session.folder)
             chat.restored(loaded)
             if loaded.missing { past.refresh(session.project) } // It may still be listed.
         }
@@ -570,6 +667,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         AccountRegistry.remembered = saved.accounts ?? []
         aside.forEach { RestoreLog.record("saved state could not be read, kept as \($0)") }
 
+        saved.projects?.forEach { store.remember(worktrees: $0.worktrees ?? [], of: $0.path) }
         func listed(_ path: String) -> Project { store.open(Project(path: path, lastOpened: nil, isFavorite: false)) }
         let unsent = Dictionary(drafts.map { ($0.tab.id, $0) }) { $1 }
         saved.projects?.forEach { _ = listed($0.path) }

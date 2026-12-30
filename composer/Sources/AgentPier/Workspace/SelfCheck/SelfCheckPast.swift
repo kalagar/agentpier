@@ -76,9 +76,17 @@ extension SessionHistory {
             return id
         }
         func list(_ project: URL, archived: Set<String> = []) -> [PastConversation] {
-            try! PastReader.claude(agent, home: home, folder: project.path, archived: archived)
+            try! PastReader.claude(agent, home: home, folders: [project.path], archived: archived)
         }
         precondition(list(a).isEmpty)  // Never used.
+        // A chat of a worktree, or one that moved there, is listed with where it last worked.
+        let tree = directory("trees/t")
+        _ = directory("trees/t/sub")
+        let moved = write([user("moved", a), answer(a), answer(tree.appendingPathComponent("sub"), at: "2026-07-03T10:00:00.000Z")])
+        let both = try! PastReader.claude(agent, home: home, folders: [a.path, tree.path], archived: [])
+        precondition(both.map(\.id) == [moved] && both[0].folder == PastReader.canonical(tree.path))
+        precondition(list(a).map(\.folder) == [nil])
+        try! manager.removeItem(at: directory("claude/projects/x").appendingPathComponent("\(moved).jsonl"))
 
         let given = write([
             user("one", a), answer(a), #"{"type":"custom-title","customTitle":"Mine"}"#,
@@ -145,7 +153,7 @@ extension SessionHistory {
             at: linked.appendingPathComponent("projects"),
             withDestinationURL: home.appendingPathComponent("projects"))
         let shared = try! PastReader.claude(
-            AgentID(rawValue: "b"), home: linked, folder: slash.path, archived: [])
+            AgentID(rawValue: "b"), home: linked, folders: [slash.path], archived: [])
         precondition(shared.map(\.key) == ["b \(inSlash)"])
 
         // A new message, then the archive mark of the Claude app, and without it again.
@@ -178,7 +186,7 @@ extension SessionHistory {
             [.posixPermissions: 0o700], ofItemAtPath: projects.appendingPathComponent("x").path)
         try! manager.setAttributes([.posixPermissions: 0], ofItemAtPath: projects.path)
         precondition(
-            fails { _ = try PastReader.claude(agent, home: home, folder: a.path, archived: []) }
+            fails { _ = try PastReader.claude(agent, home: home, folders: [a.path], archived: []) }
                 != nil)
         try! manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: projects.path)
 
@@ -230,7 +238,7 @@ extension SessionHistory {
         func run(timeout: TimeInterval = 10, _ first: ([PastConversation]) -> Void = { _ in })
             throws -> [PastConversation]
         {
-            try PastReader.codex(codex, path: stub.path, folder: dash.path, timeout: timeout, first)
+            try PastReader.codex(codex, path: stub.path, folders: [dash.path], timeout: timeout, first)
         }
         var first: [String] = []
         let threads = try! run { first = $0.map(\.id) }
@@ -244,7 +252,7 @@ extension SessionHistory {
         // It cannot start, ends at once, or never answers. No process stays.
         precondition(
             fails {
-                _ = try PastReader.codex(codex, path: "/nonexistent/codex", folder: dash.path) {
+                _ = try PastReader.codex(codex, path: "/nonexistent/codex", folders: [dash.path]) {
                     _ in
                 }
             } != nil)
@@ -275,9 +283,9 @@ extension SessionHistory {
             var calls: [String] = [], times = ["one": 1.0, "two": 2], broken = true, held = true
         }
         let source = Source()
-        let past = PastConversations { agent, folder, first in
+        let past = PastConversations { agent, folders, first in
             let (times, broken) = source.lock.withLock {
-                source.calls.append("\(agent.rawValue) \(folder)")
+                source.calls.append("\(agent.rawValue) \(folders.joined(separator: ","))")
                 return (source.times, source.broken)
             }
             if agent == .copilot {

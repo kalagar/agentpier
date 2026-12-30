@@ -206,7 +206,7 @@ extension SessionHistory {
             stub(initialize + "\n" + second + "\nwhile read -r line; do :; done")
             let path = folder.path
             return answer {
-                do { return .success(try await PastReader.read(.copilot, path) { _ in }) }
+                do { return .success(try await PastReader.read(.copilot, [path]) { _ in }) }
                 catch { return .failure(error) }
             }
         }

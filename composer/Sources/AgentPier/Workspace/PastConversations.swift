@@ -13,6 +13,8 @@ struct PastConversation: Identifiable, Equatable, Sendable {
     /// What it last ran with, if the agent reports it.
     var model: String?
     var effort: String?
+    /// The worktree it last worked in; nil for the project folder.
+    var folder: String?
     var key: String { Self.key(agent, id) }
 
     /// The key only decides a tie, as it takes time to build.
@@ -26,7 +28,7 @@ struct PastConversation: Identifiable, Equatable, Sendable {
 @MainActor
 @Observable
 final class PastConversations {
-    typealias Reader = @Sendable (_ agent: AgentID, _ folder: String,
+    typealias Reader = @Sendable (_ agent: AgentID, _ folders: [String],
                                   _ first: @escaping @Sendable ([PastConversation]) -> Void) async throws -> [PastConversation]
     private struct Lists: Equatable {
         var found: [AgentID: [PastConversation]] = [:]
@@ -45,6 +47,8 @@ final class PastConversations {
     /// What they still have to read.
     @ObservationIgnored private var queues: [AgentID: [Project]] = [:]
     @ObservationIgnored private let read: Reader
+    /// The project folder first, then its worktrees.
+    @ObservationIgnored var folders: @MainActor (String) async -> [String] = { [$0] }
 
     init(read: @escaping Reader = PastReader.read) { self.read = read }
 
@@ -113,7 +117,7 @@ final class PastConversations {
 
     private func update(_ key: Key) async {
         do {
-            let all = try await read(key.agent, key.path) { first in
+            let all = try await read(key.agent, await folders(key.path)) { first in
                 Task { @MainActor in self.merge(first, key) }
             }
             change(key.path) { $0.found[key.agent] = all; $0.failures[key.agent] = nil; $0.read.insert(key.agent) }
@@ -143,18 +147,18 @@ final class PastConversations {
 /// Lists the conversations that began in a folder. Read-only.
 enum PastReader {
     @Sendable
-    static func read(_ agent: AgentID, _ folder: String,
+    static func read(_ agent: AgentID, _ folders: [String],
                      _ first: @escaping @Sendable ([PastConversation]) -> Void) async throws -> [PastConversation] {
         if agent.provider == .copilot {
-            var here = Folder(folder)
-            return try await copilotList.read().filter { here.matches($0.folder) }.map(\.conversation)
+            var here = Folders(folders)
+            return try await copilotList.read().compactMap { here.place($0.conversation, in: $0.folder) }
         }
         return try await Task.detached(priority: .userInitiated) {
-            if let home = agent.claudeConfigDirectory { return try claude(agent, home: home, folder: folder, archived: archivedInClaudeApp()) }
+            if let home = agent.claudeConfigDirectory { return try claude(agent, home: home, folders: folders, archived: archivedInClaudeApp()) }
             // An account that was never used is no failure, also without Codex.
             guard FileManager.default.fileExists(atPath: agent.codexHome.appendingPathComponent("sessions").path) else { return [] }
             guard let codex = ExecutableLocator.find("codex") else { throw ProcessError.notFound("codex") }
-            return try self.codex(agent, path: codex, folder: folder, first)
+            return try self.codex(agent, path: codex, folders: folders, first)
         }.value
     }
 
@@ -165,18 +169,39 @@ enum PastReader {
         return String(cString: real)
     }
 
-    /// Whether a path is the folder. Remembers the answers, as most repeat.
-    private struct Folder {
-        let path: String
-        private var known: [String: Bool] = [:]
-        init(_ path: String) { self.path = PastReader.canonical(path) }
-        mutating func matches(_ other: String) -> Bool {
+    /// The project folder and its worktrees. Remembers the answers, as most repeat.
+    private struct Folders {
+        let paths: [String]
+        private var known: [String: String?] = [:]
+        init(_ folders: [String]) { paths = folders.map(PastReader.canonical) }
+
+        /// Which of them a path is.
+        mutating func matching(_ other: String) -> String? {
             if let answer = known[other] { return answer }
-            let answer = PastReader.canonical(other) == path
-            known[other] = answer
+            let real = PastReader.canonical(other)
+            let answer = paths.first { $0 == real }
+            known[other] = .some(answer)
             return answer
         }
+
+        /// The one a path is in: an agent may have changed to a subfolder.
+        func containing(_ other: String) -> String? {
+            let real = PastReader.canonical(other)
+            if let found = paths.filter({ real == $0 || real.hasPrefix($0 + "/") }).max(by: { $0.count < $1.count }) { return found }
+            // A project in a subfolder, and an agent that went up to its worktree's root.
+            let below = paths.filter { $0.hasPrefix(real + "/") }
+            return below.count == 1 ? below[0] : nil
+        }
+
+        /// The conversation with its worktree, if `folder` is one of these.
+        mutating func place(_ conversation: PastConversation, in folder: String) -> PastConversation? {
+            guard let match = matching(folder) else { return nil }
+            var result = conversation
+            result.folder = match == paths.first ? nil : match
+            return result
+        }
     }
+
 
     // MARK: Copilot
 
@@ -233,7 +258,7 @@ enum PastReader {
     private static let answered = OSAllocatedUnfairLock(initialState: Set<String>())
 
     /// `first` gets the list from Codex's index, which comes at once.
-    static func codex(_ agent: AgentID, path: String, folder: String, timeout: TimeInterval = 20,
+    static func codex(_ agent: AgentID, path: String, folders: [String], timeout: TimeInterval = 20,
                       _ first: ([PastConversation]) -> Void) throws -> [PastConversation] {
         try AppServerSession.run(codexPath: path, environment: agent.processEnvironment, timeout: timeout) { call in
             func list(_ filter: [String: Any]) throws -> [[String: Any]] {
@@ -273,20 +298,21 @@ enum PastReader {
                 }
                 return false
             }
+            var here = Folders(folders)
             func conversation(_ thread: [String: Any]) throws -> PastConversation? {
                 guard let id = thread["id"] as? String, thread["parentThreadId"] as? String == nil,
                       let time = (thread["recencyAt"] ?? thread["updatedAt"]) as? Double ?? thread["updatedAt"] as? Double,
                       let preview = thread["preview"] as? String, try isAnswered(id) else { return nil }
-                return PastConversation(id: id, agent: agent, title: (thread["name"] as? String)?.firstLine ?? Draft.title(of: preview).firstLine ?? SessionHistory.image,
+                let found = PastConversation(id: id, agent: agent, title: (thread["name"] as? String)?.firstLine ?? Draft.title(of: preview).firstLine ?? SessionHistory.image,
                                         last: Date(timeIntervalSince1970: time),
                                         model: thread["model"] as? String, effort: thread["reasoningEffort"] as? String)
+                return here.place(found, in: thread["cwd"] as? String ?? "")
             }
 
-            var here = Folder(folder)
             // Codex compares paths by letter, so its filter needs each spelling in use.
-            let indexed = try list(["useStateDbOnly": true]).filter { here.matches($0["cwd"] as? String ?? "") }
+            let indexed = try list(["useStateDbOnly": true]).filter { here.matching($0["cwd"] as? String ?? "") != nil }
             first(try indexed.compactMap(conversation))
-            let spellings = Set(indexed.compactMap { $0["cwd"] as? String } + [folder, here.path])
+            let spellings = Set(indexed.compactMap { $0["cwd"] as? String } + folders + here.paths)
             return try list(["cwd": Array(spellings)]).compactMap(conversation)
         }
     }
@@ -297,6 +323,8 @@ enum PastReader {
         var changed: Date?
         var size: Int?
         var cwd: String?
+        /// Where it last worked. Read with `conversation`.
+        var lastCwd: String?
         /// Nil also for one that is not listed.
         var conversation: PastConversation?
         var parsed = false
@@ -304,7 +332,7 @@ enum PastReader {
     /// By path, so that only new and changed files are read again.
     private static let files = OSAllocatedUnfairLock(initialState: [String: File]())
 
-    static func claude(_ agent: AgentID, home: URL, folder: String, archived: Set<String>) throws -> [PastConversation] {
+    static func claude(_ agent: AgentID, home: URL, folders: [String], archived: Set<String>) throws -> [PastConversation] {
         let manager = FileManager.default, projects = home.appendingPathComponent("projects").resolvingSymlinksInPath()
         guard manager.fileExists(atPath: projects.path) else { return [] } // Never used.
         let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
@@ -325,13 +353,14 @@ enum PastReader {
             if file.cwd == nil, let data = try? Data(contentsOf: url, options: .alwaysMapped) { file.cwd = Transcript(data).cwd }
             return file
         }
-        var here = Folder(folder)
-        let matching = read.indices.filter { read[$0].cwd.map { here.matches($0) } ?? false }
+        var here = Folders(folders)
+        let matching = read.indices.filter { read[$0].cwd.map { here.matching($0) != nil } ?? false }
         let parsed: [File] = parallel(matching) { index in
             var file = read[index]
             guard !file.parsed, let data = try? Data(contentsOf: urls[index], options: .alwaysMapped) else { return file }
             file.conversation = Transcript(data).conversation(
                 id: urls[index].deletingPathExtension().lastPathComponent, agent: agent, changed: file.changed ?? .distantPast)
+            file.lastCwd = Transcript(data).lastCwd
             file.parsed = true
             return file
         }
@@ -340,7 +369,12 @@ enum PastReader {
         files.withLock { $0.merge(result) { $1 } }
 
         // Claude may keep a conversation in two folders.
-        var all = parsed.compactMap(\.conversation).filter { !archived.contains($0.id.lowercased()) }
+        var all = parsed.compactMap { file -> PastConversation? in
+            guard var found = file.conversation else { return nil }
+            let last = (file.lastCwd ?? file.cwd).flatMap(here.containing) ?? file.cwd.flatMap { here.matching($0) }
+            found.folder = last == here.paths.first ? nil : last
+            return found
+        }.filter { !archived.contains($0.id.lowercased()) }
         for index in all.indices { all[index].agent = agent } // Accounts can share the folder.
         return Array(Dictionary(all.map { ($0.id, $0) }) { $0.last > $1.last ? $0 : $1 }.values)
     }
@@ -391,6 +425,10 @@ private struct Transcript {
     /// The folder it began in.
     var cwd: String? {
         forward { $0["cwd"] as? String }
+    }
+
+    var lastCwd: String? {
+        backward { $0["cwd"] as? String }
     }
 
     /// Nil without a message from the user or without an answer.

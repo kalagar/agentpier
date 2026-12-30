@@ -8,6 +8,13 @@ struct GitState: Equatable, Sendable {
     /// The short commit id where HEAD is detached.
     var branch: String
     var changed: Int
+    /// The local ones.
+    var branches: [String] = []
+    var worktrees: [GitRepo.Worktree] = []
+    /// The name of the folder's worktree, unless it is the main one.
+    var worktree: String?
+    /// The root of the folder's worktree.
+    var root: String?
 
     /// Of `git status --porcelain=v2 --branch -z`.
     init?(status: String) {
@@ -29,13 +36,16 @@ struct GitState: Equatable, Sendable {
     /// Nil without a repository, or when git cannot answer. Writes nothing:
     /// without optional locks, git does not refresh the index.
     static func read(_ folder: String) async -> GitState? {
-        let environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("GIT_") }
-        guard let out = try? await ProcessRunner.run(
-            ExecutableLocator.find("git") ?? "/usr/bin/git",
-            ["--no-optional-locks", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
-             "-C", folder, "status", "--porcelain=v2", "--branch", "--untracked-files=all", "-z"],
-            environment: environment), out.status == 0 else { return nil }
-        return GitState(status: out.stdout)
+        guard let out = await GitRepo.run(folder, ["status", "--porcelain=v2", "--branch", "--untracked-files=all", "-z"]),
+              out.status == 0, var state = GitState(status: out.stdout) else { return nil }
+        state.branches = await GitRepo.branches(folder)
+        state.worktrees = await GitRepo.worktrees(folder)
+        if let top = await GitRepo.run(folder, ["rev-parse", "--show-toplevel"]), top.status == 0 {
+            let root = top.stdout.trimmingCharacters(in: .newlines)
+            state.root = root
+            state.worktree = state.worktrees.first { $0.linked && $0.root == root }?.name
+        }
+        return state
     }
 }
 
@@ -50,13 +60,20 @@ final class FolderStatus {
     private var usage: [AgentID: UsageModel] = [:]
     /// Only the newest read of a folder counts.
     @ObservationIgnored private var reads: [String: Int] = [:]
+    @ObservationIgnored private var pending: Set<String> = []
 
-    func readGit(_ folder: String) {
+    /// `poll`: not while a read runs, or a slow one would never count.
+    func readGit(_ folder: String, poll: Bool = false) {
+        if poll, pending.contains(folder) { return }
+        pending.insert(folder)
         reads[folder, default: 0] += 1
         let number = reads[folder]
         Task {
             let state = await GitState.read(folder)
-            if reads[folder] == number { git[folder] = state }
+            if reads[folder] == number {
+                pending.remove(folder)
+                if git[folder] != state { git[folder] = state }
+            }
         }
     }
 
@@ -73,20 +90,75 @@ final class FolderStatus {
     }
 }
 
+/// What the switchers of a chat in the workspace do.
+struct FolderActions {
+    var switchBranch: @MainActor (String) -> Void
+    /// Nil where the chat cannot change its folder.
+    var switchWorktree: @MainActor (GitRepo.Worktree) -> Void
+    /// False for Copilot, which a new chat can still change to or from.
+    var allowsWorktree: @MainActor () -> Bool
+}
+
+/// The label as a menu of branches and worktrees; the label alone in the launcher.
+private struct Switcher<Content: View>: View {
+    let git: GitState
+    let actions: FolderActions?
+    @ViewBuilder let label: Content
+
+    var body: some View {
+        if let actions {
+            Menu {
+                Section("Branch") {
+                    ForEach(git.branches, id: \.self) { branch in
+                        Toggle(branch, isOn: Binding(get: { branch == git.branch },
+                                                     set: { _ in if branch != git.branch { actions.switchBranch(branch) } }))
+                    }
+                }
+                if actions.allowsWorktree(), git.worktrees.count > 1 {
+                    Section("Worktree") {
+                        ForEach(git.worktrees, id: \.root) { tree in
+                            let current = tree.root == git.root
+                            Toggle("\(tree.name) · \(tree.branch ?? "no branch")",
+                                   isOn: Binding(get: { current }, set: { _ in if !current { actions.switchWorktree(tree) } }))
+                        }
+                    }
+                }
+            } label: { label }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .fixedSize(horizontal: false, vertical: true)
+            .help("Switch branch or worktree. \(git.spoken)")
+            .accessibilityLabel(git.spoken)
+        } else {
+            label
+                .help(git.spoken)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(git.spoken)
+        }
+    }
+}
+
 /// Terminal's "on main !3" after the folder.
 struct TerminalBranch: View {
     let folder: String
+    var actions: FolderActions?
 
     var body: some View {
         if let git = FolderStatus.shared.git[folder] {
-            Text(git.changed == 0 ? "on \(git.branch)" : "on \(git.branch) !\(git.changed)")
+            Switcher(git: git, actions: actions) {
+                HStack(spacing: 4.zoomed) {
+                    // The worktree's name stays; the branch gives way.
+                    if let worktree = git.worktree { Text(worktree).fixedSize() }
+                    Text(git.changed == 0 ? "on \(git.branch)" : "on \(git.branch) !\(git.changed)")
+                        .lineLimit(1).truncationMode(.middle)
+                    if actions != nil { Image(systemName: "chevron.down").imageScale(.small) }
+                }
                 .font(Theme.Typeface.secondary)
                 .foregroundStyle(Palette.success)
-                .lineLimit(1).truncationMode(.middle)
                 .padding(.horizontal, 4.zoomed)
                 .frame(height: 24.zoomed)
                 .background(Palette.borderStrong)
-                .accessibilityLabel(git.spoken)
+            }
         }
     }
 }
@@ -94,26 +166,28 @@ struct TerminalBranch: View {
 /// Default's quiet label below the message box.
 struct BranchLabel: View {
     let folder: String
+    var actions: FolderActions?
 
     var body: some View {
         if let git = FolderStatus.shared.git[folder] {
-            HStack(spacing: Theme.Space.xxs) {
-                Image(systemName: "arrow.triangle.branch")
-                Text(git.changed == 0 ? git.branch : "\(git.branch) · \(git.changed) changed")
-                    .lineLimit(1).truncationMode(.middle)
+            Switcher(git: git, actions: actions) {
+                HStack(spacing: Theme.Space.xxs) {
+                    Image(systemName: "arrow.triangle.branch")
+                    if let worktree = git.worktree { Text("\(worktree) ·").fixedSize() }
+                    Text(git.changed == 0 ? git.branch : "\(git.branch) · \(git.changed) changed")
+                        .lineLimit(1).truncationMode(.middle)
+                    if actions != nil { Image(systemName: "chevron.down").imageScale(.small) }
+                }
+                .font(Theme.Typeface.secondary)
+                .foregroundStyle(Palette.textMuted)
             }
-            .font(Theme.Typeface.secondary)
-            .foregroundStyle(Palette.textMuted)
-            .help(git.spoken)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(git.spoken)
         }
     }
 }
 
 private extension GitState {
     var spoken: String {
-        "Branch \(branch), \(changed == 0 ? "no changed files" : "\(changed) changed file\(changed == 1 ? "" : "s")")"
+        (worktree.map { "Worktree \($0), " } ?? "") + "Branch \(branch), \(changed == 0 ? "no changed files" : "\(changed) changed file\(changed == 1 ? "" : "s")")"
     }
 }
 
@@ -147,9 +221,9 @@ struct StatusBar: View {
                     .padding(.horizontal, Theme.Space.xs)
                     .background(Palette.borderStrong)
                     .accessibilityLabel("Project \(project.name)")
-                if branch, let git = FolderStatus.shared.git[project.path] {
-                    Text(git.branch).foregroundStyle(Palette.success)
-                        .accessibilityLabel("Branch \(git.branch)")
+                if branch, let git = FolderStatus.shared.git[chat?.folder ?? project.path] {
+                    Text(git.worktree.map { "\($0) · \(git.branch)" } ?? git.branch).foregroundStyle(Palette.success)
+                        .accessibilityLabel(git.spoken)
                 }
             }
             Spacer(minLength: 0)

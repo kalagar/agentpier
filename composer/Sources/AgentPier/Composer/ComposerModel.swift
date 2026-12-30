@@ -17,6 +17,14 @@ final class ComposerModel {
     // Selection
     private(set) var agent: AgentID
     private(set) var project: Project?
+    /// In a tab of a worktree chat.
+    private var worktree: String?
+    /// Where the chat would work.
+    var folder: String? { worktree ?? project?.path }
+    /// In a tab: the switchers of the chat's folder.
+    @ObservationIgnored var folderActions: FolderActions?
+    /// Copilot chats run in the project folder.
+    @ObservationIgnored var onLeaveWorktree: (() -> Void)?
     private(set) var model: String?
     private(set) var effort: String?
     /// In the workspace only: the one picked last, or else the account's setting.
@@ -65,7 +73,8 @@ final class ComposerModel {
     /// `/mcp`, which opens a tab instead of starting a chat. Nil in the launcher.
     @ObservationIgnored var onMcp: (() -> Void)?
 
-    init(agent: AgentID?, project fixed: Project? = nil) {
+    init(agent: AgentID?, project fixed: Project? = nil, worktree: String? = nil) {
+        self.worktree = worktree
         hasFixedProject = fixed != nil
         let lastHere = fixed.flatMap { [store] in store.data.projectAgents?[$0.path] }
         let preferred = agent ?? AgentID.configured(lastHere) ?? AgentID.configured(store.data.lastAgent) ?? .fallback
@@ -263,6 +272,7 @@ final class ComposerModel {
         applyPreferences()
         applyPermission()
         if catalogs[agent] == nil { loadCatalog(agent) }
+        if agent == .copilot, worktree != nil { onLeaveWorktree?() }
     }
 
     func selectModel(_ id: String?) {
@@ -303,7 +313,7 @@ final class ComposerModel {
     /// The launcher starts the normal CLI, which has its own way to choose.
     private func applyPermission() {
         picked = false
-        guard hasFixedProject, let folder = project?.path else { return }
+        guard hasFixedProject, let folder = folder else { return }
         let agent = agent
         if agent.isConfigured, let last = store.permission(for: agent) {
             permission = last
@@ -381,7 +391,7 @@ final class ComposerModel {
             return
         }
         guard canStart, let project else { return }
-        if let why = SuggestionCatalog.hold(Draft(text: prompt, skills: skills), agent: agent, directory: project.path) {
+        if let why = SuggestionCatalog.hold(Draft(text: prompt, skills: skills), agent: agent, directory: folder ?? project.path) {
             errorMessage = why
             return
         }
