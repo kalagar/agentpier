@@ -60,3 +60,7 @@ Paths are under `composer/Sources/AgentPier`. "Self-check" is `cd composer && sw
 - The reviewer could not settle whether an Undo step outlives a new tab's message box. A small script showed that Undo crashes on a freed target. Fixed (Workspace/ProjectFiles.swift:54), with a check that fails without the fix.
 - Rejected findings: none.
 - Coverage gaps: the reviewer read the self-checks only in part. The two fixes were not reviewed again.
+
+## Follow-up: files after an account switch
+
+Mansour asked for this fix, which is outside the story's requirements. A new tab that opened on Copilot and was switched to another account took no pasted or dropped files (composer/Sources/AgentPier/Composer/PromptEditor.swift, `connectFiles`). The self-check failed before the fix and passes after it: drop types are registered, a pasted image is attached, and Copilot takes none again. A real drag by hand: NOT VERIFIED. Review: read by the author only.

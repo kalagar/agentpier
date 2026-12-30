@@ -351,6 +351,25 @@ extension SessionHistory {
             func settle() { RunLoop.main.run(until: .now + 0.4) }
             for _ in 0..<100 where !(window.firstResponder is PromptTextView) { settle() }
             let field = window.firstResponder as! PromptTextView
+            field.clipboard = NSPasteboard.withUniqueName()
+            defer { field.clipboard.releaseGlobally() }
+            field.clipboard.clearContents()
+            field.clipboard.setData(testImageData(.tiff), forType: .tiff)
+            precondition(!field.registeredDraggedTypes.contains(.tiff))
+            tab.setup!.selectAgent(a)
+            settle()
+            // Files can be pasted and dropped now, and not again on Copilot.
+            precondition(field.registeredDraggedTypes.contains(.tiff), "takes no drop")
+            field.paste(nil)
+            for _ in 0..<20 where tab.setup!.attachments.isEmpty { settle() }
+            precondition(tab.setup!.attachments.count == 1 && tab.setup!.prompt.isEmpty, "pasted no file")
+            tab.setup!.selectAgent(.copilot)
+            settle()
+            precondition(!field.registeredDraggedTypes.contains(.tiff))
+            field.paste(nil)
+            settle()
+            precondition(tab.setup!.attachments.count == 1)
+            tab.setup!.attachments = []
             tab.setup!.selectAgent(a)
             settle()
             field.insertText("use $rev", replacementRange: field.selectedRange())

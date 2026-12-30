@@ -77,12 +77,7 @@ struct PromptEditor: NSViewRepresentable {
             textView.setAccessibilityLabel("Prompt")
             textView.setAccessibilityHelp("Optional initial prompt. Return starts the session. Command-Return adds a line.")
         }
-        if let files {
-            files.link.textView = textView
-            textView.onFiles = { context.coordinator.parent.files?.add($0) }
-            textView.updateDragTypeRegistration()
-            textView.onTarget = { targeted in context.coordinator.parent.files?.targeted = targeted }
-        }
+        connectFiles(textView, context.coordinator)
         textView.onCancel = { context.coordinator.parent.onCancel() }
         textView.onFocusChange = { focused in
             DispatchQueue.main.async { context.coordinator.parent.isFocused = focused }
@@ -111,7 +106,7 @@ struct PromptEditor: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         context.coordinator.parent = self
         guard let textView = context.coordinator.textView else { return }
-        files?.link.textView = textView // An account that takes files can be chosen later.
+        connectFiles(textView, context.coordinator)
         // An accent in progress is not in `text` yet and must not be reset.
         if textView.string != text, !textView.hasMarkedText() {
             textView.string = text
@@ -139,6 +134,21 @@ struct PromptEditor: NSViewRepresentable {
                 if textView.isEditable, enabled { textView.window?.makeFirstResponder(textView) }
             }
         }
+    }
+
+    /// Again on each update: the chosen account decides if a message takes files.
+    private func connectFiles(_ textView: PromptTextView, _ coordinator: Coordinator) {
+        files?.link.textView = textView
+        guard (files != nil) != (textView.onFiles != nil) else { return }
+        if files != nil {
+            textView.onFiles = { [weak coordinator] in coordinator?.parent.files?.add($0) }
+            textView.onTarget = { [weak coordinator] in coordinator?.parent.files?.targeted = $0 }
+        } else {
+            textView.onFiles = nil
+            textView.onTarget = nil
+            textView.unregisterDraggedTypes() // The text view's own are added again below.
+        }
+        textView.updateDragTypeRegistration()
     }
 
     final class Coordinator: NSObject, NSTextViewDelegate {
