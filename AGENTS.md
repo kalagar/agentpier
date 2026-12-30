@@ -41,3 +41,6 @@ macOS 15+ launcher and workspace for Claude Code and Codex. A Swift 6 package in
 
 - The package uses Swift language mode v5, not v6.
 - In views, take colours from `Theme`; do not add raw hex values.
+- Product versions: 1 is the Mac app (`_bmad-output/initiative-desktop-app/` and
+  `_bmad-output/backlog/`), 2 the terminal app (`_bmad-output/initiative-terminal-app/`),
+  3 an Electron app, not planned yet. Keep the Mac app working until version 3.
