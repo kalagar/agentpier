@@ -64,7 +64,7 @@ Verify: Ask an agent to run its tests. The chat shows no command card, and the s
 - Once built, this replaces the command cards in the chat from "See what changed and what ran" (E05-REQ-16, E05-REQ-17, and E05-REQ-20 for commands). That story is done and stays as it is.
 - Assumption: This covers Claude and Codex chats.
 - Assumption: Permission requests stay in the chat, because the agent waits for them.
-- Open question: Does a failed command still show in the chat? Today its output opens there by itself (E05-REQ-17). Owner: Mansour.
-- Open question: Does the chat keep a small sign that commands are running, such as one line with a count, or nothing at all? Owner: Mansour.
-- Open question: Is the list a new side panel tab type, and does it open by itself? There is no design for it yet. Owner: Mansour, with Sally.
-- Open question: Do the grouped rows of file reads and searches (E05-REQ-18) move too? Owner: Mansour.
+- Decision: 2026-12-30 — A failed command does not show in the chat. Confirmed by Mansour, as built in `053a5e5`.
+- Decision: 2026-12-30 — While the agent works, a button over the end of the chat shows the number of tasks and how many are running. It opens the list. Confirmed by Mansour, as built in `053a5e5`.
+- Decision: 2026-12-30 — The list is its own side panel tab type, Background Tasks. It does not open by itself. Confirmed by Mansour, as built in `053a5e5`.
+- Decision: 2026-12-30 — File reads, searches and other tool calls move to the list too. Edit cards stay in the chat. Confirmed by Mansour, as built in `053a5e5`.
