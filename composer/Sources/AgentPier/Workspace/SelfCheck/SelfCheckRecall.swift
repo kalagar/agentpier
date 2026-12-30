@@ -141,6 +141,22 @@ extension SessionHistory {
         func left() { press(123, "\u{F702}", [.function, .numericPad]) }
         var cursor: NSRange { field.selectedRange() }
 
+        // A click in the chat puts the cursor back in the message box; a drag does not.
+        func click(dragged: CGFloat = 0) {
+            for (type, x) in [(NSEvent.EventType.leftMouseDown, 300), (.leftMouseUp, 300 + dragged)] {
+                NSApplication.shared.sendEvent(NSEvent.mouseEvent(
+                    with: type, location: NSPoint(x: x, y: 300), modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                    context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
+            }
+            for _ in 0..<5 { settle() }
+        }
+        window.makeFirstResponder(nil)
+        click(dragged: 40)
+        precondition(!(window.firstResponder is PromptTextView))
+        click()
+        precondition(window.firstResponder is PromptTextView)
+
         up()
         precondition(
             session.chatDraft == "a\nb\nc" && cursor == NSRange(location: 5, length: 0)

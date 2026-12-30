@@ -143,6 +143,7 @@ struct ChatView: View {
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .bottom)
         .background(Palette.windowBackground)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        .background(ClickWatcher(onClick: focusAfterClick))
         .overlayPreferenceValue(PopoverAnchorKey.self, permissionMenu)
         .onAppear(perform: takeFocus)
         .onChange(of: active, takeFocus)
@@ -197,6 +198,15 @@ struct ChatView: View {
 
     private func takeFocus() {
         if active { focusToken += 1 }
+    }
+
+    /// A click anywhere in the chat is for typing. The permission menu, the
+    /// answer field of a question and selected text keep the keyboard.
+    private func focusAfterClick(in area: NSView) {
+        guard active, !choosesPermission, let window = area.window else { return }
+        if let text = window.firstResponder as? NSTextView,
+           text.isEditable ? area.bounds.intersects(area.convert(text.bounds, from: text)) : text.selectedRange().length > 0 { return }
+        takeFocus()
     }
 
     private func permissionMenu(_ anchors: [PopoverKind: Anchor<CGRect>]) -> some View {
@@ -925,6 +935,49 @@ struct QuestionAnswers {
         let text = typed[key] ?? "", answer = text.isEmpty ? (chosen[key] ?? []).joined(separator: ", ") : text
         return answer.allSatisfy(\.isWhitespace) ? nil : answer
     }
+}
+
+/// Reports a plain click inside its bounds, also the one that brings the window
+/// to the front, and takes none of it. A drag selects text and is no click.
+private struct ClickWatcher: NSViewRepresentable {
+    let onClick: (NSView) -> Void
+
+    final class Area: NSView {
+        var onClick: (NSView) -> Void = { _ in }
+        private var monitor: Any?
+        private var pressed: NSPoint?
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = window == nil ? nil : NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak self] event in
+                self?.watch(event)
+                return event
+            }
+        }
+
+        private func watch(_ event: NSEvent) {
+            guard event.window === window else { return }
+            let point = event.locationInWindow
+            if event.type == .leftMouseDown {
+                let plain = event.clickCount == 1 && event.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift])
+                pressed = plain && bounds.contains(convert(point, from: nil)) ? point : nil
+            } else if let start = pressed {
+                pressed = nil
+                guard hypot(point.x - start.x, point.y - start.y) < 4 else { return }
+                // After the click has done its own work.
+                DispatchQueue.main.async { [weak self] in
+                    if let self { onClick(self) }
+                }
+            }
+        }
+    }
+
+    func makeNSView(context: Context) -> Area { Area() }
+
+    func updateNSView(_ area: Area, context: Context) { area.onClick = onClick }
 }
 
 /// Figma's "Question Card".
