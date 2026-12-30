@@ -29,7 +29,8 @@ extension SessionHistory {
             card.path: ["Why so gRATEful?"], other.path: ["rate elsewhere"],
         ]
         let gate = OSAllocatedUnfairLock(initialState: false)
-        let past = PastConversations { agent, folder, _ in
+        let past = PastConversations { agent, folders, _ in
+            let folder = folders[0]
             if agent.rawValue == "c" { throw ProcessError.timedOut("Codex app-server") }
             if agent == .copilot { throw ProcessError.failed("Copilot is not installed.") }
             while !gate.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(5)) }

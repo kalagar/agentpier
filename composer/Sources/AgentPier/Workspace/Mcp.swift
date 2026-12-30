@@ -68,7 +68,7 @@ final class McpList {
     /// their old state until they are told.
     private func peers(of sessions: [Session], allProjects: Bool) -> [Session] {
         sessions.filter {
-            $0 !== session && $0.agent == agent && (allProjects || $0.project.path == session.project.path)
+            $0 !== session && $0.agent == agent && (allProjects || $0.folder == session.folder)
         }
     }
 
@@ -76,7 +76,7 @@ final class McpList {
     private func ask<T>(own: Bool = false, _ body: (McpLine) async throws -> T) async throws -> T {
         if !own, let live { return try await body(live) }
         guard agent.isConfigured else { throw ProcessError.failed(agent.missingText) }
-        let process = try McpProcess(agent, in: session.project.path, tab: session.id)
+        let process = try McpProcess(agent, in: session.folder, tab: session.id)
         defer { process.end() }
         try await process.open()
         return try await body(process)
@@ -119,7 +119,7 @@ final class McpList {
             entries += reply["data"] as? [[String: Any]] ?? []
             cursor = reply["nextCursor"] as? String
         } while cursor != nil && entries.count < 500
-        let config = try await line.mcp("config/read", ["cwd": session.project.path, "includeLayers": true])
+        let config = try await line.mcp("config/read", ["cwd": session.folder, "includeLayers": true])
         return Self.codexServers(entries, config: config)
     }
 

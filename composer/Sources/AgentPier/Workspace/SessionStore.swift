@@ -13,6 +13,12 @@ final class Session: Identifiable {
     /// Agent/model/effort choices of a session that has not started yet.
     let setup: ComposerModel?
     let chat: DeferredChat
+    /// Where the chat works: the project folder, or one of its worktrees. A
+    /// chat that moves gets a new tab object.
+    var folder: String { chat.folder }
+    var place: Project { folder == project.path ? project : Project(path: folder, lastOpened: nil, isFavorite: false) }
+    /// The switchers. Nil only until the tab is set up.
+    @ObservationIgnored var folderActions: FolderActions?
     /// The tabs in the side panel. Their shells run on while another chat is selected.
     private(set) var sideTabs: [SideTab] = []
     private var frontSideTab: UUID?
@@ -80,7 +86,7 @@ final class Session: Identifiable {
     var hasUnsent: Bool { !unsent.isEmpty || !unsentAttachments.isEmpty }
     /// False when the tab came back but cannot continue as it was.
     var usable: Bool {
-        project.exists && !chat.ended && chat.unavailable == nil && agent.isConfigured
+        place.exists && !chat.ended && chat.unavailable == nil && agent.isConfigured
     }
 
     func state(front: Bool) -> TabState {
@@ -107,7 +113,8 @@ final class Session: Identifiable {
                  permission: (isNew ? setup?.permission : chat.permission)?.saved(for: agent.provider),
                  conversation: chat.resumableID, stopped: chat.savedStop,
                  side: savedSideTabs.isEmpty ? nil : savedSideTabs, sideFront: frontSideTab,
-                 pinned: pinned ? true : nil)
+                 pinned: pinned ? true : nil,
+                 folder: folder == project.path ? nil : folder)
     }
 
     /// A tab whose conversation exists already.
@@ -134,7 +141,7 @@ final class Session: Identifiable {
     /// Messages that the agent did not take go before what is typed.
     private func returnTexts() {
         chat.holds = { [weak self] draft in
-            self.flatMap { SuggestionCatalog.hold(draft, agent: $0.agent, directory: $0.project.path) }
+            self.flatMap { SuggestionCatalog.hold(draft, agent: $0.agent, directory: $0.folder) }
         }
         chat.onResumeFailed = { [weak self] failure in
             guard let self else { return }
@@ -237,6 +244,8 @@ final class SessionStore {
     /// The tabs of all projects.
     private(set) var sessions: [Session] = []
     private(set) var selectedPath: String?
+    /// The worktrees seen of each project, by project path.
+    @ObservationIgnored private(set) var worktrees: [String: [String]] = [:]
     /// Pinned chats without a tab. A chat with one has `Session.pinned` instead.
     private(set) var pins: [SavedSessions.Pin] = []
     /// The tab in front in each project, by project path.
@@ -297,6 +306,7 @@ final class SessionStore {
 
     private var snapshot: SavedSessions {
         let saved = projects.flatMap(tabs).map(\.saved)
+        _ = folderChecks
         var accounts: [AccountConfig] = []
         for agent in saved.compactMap(\.agent) where agent.isKnown && !accounts.contains(where: { $0.id == agent.id }) {
             accounts.append(agent.config)
@@ -307,7 +317,7 @@ final class SessionStore {
                 guard let id = tab.conversation, let agent = tab.agent else { return nil }
                 return .init(id: id, agent: agent, project: tab.project, model: tab.model, effort: tab.effort)
             },
-            projects: projects.map { .init(path: $0.path, front: selectedTabs[$0.path]) },
+            projects: projects.map { .init(path: $0.path, front: selectedTabs[$0.path], worktrees: worktrees[$0.path]) },
             selectedProject: selectedPath, tabs: saved, accounts: accounts, pins: pins.isEmpty ? nil : pins)
     }
 
@@ -416,6 +426,15 @@ final class SessionStore {
 
     func tab(of conversation: PastConversation) -> Session? {
         sessions.first { $0.agent == conversation.agent && $0.chat.sessionID == conversation.id }
+    }
+
+    /// Keeps those seen earlier, which may be removed by now.
+    func remember(worktrees found: [String], of path: String) {
+        let known = worktrees[path] ?? []
+        let new = found.filter { $0 != path && !known.contains($0) }
+        guard !new.isEmpty else { return }
+        worktrees[path] = known + new
+        folderChecks += 1 // Saved with the tabs.
     }
 
     /// The last run's, before its tabs are added.
@@ -527,6 +546,7 @@ final class SessionStore {
         change {
             sessions.removeAll { $0.project.path == project.path }
             selectedTabs[project.path] = nil
+            worktrees[project.path] = nil
             projects.remove(at: index)
             if selectedPath == project.path {
                 selectedPath = projects.isEmpty ? nil : projects[min(index, projects.count - 1)].path
@@ -637,7 +657,7 @@ final class DeferredChat: AgentChat {
         if !project.exists {
             // A new chat would fail too, so the folder comes first.
             if loaded.missing { note("Earlier messages can't be shown.") }
-            refuse(project.missingText)
+            refuse(missingText)
         } else if loaded.missing {
             gone = ChatItem(kind: .gone, text: "This conversation is no longer available.")
         }
@@ -648,6 +668,13 @@ final class DeferredChat: AgentChat {
     func explain(_ issue: String) { refuse(issue) }
     private func refuse(_ text: String) { refusal = ChatItem(kind: .notice, text: text) }
 
+    /// Where the agent runs.
+    var folder: String { project.path }
+    /// Set for a chat in a worktree, whose folder is not the project's.
+    @ObservationIgnored var inWorktree = false
+    private var missingText: String {
+        inWorktree ? "This chat's worktree no longer exists. You can read the chat, but not continue it." : project.missingText
+    }
     var sessionID: String? { inner?.sessionID ?? savedID }
     var answered: Bool { savedID != nil || inner?.answered ?? false }
     /// Set once a restart can continue the conversation.
@@ -701,6 +728,8 @@ final class DeferredChat: AgentChat {
     /// Starts the agent with the first message; throws if it cannot start.
     func start(_ draft: Draft) throws {
         if let problem = draft.problem { throw Attachment.Issue(text: problem) }
+        // It must not run anywhere else.
+        if inWorktree, !project.exists { throw Attachment.Issue(text: missingText) }
         let chat = try make(draft)
         chat.onResumeFailed = { [weak self] in self?.resumeFailed($0) }
         chat.onReturned = { [weak self] in self?.returned($0, accepted: $1) }
@@ -714,7 +743,7 @@ final class DeferredChat: AgentChat {
     func send(_ draft: Draft) -> Bool {
         guard !loading, !ended, !draft.isEmpty else { return false }
         if let unavailable { refuse(unavailable); return false }
-        guard project.exists else { refuse(project.missingText); return false }
+        guard project.exists else { refuse(missingText); return false }
         if let why = holds?(draft) { refuse(why); return false }
         if let inner {
             if let problem = draft.problem { refuse(problem); return false }

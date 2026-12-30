@@ -80,13 +80,13 @@ extension Session {
     func askAside(_ question: String, _ past: [SideChat.Past]) async throws -> String {
         guard agent.isConfigured else { throw ProcessError.failed(agent.missingText) }
         if let unavailable = chat.unavailable { throw ProcessError.failed(unavailable) }
-        guard project.exists else { throw ProcessError.failed(project.missingText) }
+        guard place.exists else { throw ProcessError.failed(place.missingText) }
         // A running Claude knows best what it is doing.
         if let claude = chat.runningClaude {
             do { return try await claude.askAside(question, past) } catch is ConversationCopy.NoSideQuestions {}
         }
         guard let conversation = chat.sessionID else { throw ProcessError.failed("The conversation has not started yet.") }
-        let copy = ConversationCopy(agent: agent, project: project, conversation: conversation, model: saved.model, effort: saved.effort, tab: id)
+        let copy = ConversationCopy(agent: agent, project: place, conversation: conversation, model: saved.model, effort: saved.effort, tab: id)
         return try await copy.ask(question, past)
     }
 }

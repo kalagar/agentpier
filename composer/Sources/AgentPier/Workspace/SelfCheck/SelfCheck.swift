@@ -107,6 +107,7 @@ extension SessionHistory {
         precondition(finderOnly.map(\.target) == [.finder])
         checkDaysLog()
         checkGitState()
+        checkWorktrees()
         checkMarkdown()
         checkTools()
         MainActor.assumeIsolated {
@@ -146,6 +147,58 @@ extension SessionHistory {
         let detached = state("# branch.oid 1234567890", "# branch.head (detached)")
         precondition(detached?.branch == "1234567" && detached?.changed == 0)
         precondition(state() == nil)
+    }
+
+    /// Names, subfolder projects and removed worktrees, then real git: what
+    /// holds a chat back, and a switch that git refuses.
+    static func checkWorktrees() {
+        let listed = [["worktree /a/app", "HEAD 1", "branch refs/heads/main"],
+                      ["worktree /a/fix", "HEAD 2", "detached"],
+                      ["worktree /w/7/app", "HEAD 3", "branch refs/heads/x/y"],
+                      ["worktree /gone", "HEAD 4", "branch refs/heads/old", "prunable"]]
+            .map { $0.map { $0 + "\0" }.joined() + "\0" }.joined()
+        let trees = GitRepo.parse(listed, prefix: "sub/") { $0 == "/a/fix/sub" }
+        precondition(trees.map(\.name) == ["app", "fix", "7/app"] && trees.map(\.linked) == [false, true, true])
+        precondition(trees.map(\.branch) == ["main", nil, "x/y"])
+        precondition(trees.map(\.folder) == ["/a/app", "/a/fix/sub", "/w/7/app"])
+
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("agentpier-git-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try! FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let done = DispatchSemaphore(value: 0)
+        Task.detached {
+            let app = root.appendingPathComponent("app").path
+            func git(_ arguments: String..., in folder: String? = nil) async {
+                let out = await GitRepo.run(folder ?? app, ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"] + arguments)
+                precondition(out?.status == 0, out?.stderr ?? "no git")
+            }
+            await git("init", "-q", "-b", "main", app, in: root.path)
+            await git("commit", "-q", "--allow-empty", "-m", "a")
+            var why = await GitRepo.unfinished(app)
+            precondition(why?.contains("main branch on the remote is unknown") == true)
+            await git("clone", "-q", "--bare", app, root.path + "/remote.git", in: root.path)
+            await git("remote", "add", "origin", root.path + "/remote.git")
+            await git("fetch", "-q", "origin")
+            await git("remote", "set-head", "origin", "main")
+            why = await GitRepo.unfinished(app)
+            precondition(why == nil)
+            await git("worktree", "add", "-q", "-b", "side", root.path + "/side")
+            try! Data().write(to: root.appendingPathComponent("side/new"))
+            why = await GitRepo.unfinished(root.path + "/side")
+            precondition(why == "1 uncommitted file.")
+            await git("add", "new", in: root.path + "/side")
+            await git("commit", "-q", "-m", "b", in: root.path + "/side")
+            why = await GitRepo.unfinished(root.path + "/side")
+            precondition(why == "1 commit not in origin/main.")
+            let state = await GitState.read(root.path + "/side")
+            precondition(state?.worktree == "side" && state?.branch == "side" && state?.branches == ["main", "side"])
+            let refused = await GitRepo.switchBranch(app, to: "side")
+            precondition(refused?.contains("side") == true)
+            let main = await GitState.read(app)
+            precondition(main?.worktree == nil && main?.branch == "main")
+            done.signal()
+        }
+        precondition(done.wait(timeout: .now() + 30) == .success, "timed out")
     }
 
     /// A new chat that nothing may start.

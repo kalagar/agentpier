@@ -15,6 +15,9 @@ struct SavedSessions: Codable, Equatable {
         var path: String
         /// The tab in front.
         var front: UUID?
+        /// Worktrees seen so far, so that their conversations stay listed once
+        /// they are removed. Nil without any.
+        var worktrees: [String]?
     }
 
     struct Pin: Codable, Equatable {
@@ -94,6 +97,8 @@ struct SavedTab: Codable, Equatable {
     var sideFront: UUID?
     /// Nil also for one that is not.
     var pinned: Bool?
+    /// Where the chat works, if not in the project folder.
+    var folder: String?
 
     var isTerminal: Bool { agent == nil && side == nil }
 }

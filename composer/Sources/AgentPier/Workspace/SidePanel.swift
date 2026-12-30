@@ -264,7 +264,7 @@ struct SidePanelView: View {
                             store.folderChecks += 1
                         }
                     case .tasks:
-                        TasksView(chat: chat.chat, folder: chat.project.path)
+                        TasksView(chat: chat.chat, folder: chat.folder)
                     case .changes:
                         ChangesView(tab: tab, chat: chat, panel: panel)
                     case .browser:
