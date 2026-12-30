@@ -88,7 +88,8 @@ extension SessionHistory {
                 *'"method":"initialize"'*)
                   [ "$mode" = dead ] && { echo 'no codex here' >&2; exit 1; }
                   printf '{"id":%s,"result":{}}\n' "$id";;
-                *'"method":"skills'*) printf '{"id":%s,"result":%s}\n' "$id" "$(cat '\#(folder.path)'/"$home-$cd_name.json")";;
+                *'"method":"skills'*) reply=$(cat '\#(folder.path)'/"$home-$cd_name.json"); [ "$mode" = slow ] && sleep 1
+                  printf '{"id":%s,"result":%s}\n' "$id" "$reply";;
                 *'"method":"thread'*resume*'"'*|*'"method":"thread'*start*'"'*)
                   if [ "$mode" = gone ]; then refuse 'no rollout found for thread id c1'; else
                   printf '{"id":%s,"result":{"thread":{"id":"c1"},"approvalPolicy":"on-request","approvalsReviewer":"user","sandbox":{"type":"workspaceWrite"}}}\n' "$id"; fi;;
@@ -154,6 +155,55 @@ extension SessionHistory {
         precondition(list(a, bare).isEmpty && !failed(bare))
         precondition(SuggestionCatalog.known(agent: a, directory: bare.path, inLauncher: false) == [])
 
+        // Refresh asks Codex to read its skills again.
+        func refresh(_ project: Project) -> [Suggestion] {
+            var found: [Suggestion]?
+            Task { found = await SuggestionCatalog.load(agent: a, directory: project.path, inLauncher: false, force: true) }
+            wait { found != nil }
+            return found!
+        }
+        set("ok")
+        _ = refresh(broken)
+        precondition(received("skills/list").map { $0["forceReload"] as? Bool } == [true] && received("turn/start").isEmpty)
+
+        // A chosen skill is checked against the last list.
+        let late = Skill(name: "late", path: "/p/late/SKILL.md")
+        func hold(_ skill: Skill, _ project: Project) -> String? {
+            SuggestionCatalog.hold(Draft(text: "$late now", skills: [skill]), agent: a, directory: project.path)
+        }
+        precondition(hold(late, broken) == nil)
+        precondition(hold(Skill(name: "late", path: ""), broken)?.contains("Choose $late again") == true)
+        precondition(SuggestionCatalog.hold(Draft(text: "no name", skills: [late]), agent: a, directory: broken.path) == nil)
+        set("dead")
+        _ = refresh(broken)
+        precondition(hold(late, broken)?.contains("couldn’t check") == true)
+        // An older reply does not replace a newer one.
+        set("slow")
+        var older: [Suggestion]?
+        Task { older = await SuggestionCatalog.load(agent: a, directory: broken.path, inLauncher: false, force: true) }
+        wait { !received("skills/list").isEmpty }
+        answer("home-a", "broken", [skill("late", "/moved/late/SKILL.md")])
+        try! Data("ok\n".utf8).write(to: mode)
+        precondition(refresh(broken).first?.skill?.path == "/moved/late/SKILL.md")
+        wait { older != nil }
+        precondition(SuggestionCatalog.known(agent: a, directory: broken.path, inLauncher: false)?.first?.skill?.path == "/moved/late/SKILL.md")
+        precondition(hold(late, broken)?.contains("no longer available") == true)
+        // Codex's notice reads the account's lists again.
+        answer("home-a", "broken", [skill("added", "/p/added/SKILL.md")])
+        // Also when several chats report one change.
+        try? FileManager.default.removeItem(at: log)
+        SuggestionCatalog.changed(a)
+        SuggestionCatalog.changed(a)
+        wait { SuggestionCatalog.known(agent: a, directory: broken.path, inLauncher: false)?.first?.name == "$added" }
+        RunLoop.main.run(until: .now + 1)
+        precondition(received("skills/list").count == 4, "one lookup for each folder, \(received("skills/list").count)")
+
+        // Only the name is written, and after a relaunch it must be chosen again.
+        let draft = SavedDraft(tab: SavedTab(id: UUID(), project: broken.path, agent: a, permission: "askForApproval"), text: "$late now", skills: [late])
+        let written = try! JSONEncoder().encode(draft)
+        precondition(!String(decoding: written, as: UTF8.self).contains("SKILL.md"))
+        precondition(try! JSONDecoder().decode(SavedDraft.self, from: written).restoredSkills == [Skill(name: "late", path: "")])
+
         let store = SessionStore(folder: folder), controller = WorkspaceController(store: store)
         store.open(project)
         func newTab(_ agent: AgentID = AgentID(rawValue: "codex-check-a")) -> Session {
@@ -169,6 +219,26 @@ extension SessionHistory {
             tab.stop()
             wait { !running() }
         }
+
+        // A stale skill holds Return in both message boxes, and a waiting message comes back.
+        set("ok")
+        _ = list(a, project)
+        let gone = Draft(text: "$review this", skills: [Skill(name: "review", path: "/gone/SKILL.md")])
+        let held = oldTab()
+        precondition(!held.chat.send(gone) && !held.chat.started && held.chat.items.last?.text.contains("$review") == true)
+        precondition(held.chat.send(Draft(text: "plain", skills: [])))
+        wait { !received("turn/start").isEmpty }
+        stop(held)
+        set("ok")
+        let fresh = newTab()
+        (fresh.setup!.prompt, fresh.setup!.skills) = (gone.text, gone.skills)
+        fresh.setup!.start()
+        precondition(fresh.setup!.errorMessage?.contains("$review") == true && !fresh.chat.started && fresh.setup!.prompt == gone.text)
+        let waiting = oldTab()
+        try! waiting.chat.start(gone)
+        wait { waiting.chatDraft == gone.text }
+        precondition(waiting.chatSkills == gone.skills && received("turn/start").isEmpty)
+        stop(waiting)
 
         // Both message boxes, with keys as the window gets them.
         let image = Attachment(path: testImage(in: folder, "skill.png"))

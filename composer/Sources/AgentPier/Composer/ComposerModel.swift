@@ -381,6 +381,10 @@ final class ComposerModel {
             return
         }
         guard canStart, let project else { return }
+        if let why = SuggestionCatalog.hold(Draft(text: prompt, skills: skills), agent: agent, directory: project.path) {
+            errorMessage = why
+            return
+        }
         isLaunching = true
         errorMessage = nil
         let request = LaunchRequest(agent: agent, project: project, model: model, effort: effort, prompt: prompt,

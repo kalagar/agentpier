@@ -14,11 +14,21 @@ struct Suggestion: Identifiable, Equatable {
     var id: String { name + (skill?.path ?? "") }
 }
 
+/// Counts the lists that were read again on request, so that an open one shows it.
+@MainActor
+@Observable
+final class SuggestionUpdates {
+    static let shared = SuggestionUpdates()
+    var count = 0
+}
+
 @MainActor
 enum SuggestionCatalog {
     private static var cache: [String: (items: [Suggestion], read: Date)] = [:]
     /// Tabs of the same account and project share one question.
     private static var questions: [String: Task<[Suggestion], Never>] = [:]
+    /// The newest question of each; an older reply is discarded.
+    private static var latest: [String: Int] = [:]
 
     private static func key(_ agent: AgentID, _ directory: String, _ inLauncher: Bool) -> String {
         [agent.rawValue, directory, inLauncher ? "launcher" : ""].joined(separator: "\n")
@@ -42,33 +52,76 @@ enum SuggestionCatalog {
     /// A list older than a few seconds is read again, so new skills show without
     /// a relaunch. If that gets no answer, the last list stays.
     /// `inLauncher`: the launcher passes on plain text, and lists the folders itself.
-    static func load(agent: AgentID, directory: String, inLauncher: Bool) async -> [Suggestion] {
-        guard agent.isConfigured else { return [] }
+    /// `force`: read now, not from what is known or already being asked.
+    static func load(agent: AgentID, directory: String, inLauncher: Bool, force: Bool = false) async -> [Suggestion] {
+        // Copilot has no list, and Codex's is not its list.
+        guard agent.isConfigured, agent.provider != .copilot else { return [] }
         let key = key(agent, directory, inLauncher)
-        if let cached = cache[key], -cached.read.timeIntervalSinceNow < 10 { return cached.items }
-        if let running = questions[key] { return await running.value }
+        if !force {
+            if let cached = cache[key], -cached.read.timeIntervalSinceNow < 10 { return cached.items }
+            if let running = questions[key] { return await running.value }
+        }
+        let token = (latest[key] ?? 0) + 1
+        latest[key] = token
         let question = Task { () -> [Suggestion] in
             let found: [Suggestion]?
             if agent.provider == .claude {
                 found = await Task.detached { claude(agent, directory: directory) }.value
             } else if !inLauncher {
-                found = await askCodex(agent, in: directory)
+                found = await askCodex(agent, in: directory, reload: force)
             } else {
                 let home = agent.codexHome
                 found = await Task.detached { codex(home: home, directory: directory) }.value
             }
+            guard latest[key] == token else {
+                if let newer = questions[key] { return await newer.value }
+                return cache[key]?.items ?? []
+            }
+            questions[key] = nil
             guard let found else {
                 failures.insert(key)
                 return cache[key]?.items ?? []
             }
             failures.remove(key)
             cache[key] = (found, Date())
+            if force { SuggestionUpdates.shared.count += 1 }
             return found
         }
         questions[key] = question
-        let found = await question.value
-        questions[key] = nil
-        return found
+        return await question.value
+    }
+
+    /// Accounts whose notice waits, so that one change reported by several
+    /// chats is read once.
+    private static var noticed: Set<String> = []
+
+    /// Codex reported new or removed skills: reads the account's lists again.
+    static func changed(_ agent: AgentID) {
+        guard noticed.insert(agent.rawValue).inserted else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            noticed.remove(agent.rawValue)
+            for key in cache.keys {
+                let parts = key.components(separatedBy: "\n")
+                guard parts.count == 3, parts[0] == agent.rawValue, parts[2].isEmpty else { continue }
+                Task { _ = await load(agent: agent, directory: parts[1], inLauncher: false, force: true) }
+            }
+        }
+    }
+
+    /// Why a message with chosen skills must not go yet, checked against the
+    /// last list. A skill without a path was chosen before a relaunch.
+    static func hold(_ draft: Draft, agent: AgentID, directory: String) -> String? {
+        guard agent.provider == .codex, let first = draft.namedSkills.first else { return nil }
+        let named = draft.namedSkills
+        if let old = named.first(where: { $0.path.isEmpty }) { return "Choose $\(old.name) again, or delete its name." }
+        let key = key(agent, directory, false)
+        guard !failures.contains(key), let list = cache[key]?.items else {
+            Task { _ = await load(agent: agent, directory: directory, inLauncher: false, force: true) }
+            return "AgentPier couldn’t check $\(first.name). Try again, or delete its name."
+        }
+        return named.first { skill in !list.contains { $0.skill == skill } }
+            .map { "$\($0.name) is no longer available. Choose it again, or delete its name." }
     }
 
     static let mcpCommand = Suggestion(name: "/mcp", detail: "See and control MCP servers")
@@ -87,13 +140,13 @@ enum SuggestionCatalog {
 
     /// The skills that Codex itself finds for the account and the folder. This
     /// needs no conversation and starts no turn. Nil if it does not answer.
-    private static func askCodex(_ agent: AgentID, in directory: String) async -> [Suggestion]? {
+    private static func askCodex(_ agent: AgentID, in directory: String, reload: Bool) async -> [Suggestion]? {
         let environment = agent.processEnvironment
         return await Task.detached { () -> [Suggestion]? in
             guard let codex = ExecutableLocator.find("codex") else { return nil }
             // Without folders, Codex takes the one that it runs in.
             let reply = try? AppServerSession.run(codexPath: codex, environment: environment, directory: directory, timeout: 20) { call in
-                try call("skills/list", [:])
+                try call("skills/list", reload ? ["forceReload": true] : [:])
             }
             return reply.map { skills(in: $0) }
         }.value
@@ -177,7 +230,10 @@ struct SuggestionMenu: View {
     /// The `place` that is being asked, and the one whose question failed.
     @State private var loading: String?
     @State private var failed: String?
-    @State private var attempt = 0
+    /// Presses of refresh, and those already read for. A change of place cancels
+    /// the reading with its task.
+    @State private var refreshes = 0
+    @State private var refreshed = 0
 
     /// Codex's skills go with a message, so `$` lists them for the word at the
     /// cursor. Elsewhere a list is for a message that is one word.
@@ -201,13 +257,13 @@ struct SuggestionMenu: View {
     /// Codex is asked by starting it, so not before its list is needed.
     private var needsList: Bool { skills == nil || agent.provider != .codex || querying }
 
-    private func loadList() async {
+    private func loadList(force: Bool = false) async {
         guard needsList else { return }
         let place = place, inLauncher = skills == nil
         let folder = directory ?? FileManager.default.homeDirectoryForCurrentUser.path
         if let known = SuggestionCatalog.known(agent: agent, directory: folder, inLauncher: inLauncher) { show(known, for: place) }
         loading = place
-        let found = await SuggestionCatalog.load(agent: agent, directory: folder, inLauncher: inLauncher)
+        let found = await SuggestionCatalog.load(agent: agent, directory: folder, inLauncher: inLauncher, force: force)
         if loading == place { loading = nil }
         guard !Task.isCancelled else { return }
         failed = SuggestionCatalog.failed(agent: agent, directory: folder, inLauncher: inLauncher) ? place : nil
@@ -244,11 +300,13 @@ struct SuggestionMenu: View {
     }
 
     /// What Terminal says above the rows.
-    private enum Status { case ready, loading, refreshing, empty, failed, outdated }
+    private enum Status { case ready, loading, refreshing, empty, failed, outdated, unsupported }
 
-    /// Nil where there is nothing to say: Default, files, or no skill being typed.
+    /// Nil where there is nothing to say: files, no skill being typed, or the
+    /// launcher in Default.
     private var status: Status? {
-        guard Theme.isTerminal, querying, text != dismissed else { return nil }
+        guard Theme.isTerminal || skills != nil, querying, text != dismissed else { return nil }
+        if agent.provider == .copilot { return .unsupported }
         let listed = loaded.flatMap { $0.place == place ? $0.items : nil }
         let any = listed?.isEmpty == false
         if loading == place { return any ? .refreshing : .loading }
@@ -264,14 +322,18 @@ struct SuggestionMenu: View {
         let visible = !items.isEmpty || status != nil
         VStack(spacing: 0) {
             if let status {
-                terminalBox(status, items)
+                if Theme.isTerminal { terminalBox(status, items) } else { defaultBox(status, items) }
             } else if !items.isEmpty {
                 list(items, maxHeight: maxHeight)
                     .background(items[0].isFile ? Theme.Palette.popoverBackground : Theme.Palette.elevated, in: shape(items[0]))
                     .overlay(shape(items[0]).stroke(items[0].isFile ? Theme.Palette.borderStrong : Theme.Palette.border))
             }
         }
-        .task(id: [place, "\(needsList)", "\(querying)", "\(attempt)"]) { await loadList() }
+        .task(id: [place, "\(needsList)", "\(querying)", "\(refreshes)", "\(SuggestionUpdates.shared.count)"]) {
+            let force = refreshes != refreshed
+            refreshed = refreshes
+            await loadList(force: force)
+        }
         .task(id: fileQuery) { await findFiles() }
         .task(id: fileQuery != nil) {
             guard fileQuery != nil, let directory else { return }
@@ -286,6 +348,52 @@ struct SuggestionMenu: View {
         // A tab that comes back into the window appears again.
         .onAppear { watchKeys(visible) }
         .onDisappear { watchKeys(false) }
+    }
+
+    /// What the list cannot show by its rows.
+    private func message(_ status: Status) -> String? {
+        switch status {
+        case .ready: nil
+        case .loading: "loading skills"
+        case .refreshing: "refreshing"
+        case .empty: "no skills found"
+        case .failed: "couldn’t load skills"
+        case .outdated: "couldn’t refresh, this list may be outdated"
+        case .unsupported: "skills aren’t available for \(agent.provider.name)"
+        }
+    }
+
+    /// Chats only: the launcher lists folders itself.
+    private func refreshButton(_ status: Status) -> some View {
+        let failed = status == .failed || status == .outdated
+        return Button {
+            refreshes += 1
+        } label: {
+            Text(Theme.isTerminal ? (failed ? "[ try again ]" : "[ refresh ]") : (failed ? "Try again" : "Refresh"))
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Theme.Palette.textSecondary)
+        .fixedSize()
+        .accessibilityLabel(failed ? "Try again" : "Refresh")
+    }
+
+    private func defaultBox(_ status: Status, _ items: [Suggestion]) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: Theme.Space.sm) {
+                if let message = message(status) {
+                    Text(message).foregroundStyle(status == .failed || status == .outdated ? Theme.Palette.warning : Theme.Palette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                if status != .unsupported, status != .loading, status != .refreshing { refreshButton(status) }
+            }
+            .font(Theme.Typeface.secondary)
+            .padding(.horizontal, Theme.Space.sm)
+            .padding(.vertical, 6.zoomed)
+            if !items.isEmpty { list(items, maxHeight: max(32.zoomed, maxHeight - 28.zoomed)) }
+        }
+        .background(Theme.Palette.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.popover))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.popover).stroke(Theme.Palette.border))
     }
 
     /// Figma's skills list: what the list is and how old, the rows, and their keys.
@@ -325,21 +433,19 @@ struct SuggestionMenu: View {
             switch status {
             case .ready: EmptyView()
             case .loading, .refreshing:
-                Text(status == .loading ? "⠹ loading skills" : "⠹ refreshing")
+                Text("⠹ " + (message(status) ?? ""))
                     .foregroundStyle(Theme.Palette.focus)
                     .accessibilityLabel(status == .loading ? "Loading skills" : "Refreshing skills")
-            case .empty: Text("no skills found").foregroundStyle(Theme.Palette.textMuted)
+            case .empty, .unsupported: Text(message(status) ?? "").foregroundStyle(Theme.Palette.textMuted)
             case .failed, .outdated:
-                Text(status == .failed ? "! couldn’t load skills" : "! couldn’t refresh, this list may be outdated")
+                Text("! " + (message(status) ?? ""))
                     .foregroundStyle(Theme.Palette.warning)
                     .fixedSize(horizontal: false, vertical: true)
                     .layoutPriority(1)
-                    .accessibilityLabel(status == .failed ? "Couldn’t load skills" : "Couldn’t refresh, this list may be outdated")
-                Button("[ try again ]") { attempt += 1 }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Theme.Palette.textSecondary)
-                    .fixedSize()
-                    .accessibilityLabel("Try again")
+                    .accessibilityLabel(message(status) ?? "")
+            }
+            if status == .failed || status == .outdated || skills != nil && (status == .ready || status == .empty) {
+                refreshButton(status)
             }
         }
         .font(Theme.Typeface.secondary)

@@ -133,6 +133,9 @@ final class Session: Identifiable {
 
     /// Messages that the agent did not take go before what is typed.
     private func returnTexts() {
+        chat.holds = { [weak self] draft in
+            self.flatMap { SuggestionCatalog.hold(draft, agent: $0.agent, directory: $0.project.path) }
+        }
         chat.onResumeFailed = { [weak self] failure in
             guard let self else { return }
             putBack([Draft(text: failure.unsent, attachments: failure.attachments, skills: failure.skills)])
@@ -310,7 +313,7 @@ final class SessionStore {
 
     private func saveDrafts() {
         let used = sessions.flatMap(\.unsentAttachments)
-        draftsFile.save(sessions.filter(\.hasUnsent).map { SavedDraft(tab: $0.saved, text: $0.unsent, attachments: $0.unsentAttachments) })
+        draftsFile.save(sessions.filter(\.hasUnsent).map { SavedDraft(tab: $0.saved, text: $0.unsent, attachments: $0.unsentAttachments, skills: $0.unsentSkills) })
         // Only once the file no longer names them.
         guard !draftsFile.failed, !keepsAttachments else { return }
         Attachment.sweep(attachments, keeping: used + closed.flatMap { $0.attachments ?? [] })
@@ -575,6 +578,8 @@ final class DeferredChat: AgentChat {
     @ObservationIgnored var onResumeFailed: ((ResumeFailure) -> Void)?
     @ObservationIgnored var onReturned: ((_ drafts: [Draft], _ accepted: Bool) -> Void)?
     @ObservationIgnored var onSuggestion: ((String?) -> Void)?
+    /// Why a message must stay in the message box.
+    @ObservationIgnored var holds: ((Draft) -> String?)?
     private let project: Project
     @ObservationIgnored private let make: (Draft) throws -> any AgentChat
 
@@ -710,6 +715,7 @@ final class DeferredChat: AgentChat {
         guard !loading, !ended, !draft.isEmpty else { return false }
         if let unavailable { refuse(unavailable); return false }
         guard project.exists else { refuse(project.missingText); return false }
+        if let why = holds?(draft) { refuse(why); return false }
         if let inner {
             if let problem = draft.problem { refuse(problem); return false }
             guard inner.send(draft) else { return false }

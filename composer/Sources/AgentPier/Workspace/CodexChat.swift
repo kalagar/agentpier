@@ -548,7 +548,7 @@ final class CodexChat: AgentChat, McpLine {
         if level != nil, currentTurn != nil { return }
         let message = outbox[index], text = message.draft.message
         // Codex would go on without a missing image.
-        if let problem = message.draft.problem {
+        if let problem = message.draft.problem ?? SuggestionCatalog.hold(message.draft, agent: agent, directory: directory) {
             giveBack { $0.id == message.id }
             notice(problem)
             if currentTurn == nil, outbox.isEmpty { turn.stopped = true }
@@ -586,6 +586,7 @@ final class CodexChat: AgentChat, McpLine {
             } else {
                 followRequests(method, params, connection)
                 followSubagents(method, params, connection)
+                if method == "skills/changed" { SuggestionCatalog.changed(agent) }
                 if method == "item/completed", let item = params["item"] as? [String: Any] {
                     editLog.add(codex: item) // From any thread.
                     if editLog.edits.count != edits.count { edits = editLog.edits }
