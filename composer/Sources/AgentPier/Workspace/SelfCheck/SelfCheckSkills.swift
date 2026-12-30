@@ -365,10 +365,8 @@ extension SessionHistory {
             precondition(tab.setup!.attachments.count == 1 && tab.setup!.prompt.isEmpty, "pasted no file")
             tab.setup!.selectAgent(.copilot)
             settle()
-            precondition(!field.registeredDraggedTypes.contains(.tiff))
-            field.paste(nil)
-            settle()
-            precondition(tab.setup!.attachments.count == 1)
+            // Not pasted here: a plain paste reads the user's clipboard.
+            precondition(!field.registeredDraggedTypes.contains(.tiff) && field.onFiles == nil)
             tab.setup!.attachments = []
             tab.setup!.selectAgent(a)
             settle()
