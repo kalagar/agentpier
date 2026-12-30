@@ -25,7 +25,8 @@ Both agents and several accounts of each, in one native window.
 ## Capabilities and Constraints
 - Exists today: agent chat, terminals, a side panel, and a launcher for project, account, model, effort and first prompt.
 - In scope, not all built: suggested replies, past-session history, and project folders with several tabs. A main tab is a chat; terminals open in the side panel of their chat.
-- Never: platforms other than the Mac, or users other than the owner.
+- Version 1 is Mac only. Version 2 is a terminal app for macOS, Linux and Windows; version 3 is an Electron app. The Mac app is kept until version 3.
+- Never: users other than the owner.
 - Never store prompt text in preferences.
 - The launcher must not write to agent settings. Never touch logins, tokens, Keychain items or `.claude.json`.
 - In views, colours come from `Theme` in `composer/Sources/AgentPier/DesignSystem/Theme.swift`; no raw hex values.

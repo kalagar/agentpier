@@ -1,0 +1,54 @@
+# Epics in build order. `id` is permanent. DRAFT: the split is not approved yet.
+
+[[epic]]
+id = 1
+slug = "epic-runs-in-any-terminal"
+title = "Runs in any terminal"
+description = "One command installs AgentPier on macOS, Linux and Windows, and a Claude chat with approvals works there in the Stitch look."
+covers = ["CAP-1"]
+okrs = ["OKR-1", "OKR-2"]
+
+[[epic]]
+id = 2
+slug = "epic-codex-and-accounts"
+title = "Codex and several accounts"
+description = "Codex works as fully as Claude, and each chat runs under the account that it shows."
+covers = ["CAP-2"]
+okrs = ["OKR-1", "OKR-2"]
+after = [{ epic = 1, needs = "the chat screen and the shared core" }]
+
+[[epic]]
+id = 3
+slug = "epic-projects-and-past-chats"
+title = "Projects and past chats"
+description = "The left panel lists projects and their chats, and every chat can be resumed after a close."
+covers = ["CAP-3"]
+okrs = ["OKR-1"]
+after = [{ epic = 2, needs = "chats of both agents and their accounts" }]
+
+[[epic]]
+id = 4
+slug = "epic-changes-and-shell"
+title = "Changes and shell"
+description = "The right panel shows the changes of the open chat and a working shell in its folder."
+covers = ["CAP-4"]
+okrs = ["OKR-1"]
+after = [{ epic = 1, needs = "the three-panel screen" }]
+
+[[epic]]
+id = 5
+slug = "epic-commands-and-writing"
+title = "Commands and writing"
+description = "A command palette finds every action, and the message box accepts files, skills and earlier prompts."
+covers = ["CAP-5"]
+okrs = ["OKR-1"]
+after = [{ epic = 2, needs = "the skills and commands of both agents" }]
+
+[[epic]]
+id = 6
+slug = "epic-settings-and-usage"
+title = "Settings and usage"
+description = "Settings show each account, its usage and its sign-in state, and change how AgentPier looks and behaves."
+covers = ["CAP-6"]
+okrs = ["OKR-1"]
+after = [{ epic = 2, needs = "the accounts" }]
