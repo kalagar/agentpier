@@ -410,6 +410,10 @@ private struct MicButton: View {
     @Bindable var model: ComposerModel
 
     var body: some View {
+        MicSlot { idle }
+    }
+
+    private var idle: some View {
         Button { model.toggleDictation() } label: {
             Image(systemName: "mic")
                 .font(Theme.font(Theme.isTerminal ? 14 : 17))

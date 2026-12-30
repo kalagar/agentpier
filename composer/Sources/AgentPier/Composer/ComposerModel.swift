@@ -31,9 +31,9 @@ final class ComposerModel {
     var skill: Skill?
     @ObservationIgnored private var attachIssue: String?
 
-    /// Mic: hands off to macOS system dictation (same as Fn-Fn) in the focused prompt.
+    /// Mic: Whisper if a model is chosen, else macOS dictation, in the focused prompt.
     func toggleDictation() {
-        NSApp.sendAction(Selector(("startDictation:")), to: nil, from: nil)
+        Voice.shared.toggle()
     }
 
     // UI state

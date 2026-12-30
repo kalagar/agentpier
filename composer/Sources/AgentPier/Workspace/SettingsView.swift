@@ -11,8 +11,57 @@ struct SettingsView: View {
     /// The account whose colour menu is open.
     @State private var choosing: AgentID?
     @FocusState private var focused: AgentID?
+    @State private var tab = Tab.accounts
+
+    private enum Tab: String, CaseIterable {
+        case accounts = "Accounts", voice = "Voice"
+        var icon: String { self == .accounts ? "person.2" : "mic" }
+    }
 
     var body: some View {
+        VStack(spacing: 0) {
+            tabStrip
+            Hairline(.horizontal)
+            switch tab {
+            case .accounts: accountsPage
+            case .voice: VoiceSettingsView()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Theme.Palette.windowBackground)
+        .zoomedDefaults()
+        .frame(minWidth: 520, minHeight: 320)
+        .onAppear { auth.open() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            auth.refresh()
+        }
+    }
+
+    private var tabStrip: some View {
+        HStack(spacing: Theme.Space.xxs) {
+            ForEach(Tab.allCases, id: \.self) { item in
+                Button {
+                    tab = item
+                    NSApp.keyWindow?.title = item.rawValue
+                } label: {
+                    VStack(spacing: 2.zoomed) {
+                        Image(systemName: item.icon).foregroundStyle(Theme.Palette.focus).accessibilityHidden(true)
+                        Text(item.rawValue).font(Theme.Typeface.sectionLabel)
+                            .foregroundStyle(tab == item ? Theme.Palette.textPrimary : Theme.Palette.textSecondary)
+                    }
+                    .frame(width: 78.zoomed, height: 45.zoomed)
+                    .background(tab == item ? Theme.Palette.selection : .clear,
+                                in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(tab == item ? .isSelected : [])
+            }
+        }
+        .padding(.vertical, Theme.Space.xxs)
+    }
+
+    private var accountsPage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: Theme.Space.sm) {
@@ -74,13 +123,6 @@ struct SettingsView: View {
         .alert(auth.failure?.title ?? "", isPresented: Binding(get: { auth.failure != nil }, set: { if !$0 { auth.failure = nil } })) {
         } message: {
             Text(auth.failure?.reason ?? "")
-        }
-        .background(Theme.Palette.windowBackground)
-        .zoomedDefaults()
-        .frame(minWidth: 520, minHeight: 320)
-        .onAppear { auth.open() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            auth.refresh()
         }
     }
 
