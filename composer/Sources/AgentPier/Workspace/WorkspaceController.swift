@@ -576,7 +576,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         store.restore(pins: saved.pins ?? [])
         let tabs = saved.tabs(with: drafts)
         for tab in tabs {
-            store.add(session(for: tab, in: listed(tab.project), text: unsent[tab.id]?.text ?? "", attachments: unsent[tab.id]?.attachments ?? []))
+            store.add(session(for: tab, in: listed(tab.project), text: unsent[tab.id]?.text ?? "", attachments: unsent[tab.id]?.attachments ?? [],
+                              skills: unsent[tab.id]?.restoredSkills ?? []))
         }
         for front in saved.projects?.compactMap(\.front) ?? [] {
             if let tab = store.sessions.first(where: { $0.id == front }) { store.select(tab) }

@@ -114,13 +114,19 @@ struct SavedDraft: Codable, Equatable {
     var attachments: [Attachment]?
     /// Only for a tab that is reopened in the same run; never written to disk.
     var skills: [Skill] = []
-    private enum CodingKeys: CodingKey { case tab, text, attachments }
+    /// Their names are written, so that a relaunch still holds the message.
+    var skillNames: [String]?
+    private enum CodingKeys: CodingKey { case tab, text, attachments, skillNames }
+
+    /// After a relaunch, without paths: each must be chosen again.
+    var restoredSkills: [Skill] { skills.isEmpty ? (skillNames ?? []).map { Skill(name: $0, path: "") } : skills }
 
     init(tab: SavedTab, text: String, attachments: [Attachment] = [], skills: [Skill] = []) {
         self.tab = tab
         self.text = text
         self.attachments = attachments.isEmpty ? nil : attachments
         self.skills = skills
+        skillNames = skills.isEmpty ? nil : skills.map(\.name)
     }
 }
 

@@ -283,7 +283,12 @@ final class ClaudeChat: AgentChat, McpLine {
     private func takeBackRefused(_ result: String) {
         guard let name = Self.refusedCommand(in: result) else { return }
         if items.last?.text != result { notice(result) }
-        if Self.terminalOnly.contains(name) { notice(Self.terminalHint(name)) }
+        if Self.terminalOnly.contains(name) {
+            notice(Self.terminalHint(name))
+        } else if SuggestionCatalog.known(agent: agent, directory: directory, inLauncher: false)?.contains(where: { $0.name == "/" + name }) == true {
+            // Listed for the folder, but not in the session that is running.
+            notice("/\(name) may need a new chat. This one stays open.")
+        }
         giveBack { !$0.queued && Self.commandName(in: $0.draft.text) == name }
     }
 

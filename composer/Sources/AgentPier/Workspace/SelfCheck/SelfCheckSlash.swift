@@ -132,5 +132,13 @@ extension SessionHistory {
         wait { sent().count == 2 && !tab.busy }
         precondition(sent() as! [String] == ["hello", "bye"])
         tab.stop()
+
+        // A listed command that the running session refuses may need a new chat.
+        let stale = "/team:review isn't available in this environment."
+        answer([begin, reply(stale), result(stale)])
+        tab = start("/team:review")
+        wait { !tab.busy }
+        precondition(said(tab).last == "/team:review may need a new chat. This one stays open." && !tab.chat.ended)
+        tab.stop()
     }
 }
