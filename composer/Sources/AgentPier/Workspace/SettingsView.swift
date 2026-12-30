@@ -12,6 +12,7 @@ struct SettingsView: View {
     @State private var choosing: AgentID?
     @FocusState private var focused: AgentID?
     @State private var tab = Tab.accounts
+    @State private var adding = false
 
     private enum Tab: String, CaseIterable {
         case accounts = "Accounts", voice = "Voice"
@@ -70,6 +71,12 @@ struct SettingsView: View {
                         .foregroundStyle(Theme.Palette.textSecondary)
                     Spacer(minLength: 0)
                     if auth.checking || auth.readingUsage { ProgressView().controlSize(.small).zoomedControl() }
+                    Button { adding = true } label: {
+                        HStack(spacing: 6.zoomed) { Image(systemName: "plus").accessibilityHidden(true); Text("Add Account") }
+                    }
+                    .buttonStyle(AccountButtonStyle(agent: .fallback, secondary: true, height: 32))
+                    .disabled(AgentID.allCases.count >= AccountRegistry.limit)
+                    .help(AgentID.allCases.count >= AccountRegistry.limit ? "AgentPier shows at most \(AccountRegistry.limit) accounts." : "")
                     Button { auth.refresh(usage: true) } label: {
                         HStack(spacing: 6.zoomed) { Image(systemName: "arrow.clockwise").accessibilityHidden(true); Text("Refresh") }
                     }
@@ -104,6 +111,12 @@ struct SettingsView: View {
             }
             .padding(.horizontal, Theme.Space.xl)
             .padding(.vertical, Theme.Space.lg)
+        }
+        .sheet(isPresented: $adding) {
+            AddAccountSheet { agent in
+                auth.refresh()
+                onSignIn(agent)
+            }
         }
         .overlayPreferenceValue(ColourAnchorKey.self) { anchor in
             GeometryReader { geo in

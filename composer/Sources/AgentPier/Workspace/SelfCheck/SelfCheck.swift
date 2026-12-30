@@ -21,6 +21,7 @@ extension SessionHistory {
             try? FileManager.default.removeItem(
                 at: PreferencesStore.fileURL.deletingLastPathComponent())
         }
+        checkAddedAccount()
         // Controls move to a new line before one is cut; the last stays at the right edge.
         let controls = [
             CGSize(width: 100, height: 34), CGSize(width: 80, height: 34),

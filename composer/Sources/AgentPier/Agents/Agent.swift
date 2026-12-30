@@ -1,4 +1,5 @@
 import SwiftUI
+import os
 
 enum ProviderKind: String, Codable, Sendable {
     case claude, codex, copilot
@@ -42,8 +43,15 @@ enum AccountRegistry {
     static let configURL = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent(".config/cmux-kit/accounts.json")
 
-    /// Changed only by the self-check.
-    nonisolated(unsafe) static var accounts: [AccountConfig] = {
+    /// Settings adds to it while other threads read, hence the lock.
+    static var accounts: [AccountConfig] {
+        get { list.withLock { $0 } }
+        set { list.withLock { $0 = newValue } }
+    }
+
+    private static let list = OSAllocatedUnfairLock(initialState: saved())
+
+    private static func saved() -> [AccountConfig] {
         struct File: Codable { var accounts: [AccountConfig] }
         if let data = try? Data(contentsOf: configURL),
            let file = try? JSONDecoder().decode(File.self, from: data) {
@@ -51,12 +59,97 @@ enum AccountRegistry {
             if !valid.isEmpty { return valid }
         }
         return builtIn
-    }()
+    }
+
+    /// What `config/presets.json` gives the built-in accounts for the cmux
+    /// toolbar. A file that `add` creates must not lose it.
+    private static let toolbarFields: [String: [String: String]] = [
+        "claude-personal": ["badge": "Personal", "badgeBackground": "#3E2F2E",
+                            "iconBackground": "#3a2c2e", "shortcut": "cmd+opt+1"],
+        "claude-work": ["badge": "Work", "badgeBackground": "#38314A",
+                        "iconBackground": "#352f48", "shortcut": "cmd+opt+2"],
+        "codex": ["badge": "Codex", "iconStroke": "#3d3f53", "iconFill": "#e6e6f0",
+                  "iconBackground": "#292a3b", "shortcut": "cmd+opt+ctrl+x"],
+    ]
+
+    /// Where an account added in Settings would go: an id and a config folder
+    /// that no account has, also not one that a saved tab still names, and that
+    /// is not there yet: it could hold an old sign-in or another tool's files.
+    static func proposal(_ provider: ProviderKind, name: String, listed: [AccountConfig] = [],
+                         exists: (String) -> Bool = { FileManager.default.fileExists(atPath: ($0 as NSString).expandingTildeInPath) })
+        -> (id: String, home: String) {
+        let prefix = provider == .claude ? "claude" : "codex"
+        var slug = name.lowercased().split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }.joined(separator: "-")
+        if slug != prefix, !slug.hasPrefix(prefix + "-") { slug = slug.isEmpty ? prefix : "\(prefix)-\(slug)" }
+        let all = accounts + remembered + builtIn + listed
+        // Never the CLI's own folder. The Mac's file system ignores case.
+        let folders = Set((["~/.claude", "~/.codex"] + all.compactMap(\.home)).map(folder))
+        var id = slug, number = 1
+        while id == prefix || all.contains(where: { $0.id == id }) || folders.contains(folder("~/.\(id)")) || exists("~/.\(id)") {
+            number += 1
+            id = "\(slug)-\(number)"
+        }
+        return (id, "~/.\(id)")
+    }
+
+    private static func folder(_ home: String) -> String {
+        var path = home.hasPrefix("$HOME/") ? "~" + home.dropFirst(5) : home
+        path = (path as NSString).expandingTildeInPath
+        return URL(fileURLWithPath: path).standardizedFileURL.path.lowercased()
+    }
+
+    /// Appends an account to the installer's file and to the running app. The
+    /// other entries keep all their fields. A damaged file is left as it is.
+    static func add(_ provider: ProviderKind, name: String, descriptor: String,
+                    to url: URL = configURL,
+                    exists: ((String) -> Bool)? = nil) throws -> AgentID {
+        func object(_ account: AccountConfig) throws -> Any {
+            try JSONSerialization.jsonObject(with: JSONEncoder().encode(account))
+        }
+        var file: [String: Any] = [:]
+        if FileManager.default.fileExists(atPath: url.path) {
+            guard let read = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any],
+                  read["accounts"] is [Any] else {
+                throw ProcessError.failed("\(url.path) has no account list. It was not changed.")
+            }
+            file = read
+        }
+        var entries = file["accounts"] as? [Any] ?? []
+        // Without a list of its own the app shows the built-in accounts: keep them.
+        if entries.isEmpty {
+            entries = try builtIn.map { account in
+                var fields = try object(account) as? [String: Any] ?? [:]
+                fields.merge(toolbarFields[account.id] ?? [:]) { old, _ in old }
+                return fields
+            }
+        }
+        // The file can differ from the running list, after a reinstall or a hand
+        // edit. An entry that the next launch cannot read would take ours with it.
+        let listed = try JSONDecoder().decode([AccountConfig].self, from: JSONSerialization.data(withJSONObject: entries))
+        guard listed.count < limit else {
+            throw ProcessError.failed("\(url.path) already lists \(limit) accounts.")
+        }
+        let (id, home) = exists.map { proposal(provider, name: name, listed: listed, exists: $0) }
+            ?? proposal(provider, name: name, listed: listed)
+        var entry = AccountConfig(id: id, provider: provider, label: name, title: name, home: home)
+        if !descriptor.isEmpty { entry.descriptor = descriptor }
+        entries.append(try object(entry))
+        file["accounts"] = entries
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: file, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+            .write(to: url, options: .atomic)
+        let added = entry
+        list.withLock { $0.append(added) }
+        return AgentID(rawValue: id)
+    }
+
+    /// As many as have a ⌘ digit, and as `usable` keeps.
+    static let limit = 9
 
     /// Copilot uses the CLI's single local sign-in and has no cmux entry.
     static func usable(_ accounts: [AccountConfig]) -> [AccountConfig] {
         var seen: Set = ["", AgentID.copilot.rawValue]
-        return Array(accounts.filter { $0.provider != .copilot && seen.insert($0.id).inserted }.prefix(9))
+        return Array(accounts.filter { $0.provider != .copilot && seen.insert($0.id).inserted }.prefix(limit))
     }
 
     /// Accounts of saved tabs. Used only to name one that is no longer

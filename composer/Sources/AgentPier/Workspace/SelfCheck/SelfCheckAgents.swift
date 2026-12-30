@@ -281,3 +281,45 @@ extension SessionHistory {
     }
 
 }
+
+extension SessionHistory {
+
+    /// An account added in Settings: the other entries keep their fields, its id
+    /// and folder are its own, and a damaged file is not written.
+    static func checkAddedAccount() {
+        let none: (String) -> Bool = { _ in false }
+        let saved = AccountRegistry.accounts
+        defer { AccountRegistry.accounts = saved }
+        AccountRegistry.accounts = AccountRegistry.builtIn
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("accounts.json")
+        func entries() -> [[String: Any]] {
+            let object = try! JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: Any]
+            return object["accounts"] as! [[String: Any]]
+        }
+        // No file yet: the built-in accounts stay.
+        let first = try! AccountRegistry.add(.codex, name: "Codex Work", descriptor: "", to: file, exists: none)
+        precondition(first.rawValue == "codex-work" && first.config.home == "~/.codex-work")
+        precondition(entries().map { $0["id"] as! String } == ["claude-personal", "claude-work", "codex", "codex-work"])
+        precondition(AgentID.allCases.last == first)
+        // Taken names, the CLI's own folder and a name without Latin letters.
+        precondition(AccountRegistry.proposal(.claude, name: "Work", exists: none) == ("claude-work-2", "~/.claude-work-2"))
+        precondition(AccountRegistry.proposal(.claude, name: "Claude", exists: none).id == "claude-2")
+        precondition(AccountRegistry.proposal(.codex, name: "کار", exists: none).home == "~/.codex-2")
+        precondition(AccountRegistry.proposal(.claude, name: "../Acme x", exists: none).home == "~/.claude-acme-x")
+        precondition(AccountRegistry.proposal(.codex, name: "Old", exists: { $0 == "~/.codex-old" }).id == "codex-old-2")
+        precondition(entries()[2]["iconStroke"] as? String == "#3d3f53")
+        // An entry that the next launch cannot read stops the add.
+        try! Data(#"{"accounts":[{"id":"a"}]}"#.utf8).write(to: file)
+        precondition((try? AccountRegistry.add(.claude, name: "Acme", descriptor: "", to: file, exists: none)) == nil)
+        // Fields that only the installer knows are kept.
+        try! Data(#"{"accounts":[{"id":"a","provider":"claude","badge":"B"}]}"#.utf8).write(to: file)
+        _ = try! AccountRegistry.add(.claude, name: "Acme", descriptor: "Client", to: file, exists: none)
+        precondition(entries().count == 2 && entries()[0]["badge"] as? String == "B")
+        precondition(entries()[1]["descriptor"] as? String == "Client")
+        try! Data("not json".utf8).write(to: file)
+        precondition((try? AccountRegistry.add(.claude, name: "Other", descriptor: "", to: file, exists: none)) == nil)
+        precondition(try! Data(contentsOf: file) == Data("not json".utf8))
+    }
+}
