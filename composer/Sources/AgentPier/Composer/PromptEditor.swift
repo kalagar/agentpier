@@ -53,6 +53,9 @@ struct PromptEditor: NSViewRepresentable {
         textView.isAutomaticQuoteSubstitutionEnabled = false
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isAutomaticTextReplacementEnabled = false
+        // Typos get a red line and suggestions on right-click; the text is never changed on its own.
+        textView.isContinuousSpellCheckingEnabled = true
+        textView.isAutomaticSpellingCorrectionEnabled = false
         textView.textColor = NSColor(Theme.Palette.textPrimary)
         textView.insertionPointColor = accent
         textView.drawsBackground = false
