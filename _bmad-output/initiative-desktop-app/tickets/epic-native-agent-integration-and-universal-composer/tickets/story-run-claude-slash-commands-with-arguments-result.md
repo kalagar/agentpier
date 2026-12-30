@@ -1,7 +1,7 @@
 ---
 title: "Run Claude slash commands with arguments"
 ticket: 2
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "2b8658596168e2c727b3fffd5df63e94ece9c89a"
