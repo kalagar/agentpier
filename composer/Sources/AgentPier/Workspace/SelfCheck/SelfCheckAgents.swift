@@ -116,7 +116,7 @@ extension SessionHistory {
         /// Starts a chat on a stub, sends two messages and waits for the end.
         func claude(_ script: String) -> (failure: ResumeFailure?, items: [ChatItem]) {
             stub("claude", script)
-            let chat = ClaudeChat(
+            let chat = try! ClaudeChat(
                 agent: AgentID(rawValue: "claude-personal"), directory: folder.path, arguments: [],
                 prompt: "first", tab: tab, resuming: "c1")
             var failure: ResumeFailure?
@@ -163,6 +163,7 @@ extension SessionHistory {
         wait { recorded().isEmpty }
         checkSkills(
             in: folder, stub: { stub("codex", $0) }, wait: wait, running: { !recorded().isEmpty })
+        checkSlashCommands(in: folder, stub: { stub("claude", $0) }, wait: wait)
     }
 
     /// Claude's suggested next message, from the process to the chat field.
@@ -185,7 +186,7 @@ extension SessionHistory {
                             + lines.map { "echo '\($0)'" }.joined(separator: "\n")
                     }.joined(separator: "\n") + "\n" + last)
             let chat = DeferredChat(project: project) {
-                ClaudeChat(
+                try ClaudeChat(
                     agent: agent, directory: folder.path, arguments: [], prompt: $0, tab: UUID())
             }
             let session = Session(

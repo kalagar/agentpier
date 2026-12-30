@@ -98,6 +98,11 @@ extension ApprovalRequest {
     }
 }
 
+/// Why a chat did not start.
+private struct Refused: LocalizedError {
+    var errorDescription: String?
+}
+
 /// Drives one `claude -p` process over stream-json, replacing the terminal UI.
 @MainActor
 @Observable
@@ -126,8 +131,8 @@ final class ClaudeChat: AgentChat, McpLine {
     @ObservationIgnored var onReturned: ((_ drafts: [Draft], _ accepted: Bool) -> Void)?
     @ObservationIgnored var onSuggestion: ((String?) -> Void)?
 
-    /// A message with attachments that Claude has not begun to answer. Text alone
-    /// needs no such care: Claude takes it, or ends.
+    /// A message with attachments or a command that Claude has not begun to
+    /// answer. Other text needs no such care: Claude takes it, or ends.
     private struct InFlight {
         /// Of its `ChatItem`.
         let id: UUID
@@ -150,6 +155,8 @@ final class ClaudeChat: AgentChat, McpLine {
     @ObservationIgnored private var queued = false
     @ObservationIgnored private var streamedMessages = Set<String>()
     @ObservationIgnored private let resuming: Bool
+    @ObservationIgnored private let agent: AgentID
+    @ObservationIgnored private let directory: String
     /// The agent's words when it could not resume the conversation.
     @ObservationIgnored private var resumeError: String?
     /// Output and errors; the reason for an end can be in either.
@@ -157,7 +164,11 @@ final class ClaudeChat: AgentChat, McpLine {
     @ObservationIgnored private var outputClosed = false
 
     init(agent: AgentID, directory: String, arguments: [String], permission: PermissionMode = .manual,
-         prompt: Draft, tab: UUID, resuming id: String? = nil) {
+         prompt: Draft, tab: UUID, resuming id: String? = nil) throws {
+        // Before a process starts, so that the message stays where it was typed.
+        if let hint = Self.unsendable(prompt.text, agent: agent, directory: directory) { throw Refused(errorDescription: hint) }
+        self.agent = agent
+        self.directory = directory
         self.permission = permission
         sessionID = id
         resuming = id != nil
@@ -222,9 +233,13 @@ final class ClaudeChat: AgentChat, McpLine {
     @discardableResult
     func send(_ draft: Draft) -> Bool {
         guard !draft.isEmpty, !ended, !outputClosed else { return false }
+        if let hint = Self.unsendable(draft.text, agent: agent, directory: directory) {
+            notice(hint)
+            return false
+        }
         let item = ChatItem(kind: .user, text: draft.text.trimmingCharacters(in: .whitespacesAndNewlines), attachments: draft.attachments.map(\.name))
         items.append(item)
-        if !draft.attachments.isEmpty { inFlight.append(InFlight(id: item.id, draft: draft, queued: turn.busy)) }
+        if !draft.attachments.isEmpty || Self.commandName(in: draft.text) != nil { inFlight.append(InFlight(id: item.id, draft: draft, queued: turn.busy)) }
         queued = turn.busy
         turn.busy = true
         let text = draft.message, images = draft.images
@@ -262,6 +277,14 @@ final class ClaudeChat: AgentChat, McpLine {
         inFlight.removeAll(where: which)
         items.removeAll { item in back.contains { $0.id == item.id } }
         onReturned?(back.map(\.draft), answered)
+    }
+
+    /// Claude answered a command itself, to say that it cannot run it here.
+    private func takeBackRefused(_ result: String) {
+        guard let name = Self.refusedCommand(in: result) else { return }
+        if items.last?.text != result { notice(result) }
+        if Self.terminalOnly.contains(name) { notice(Self.terminalHint(name)) }
+        giveBack { !$0.queued && Self.commandName(in: $0.draft.text) == name }
     }
 
     /// The turn ended. A message sent meanwhile opens the next turn at once, or
@@ -513,7 +536,10 @@ final class ClaudeChat: AgentChat, McpLine {
             sessionID = message["session_id"] as? String ?? sessionID
             opened = true
             if !turn.busy { queued = false }
-            for index in inFlight.indices { inFlight[index].queued = false }
+            // A later command gets a turn of its own.
+            for index in inFlight.indices where index == 0 || Self.commandName(in: inFlight[index].draft.text) == nil {
+                inFlight[index].queued = false
+            }
             onSuggestion?(nil)
             turn.busy = true // Opens every turn; a queued one follows a `result` at once.
 
@@ -588,6 +614,8 @@ final class ClaudeChat: AgentChat, McpLine {
                 resumeError = reason // The process ends now; `finish` reports it.
                 return
             }
+            // No model ran, so this is Claude's own answer.
+            if !failed, message["num_turns"] as? Int == 0, let result = message["result"] as? String { takeBackRefused(result) }
             settleInFlight(failed: failed)
             items.stopTools()
             if !failed, !turn.stopped { items.addTime(milliseconds: message["duration_ms"] as? Int) }

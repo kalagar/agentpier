@@ -240,7 +240,7 @@ extension SessionHistory {
             try? FileManager.default.removeItem(at: log)
             stub("while IFS= read -r line; do printf '%s\\n' \"$line\" >> '\(log.path)'; case $line in *'\"role\":\"user\"'*)\n"
                  + lines.map { "echo '\($0)'" }.joined(separator: "\n") + "\n;; esac; done")
-            let chat = DeferredChat(project: project) { ClaudeChat(agent: agent, directory: folder.path, arguments: [], prompt: $0, tab: UUID()) }
+            let chat = DeferredChat(project: project) { try ClaudeChat(agent: agent, directory: folder.path, arguments: [], prompt: $0, tab: UUID()) }
             let session = Session(id: UUID(), agent: agent, project: project, preference: LaunchPreference(), chat: chat)
             precondition(chat.send(draft))
             return session
@@ -273,7 +273,7 @@ extension SessionHistory {
         // Sent while Claude works, and taken into that turn: nothing opens another. It fails with the turn.
         for failed in [false, true] {
             stub("read -r _; read -r _; echo '\(begin)'; read -r _; echo '{\"type\":\"result\",\"is_error\":\(failed),\"result\":\"bad image\"}'; cat >/dev/null")
-            let chat = DeferredChat(project: project) { ClaudeChat(agent: agent, directory: folder.path, arguments: [], prompt: $0, tab: UUID()) }
+            let chat = DeferredChat(project: project) { try ClaudeChat(agent: agent, directory: folder.path, arguments: [], prompt: $0, tab: UUID()) }
             tab = Session(id: UUID(), agent: agent, project: project, preference: LaunchPreference(), chat: chat)
             precondition(chat.send("one"))
             wait { chat.sessionID != nil }
@@ -288,14 +288,14 @@ extension SessionHistory {
         // Without the program, a new tab is a new chat again, and a restored one can try again.
         stub("echo 'command not found: claude' >&2; exit 127")
         let setup = ComposerModel(agent: agent, project: project)
-        var chat = DeferredChat(project: project) { ClaudeChat(agent: agent, directory: folder.path, arguments: [], prompt: $0, tab: UUID()) }
+        var chat = DeferredChat(project: project) { try ClaudeChat(agent: agent, directory: folder.path, arguments: [], prompt: $0, tab: UUID()) }
         tab = Session(id: UUID(), setup: setup, project: project, chat: chat)
         try! chat.start(draft)
         tab.chatDraft = "typed since"
         wait { !chat.started }
         precondition(tab.chatDraft.isEmpty && setup.errorMessage == "command not found: claude" && setup.prompt == "look\n\ntyped since" && setup.attachments == [image, file] && tab.isNew && tab.hasDraft)
         chat = DeferredChat(restoring: "c1", agent: agent, project: project) {
-            ClaudeChat(agent: agent, directory: folder.path, arguments: [], prompt: $0, tab: UUID(), resuming: "c1")
+            try ClaudeChat(agent: agent, directory: folder.path, arguments: [], prompt: $0, tab: UUID(), resuming: "c1")
         }
         chat.restored(Loaded())
         tab = Session(id: UUID(), agent: agent, project: project, preference: LaunchPreference(), chat: chat)
@@ -304,7 +304,7 @@ extension SessionHistory {
         precondition(!chat.ended && tab.chatDraft == "look" && tab.chatAttachments == [image, file] && chat.items.last!.text == "command not found: claude")
         // The process does not start at all.
         chat = DeferredChat(restoring: "c1", agent: agent, project: project) {
-            ClaudeChat(agent: agent, directory: "/nonexistent", arguments: [], prompt: $0, tab: UUID(), resuming: "c1")
+            try ClaudeChat(agent: agent, directory: "/nonexistent", arguments: [], prompt: $0, tab: UUID(), resuming: "c1")
         }
         chat.restored(Loaded())
         tab = Session(id: UUID(), agent: agent, project: project, preference: LaunchPreference(), chat: chat)

@@ -265,7 +265,7 @@ extension SessionHistory {
             let messages = turn + [last].compactMap { $0 }
             play([["type": "system", "subtype": "init", "session_id": "s"]] + messages + [["type": "result", "is_error": !time, "duration_ms": 72_000, "result": "end"]])
             stub("claude", "cat '\(feed.path)'; cat > /dev/null")
-            let chat = ClaudeChat(agent: AgentID(rawValue: "claude-personal"), directory: folder.path, arguments: [], prompt: "go", tab: UUID())
+            let chat = try! ClaudeChat(agent: AgentID(rawValue: "claude-personal"), directory: folder.path, arguments: [], prompt: "go", tab: UUID())
             wait { !chat.busy }
             let live = shown(chat.items), expected = rows + ["sleep 60 \(state)"]
             precondition(live == ["go"] + expected + [time ? "Finished in 1m 12s" : "end"], "\(live)")

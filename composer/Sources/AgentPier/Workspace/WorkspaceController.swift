@@ -449,7 +449,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             if isBlocked { throw SetupError(message: Self.blockedText) }
             guard let setup else { throw SetupError(message: "This tab was closed") }
             if let issue = setup.blockingIssue { throw SetupError(message: issue) }
-            return Self.startChat(setup.agent, project, LaunchPreference(model: setup.model, effort: setup.effort),
+            return try Self.startChat(setup.agent, project, LaunchPreference(model: setup.model, effort: setup.effort),
                                   setup.permission, prompt, tab: id)
         }
         setup.onUsage = { [weak self] in self?.showUsage(of: $0) }
@@ -481,7 +481,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
 
     private static func startChat(_ agent: AgentID, _ project: Project, _ preference: LaunchPreference,
                                   _ permission: PermissionMode?,
-                                  _ prompt: Draft, tab: UUID, resuming id: String? = nil) -> any AgentChat {
+                                  _ prompt: Draft, tab: UUID, resuming id: String? = nil) throws -> any AgentChat {
         if agent.provider == .copilot {
             return CopilotChat(directory: project.path, model: preference.model, effort: preference.effort,
                                permission: permission ?? .manual, prompt: prompt, tab: tab, resuming: id)
@@ -492,7 +492,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         }
         let arguments = Providers.provider(for: agent.provider)
             .launchArguments(model: preference.model, effort: preference.effort)
-        return ClaudeChat(agent: agent, directory: project.path, arguments: arguments, permission: permission ?? .manual,
+        return try ClaudeChat(agent: agent, directory: project.path, arguments: arguments, permission: permission ?? .manual,
                           prompt: prompt, tab: tab, resuming: id)
     }
 
@@ -533,7 +533,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             if agent.provider == .copilot, !prompt.attachments.isEmpty || prompt.skill != nil {
                 throw SetupError(message: "Copilot chats support text messages.")
             }
-            return Self.startChat(agent, project, preference, restored?.permission, prompt, tab: tab.id, resuming: conversation)
+            return try Self.startChat(agent, project, preference, restored?.permission, prompt, tab: tab.id, resuming: conversation)
         }
         restored = chat
         let session = Session(id: tab.id, agent: agent, project: project, preference: preference, chat: chat)

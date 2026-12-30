@@ -222,7 +222,7 @@ extension SessionHistory {
               *'"type":"user"'*) echo '{"type":"system","subtype":"init","session_id":"c9"}'; echo '{"type":"assistant","message":{"content":[{"type":"text","text":"at work"}]}}';;
         """#)
         let chat = DeferredChat(project: project) {
-            ClaudeChat(agent: work, directory: project.path, arguments: [], prompt: $0, tab: UUID())
+            try ClaudeChat(agent: work, directory: project.path, arguments: [], prompt: $0, tab: UUID())
         }
         let session = Session(id: UUID(), agent: work, project: project, preference: LaunchPreference(), chat: chat)
         precondition(chat.send("first"))

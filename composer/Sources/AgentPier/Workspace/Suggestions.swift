@@ -27,6 +27,9 @@ enum SuggestionCatalog {
     /// The accounts and folders whose last question got no answer.
     private static var failures: Set<String> = []
 
+    /// For the self-check.
+    static func forget() { cache = [:] }
+
     static func failed(agent: AgentID, directory: String, inLauncher: Bool) -> Bool {
         failures.contains(key(agent, directory, inLauncher))
     }

@@ -56,7 +56,7 @@ extension SessionHistory {
         DaysLog.fileURL = folder.appendingPathComponent("days.txt")
         defer { DaysLog.fileURL = days }
         func claude(_ mode: PermissionMode, _ draft: Draft) -> ClaudeChat {
-            ClaudeChat(agent: agent, directory: folder.path, arguments: [], permission: mode, prompt: draft, tab: UUID())
+            try! ClaudeChat(agent: agent, directory: folder.path, arguments: [], permission: mode, prompt: draft, tab: UUID())
         }
 
         // Starts in the chosen mode, and can go to Bypass permissions later.
