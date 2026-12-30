@@ -1,0 +1,1 @@
+- (dynamic) Story 9.3 (several Codex skills in one draft), three open points: reopened list, removed-then-returned name, merged unsent messages. Sally wants the attached skill visible; Mary doubts retyping or pasting should reattach; Amelia backs the simplest build. User has not decided.
