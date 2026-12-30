@@ -53,7 +53,7 @@ Press **⌘T** to open a terminal beside the chat. Run your project's test comma
 
 ![A test run in a terminal beside the chat](docs/screenshots/terminal.png)
 
-The side panel also holds the changes, a side chat, a browser and your MCP servers.
+The side panel also holds the changes, a side chat, a browser and your MCP servers. Commands, searches and other tool calls stay out of the chat: **Background Tasks** in the side panel lists them, and a button at the end of the chat opens that list while the agent works.
 
 ## Voice input
 

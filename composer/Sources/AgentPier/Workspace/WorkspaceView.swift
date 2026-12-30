@@ -18,6 +18,7 @@ struct WorkspaceView: View {
     var onUsage: (AgentID) -> Void = { _ in }
     var onSignIn: (AgentID) -> Void = { _ in }
     var onMcp: () -> Void = {}
+    var onTasks: () -> Void = {}
     /// Only the chat's own minimum limits the columns. AppKit crashes with infinity.
     private static let anyWidth: CGFloat = 10_000
     @FocusState private var focusedPast: String?
@@ -389,7 +390,7 @@ struct WorkspaceView: View {
                                  draft: Bindable(session).chatDraft, attachments: Bindable(session).chatAttachments,
                                  skill: Bindable(session).chatSkill, suggestion: Bindable(session).suggestion,
                                  recalled: session.recalled != nil, onArrow: session.recall, onAttach: session.attach,
-                                 onNewChat: { onNewChat(session) }, onUsage: { onUsage(session.agent) }, onMcp: onMcp,
+                                 onNewChat: { onNewChat(session) }, onUsage: { onUsage(session.agent) }, onMcp: onMcp, onTasks: onTasks,
                                  onSignIn: { onSignIn(session.agent) })
                     }
                 }

@@ -21,6 +21,7 @@ struct ChatView: View {
     /// Shows the account's usage, instead of sending `/usage`.
     var onUsage: () -> Void = {}
     var onMcp: () -> Void = {}
+    var onTasks: () -> Void = {}
     var onSignIn: () -> Void = {}
     /// Raised to put the cursor in the message box.
     @State private var focusToken = 0
@@ -56,10 +57,14 @@ struct ChatView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
+        let rows = ChatRow.rows(chat.items)
+        // Of the turn that is working now.
+        let turn = chat.busy ? chat.items.lastIndex { $0.kind == .user } ?? 0 : chat.items.endIndex
+        let tasks = ChatRow.rows(Array(chat.items[turn...])).filter(\.isTask)
+        return VStack(spacing: 0) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Theme.isTerminal ? Theme.Space.sm : Theme.Space.md) {
-                    ForEach(ChatRow.rows(chat.items)) { shown in
+                    ForEach(rows.filter { !$0.isTask }) { shown in
                         row(shown)
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(TranscriptPlace.space)) } action: {
                                 place.rows[shown.id] = $0
@@ -77,7 +82,8 @@ struct ChatView: View {
                 .scrollTargetLayout()
                 .padding(.horizontal, Theme.isTerminal ? Theme.Space.md : Theme.Space.lg)
                 .padding(.top, Theme.isTerminal ? Theme.Space.sm : Theme.Space.md)
-                .padding(.bottom, Theme.Space.lg)
+                // Room for the tasks button, so that it does not cover the last row.
+                .padding(.bottom, tasks.isEmpty ? Theme.Space.lg : 48.zoomed)
                 .frame(maxWidth: Theme.isTerminal ? .infinity : 808.zoomed, alignment: .leading)
                 .frame(maxWidth: .infinity)
                 .coordinateSpace(.named(TranscriptPlace.space))
@@ -96,6 +102,9 @@ struct ChatView: View {
             .onReceive(NotificationCenter.default.publisher(for: Zoom.willChange)) { _ in place.hold() }
             .onChange(of: Zoom.shared.percent, keepPlace)
             .onChange(of: Theme.Choice.shared.style, keepPlace)
+            .overlay(alignment: .bottom) {
+                if !tasks.isEmpty { TasksButton(count: tasks.count, running: tasks.count(where: \.running), action: onTasks) }
+            }
 
             VStack(spacing: Theme.Space.xs) {
                 if let request = chat.approvals.first {
@@ -488,6 +497,34 @@ struct ChatView: View {
     }
 }
 
+/// Floats over the end of the chat while its turn has tasks, and opens their list.
+private struct TasksButton: View {
+    let count: Int
+    let running: Int
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Theme.Space.xs) {
+                Image(systemName: SideTab.Kind.tasks.icon).font(Theme.font(12)).accessibilityHidden(true)
+                Text("\(count) background task\(count == 1 ? "" : "s")\(running > 0 ? " · \(running) running" : "")")
+                    .font(Theme.Typeface.caption)
+            }
+            .foregroundStyle(Palette.textPrimary)
+            .padding(.horizontal, 12.zoomed)
+            .frame(height: 28.zoomed)
+            .background(Palette.elevated.opacity(hovered ? 1 : 0.75), in: Capsule())
+            .overlay(Capsule().strokeBorder(Palette.border))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .padding(.bottom, Theme.Space.xs)
+        .onHover { hovered = $0 }
+        .help("Show background tasks in the side panel")
+    }
+}
+
 /// Terminal's "❯" before a message box.
 struct PromptMark: View {
     var body: some View {
@@ -753,7 +790,7 @@ private struct ToolDetail: View {
 }
 
 /// A tool without a card of its own in `ActivityView`, such as a web search.
-private struct ToolCard: View {
+struct ToolCard: View {
     let item: ChatItem
     @State private var open = false
     private var failed: Bool { item.state == .failed || item.state == .stopped }

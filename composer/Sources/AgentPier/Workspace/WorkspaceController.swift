@@ -58,7 +58,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             onSettings: { [weak self] in self?.showSettings() },
             onUsage: { [weak self] in self?.showUsage(of: $0) },
             onSignIn: { [weak self] in self?.signIn($0) },
-            onMcp: { [weak self] in self?.showMcp() }))
+            onMcp: { [weak self] in self?.showMcp() },
+            onTasks: { [weak self] in self?.showTasks() }))
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.setFrameAutosaveName("Workspace")
@@ -301,6 +302,14 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     /// `/mcp`: the chat's MCP tab, the one used last, or a new one.
     func showMcp() {
         guard let chat = store.selected, let tab = chat.lastMcpTab else { return newSideTab(.mcp) }
+        chat.select(tab)
+        panel.shown = true
+        panel.focus(tab)
+    }
+
+    /// The chat's list of background tasks, or a new one.
+    func showTasks() {
+        guard let chat = store.selected, let tab = chat.sideTabs.first(where: { $0.kind == .tasks }) else { return newSideTab(.tasks) }
         chat.select(tab)
         panel.shown = true
         panel.focus(tab)

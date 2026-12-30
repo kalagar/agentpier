@@ -576,6 +576,15 @@ extension ChatItem {
     }
 }
 
+extension ChatRow {
+    /// A tool call other than an edit. It is listed in the side panel, not in the chat.
+    var isTask: Bool {
+        guard items[0].kind == .tool else { return false }
+        if case .edits = items[0].activity { return false }
+        return true
+    }
+}
+
 extension [ChatItem] {
     /// Tools that will get no result any more.
     mutating func stopTools() {

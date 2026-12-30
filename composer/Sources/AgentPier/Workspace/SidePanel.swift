@@ -89,12 +89,13 @@ final class SidePanel {
 final class SideTab: Identifiable {
     /// The types in the order of the menu. The raw value is saved.
     enum Kind: String, CaseIterable {
-        case sideChat, terminal, changes, browser, mcp
+        case sideChat, terminal, tasks, changes, browser, mcp
 
         var title: String {
             switch self {
             case .sideChat: "Side Chat"
             case .terminal: "Terminal"
+            case .tasks: "Background Tasks"
             case .changes: "Changes"
             case .browser: "Browser"
             case .mcp: "MCP Servers"
@@ -104,6 +105,7 @@ final class SideTab: Identifiable {
             switch self {
             case .sideChat: "bubble.left"
             case .terminal: "terminal"
+            case .tasks: "list.bullet.rectangle"
             case .changes: "plus.forwardslash.minus"
             case .browser: "globe"
             case .mcp: "server.rack"
@@ -152,6 +154,7 @@ final class SideTab: Identifiable {
         // Never the question, which must not be saved.
         case .sideChat: number == 1 ? "Side chat" : "Side chat \(number)"
         case .terminal: program ?? Self.shellName
+        case .tasks: "Tasks"
         case .changes: kind.title
         case .browser: page?.name ?? kind.title
         case .mcp: "MCP"
@@ -260,6 +263,8 @@ struct SidePanelView: View {
                         SideTerminal(tab: tab, panel: panel, missing: store.isMissing(tab.project)) {
                             store.folderChecks += 1
                         }
+                    case .tasks:
+                        TasksView(chat: chat.chat, folder: chat.project.path)
                     case .changes:
                         ChangesView(tab: tab, chat: chat, panel: panel)
                     case .browser:
