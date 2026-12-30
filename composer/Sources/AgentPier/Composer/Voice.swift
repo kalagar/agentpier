@@ -143,6 +143,9 @@ final class Voice {
         let task = Task {
             try await WhisperKit(WhisperKitConfig(
                 downloadBase: Self.base, modelFolder: Self.folder(id).path,
+                // The Neural Engine takes minutes to compile the large encoder, and
+                // does it again whenever macOS drops its cache. The GPU takes seconds.
+                computeOptions: ModelComputeOptions(audioEncoderCompute: .cpuAndGPU),
                 verbose: false, load: true, download: false))
         }
         loading = (id, task)
