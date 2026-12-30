@@ -271,6 +271,8 @@ struct SuggestionMenu: View {
         }
         .onChange(of: text) { selectChosen() }
         .onChange(of: visible, initial: true) { _, visible in watchKeys(visible) }
+        // A tab that comes back into the window appears again.
+        .onAppear { watchKeys(visible) }
         .onDisappear { watchKeys(false) }
     }
 

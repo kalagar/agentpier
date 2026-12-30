@@ -85,21 +85,24 @@ extension SessionHistory {
         func editors(in view: NSView) -> [PromptTextView] {
             ((view as? PromptTextView).map { [$0] } ?? []) + view.subviews.flatMap(editors)
         }
-        store.select(sessions[0])
-        settle()
-        store.select(sessions[1])
-        settle()
-        let prompts = editors(in: window.contentView!)
-        precondition(prompts.count == 2, "Both tab editors must stay mounted")
-        let widths = prompts.map { $0.frame.width }
+        /// The message box in the window: only the selected tab's page is in it.
+        func shownEditor(_ index: Int) -> PromptTextView {
+            store.select(sessions[index])
+            settle(0.3)
+            let prompts = editors(in: window.contentView!)
+            precondition(prompts.count == 1, "Only the selected tab's page must be in the window, \(prompts.count)")
+            precondition(window.firstResponder === prompts[0], "A tab that comes into view takes the keyboard")
+            return prompts[0]
+        }
+        window.makeKey()
+        let first = shownEditor(0), second = shownEditor(1)
+        precondition(first !== second && first.window == nil)
+        let width = first.frame.width
         window.setContentSize(NSSize(width: 800, height: 660))
         settle()
-        let resized = prompts.indices.filter { prompts[$0].frame.width != widths[$0] }
-        precondition(resized.count == 1, "Only the visible tab editor should resize")
-        let hidden = 1 - resized[0]
-        store.select(sessions[0])
-        settle(0.2)
-        precondition(prompts[hidden].frame.width != widths[hidden], "A tab must resize when it becomes visible")
+        precondition(first.frame.width == width, "A hidden tab must not be laid out")
+        precondition(shownEditor(0) === first, "A tab must keep its page while hidden")
+        precondition(first.frame.width != width, "A tab must resize when it becomes visible")
     }
 }
 

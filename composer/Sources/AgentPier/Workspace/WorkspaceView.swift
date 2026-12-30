@@ -22,7 +22,6 @@ struct WorkspaceView: View {
     /// Only the chat's own minimum limits the columns. AppKit crashes with infinity.
     private static let anyWidth: CGFloat = 10_000
     @FocusState private var focusedPast: String?
-    @FocusState private var focusedContinue: String?
     @FocusState private var listFocused: Bool
     @State private var columns = NavigationSplitViewVisibility.automatic
     @State private var openInShown = false
@@ -74,7 +73,7 @@ struct WorkspaceView: View {
                                 .padding(.horizontal, Theme.isTerminal ? 0 : 10)
                                 .background(NoSystemSelection()))
                         if project.path == store.selectedPath {
-                            pastList(in: project, compact: true).selectionDisabled()
+                            pastList(in: project).selectionDisabled()
                         }
                     }
                 }
@@ -281,9 +280,9 @@ struct WorkspaceView: View {
         }
     }
 
-    private func pastList(in project: Project, compact: Bool) -> PastList {
-        PastList(past: past, store: store, project: project, compact: compact,
-                 focus: compact ? $focusedPast : $focusedContinue,
+    private func pastList(in project: Project) -> PastList {
+        PastList(past: past, store: store, project: project, compact: true,
+                 focus: $focusedPast,
                  onOpen: { onOpenPast($0, project) }, onShowAll: { onSearch(project) })
     }
 
@@ -378,28 +377,12 @@ struct WorkspaceView: View {
     }
 
     private var tabContent: some View {
-        ChatTabLayout(visible: panel.maximized ? nil : store.selected?.id) {
-            // Every session view stays alive; only the selected one is visible.
-            ForEach(store.sessions) { session in
-                let selected = session.id == store.selected?.id
-                Group {
-                    if let setup = session.setup, !session.locked {
-                        // Not started yet: the composer picks agent, model, effort.
-                        NewSessionView(setup: setup, past: pastList(in: session.project, compact: false))
-                    } else {
-                        ChatView(chat: session.chat, agent: session.agent, choices: session.modelAndEffort, directory: session.project.path,
-                                 draft: Bindable(session).chatDraft, attachments: Bindable(session).chatAttachments,
-                                 skill: Bindable(session).chatSkill, suggestion: Bindable(session).suggestion,
-                                 recalled: session.recalled != nil, onArrow: session.recall, onAttach: session.attach,
-                                 onNewChat: { onNewChat(session) }, onUsage: { onUsage(session.agent) }, onMcp: onMcp, onTasks: onTasks,
-                                 onSignIn: { onSignIn(session.agent) })
-                    }
+        ZStack {
+            // Always there, or the tabs' pages would be lost.
+            TabDeck(ids: store.sessions.map(\.id), selected: panel.maximized ? nil : store.selected?.id) { id in
+                if let session = store.sessions.first(where: { $0.id == id }) {
+                    SessionPage(workspace: self, session: session)
                 }
-                    .opacity(selected ? 1 : 0)
-                    .allowsHitTesting(selected)
-                    .disabled(!selected)
-                    .accessibilityHidden(!selected)
-                    .layoutValue(key: ChatTabID.self, value: session.id)
             }
             if store.selected == nil { emptyState }
         }
@@ -424,49 +407,26 @@ struct WorkspaceView: View {
     }
 }
 
-private struct ChatTabID: LayoutValueKey {
-    static let defaultValue: UUID? = nil
-}
+/// What a tab shows.
+private struct SessionPage: View {
+    let workspace: WorkspaceView
+    let session: Session
+    @FocusState private var focusedContinue: String?
 
-/// Keep hidden tabs mounted at their last size so their transcripts and editors
-/// don't reflow on every step of a window or divider drag.
-private struct ChatTabLayout: Layout {
-    let visible: UUID?
-
-    func makeCache(subviews: Subviews) -> [UUID: CGSize] { [:] }
-
-    func updateCache(_ cache: inout [UUID: CGSize], subviews: Subviews) {
-        let ids = Set(subviews.compactMap { $0[ChatTabID.self] })
-        cache = cache.filter { ids.contains($0.key) }
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout [UUID: CGSize]) -> CGSize {
-        if let width = proposal.width, width.isFinite, let height = proposal.height, height.isFinite {
-            return CGSize(width: width, height: height)
-        }
-        let finite = ProposedViewSize(width: proposal.width.flatMap { $0.isFinite ? $0 : nil },
-                                      height: proposal.height.flatMap { $0.isFinite ? $0 : nil })
-        return subviews.first(where: { $0[ChatTabID.self] == visible })?.sizeThatFits(finite)
-            ?? finite.replacingUnspecifiedDimensions()
-    }
-
-    // The defaults ask every subview, which lays out all the hidden transcripts
-    // again on each tab switch: half a second in long chats.
-    func explicitAlignment(of guide: HorizontalAlignment, in bounds: CGRect, proposal: ProposedViewSize,
-                           subviews: Subviews, cache: inout [UUID: CGSize]) -> CGFloat? { nil }
-    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize,
-                           subviews: Subviews, cache: inout [UUID: CGSize]) -> CGFloat? { nil }
-    func spacing(subviews: Subviews, cache: inout [UUID: CGSize]) -> ViewSpacing { ViewSpacing() }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout [UUID: CGSize]) {
-        for subview in subviews {
-            var size = bounds.size
-            if let id = subview[ChatTabID.self] {
-                if id != visible, let previous = cache[id] { size = previous }
-                cache[id] = size
-            }
-            let center = CGPoint(x: bounds.minX + size.width / 2, y: bounds.minY + size.height / 2)
-            subview.place(at: center, anchor: .center, proposal: ProposedViewSize(size))
+    var body: some View {
+        if let setup = session.setup, !session.locked {
+            // Not started yet: the composer picks agent, model, effort.
+            NewSessionView(setup: setup, past: PastList(
+                past: workspace.past, store: workspace.store, project: session.project, compact: false,
+                focus: $focusedContinue, onOpen: { workspace.onOpenPast($0, session.project) },
+                onShowAll: { workspace.onSearch(session.project) }))
+        } else {
+            ChatView(chat: session.chat, agent: session.agent, choices: session.modelAndEffort, directory: session.project.path,
+                     draft: Bindable(session).chatDraft, attachments: Bindable(session).chatAttachments,
+                     skill: Bindable(session).chatSkill, suggestion: Bindable(session).suggestion,
+                     recalled: session.recalled != nil, onArrow: session.recall, onAttach: session.attach,
+                     onNewChat: { workspace.onNewChat(session) }, onUsage: { workspace.onUsage(session.agent) },
+                     onMcp: workspace.onMcp, onTasks: workspace.onTasks, onSignIn: { workspace.onSignIn(session.agent) })
         }
     }
 }
