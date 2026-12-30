@@ -68,3 +68,4 @@ Mansour asked for this fix, which is outside the story's requirements. A new tab
 ## Hand check
 
 - 2026-12-30: Mansour ran the seven hand checks (skill click, send with skills and files, Cmd+Z, same name, cut and paste, quit and reopen, switched new tab) on a build of main and reported "All passed". This covers the NOT VERIFIED items above.
+- Correction, 2026-12-30: chosen skills are not saved across a quit, only the text is (`SavedDraft.skills`, composer/Sources/AgentPier/Workspace/SavedState.swift). The quit and reopen check as written expected both skills back, so it proves only that no path is saved. "Keep suggestions current across accounts and projects" handles the relaunch.
