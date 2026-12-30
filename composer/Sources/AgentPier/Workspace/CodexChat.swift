@@ -8,7 +8,7 @@ struct ResumeFailure {
     /// The messages that did not reach the conversation.
     var unsent: String
     var attachments: [Attachment] = []
-    var skill: Skill?
+    var skills: [Skill] = []
     /// The conversation took an earlier message from the same chat.
     var acceptedBefore = false
     /// The agent's program did not run at all, so the next message can start it.
@@ -557,7 +557,7 @@ final class CodexChat: AgentChat, McpLine {
         }
         outbox[index].state = .sent
         let input: [[String: Any]] = (text.isEmpty ? [] : [["type": "text", "text": text]])
-            + (message.draft.namedSkill.map { [["type": "skill", "name": $0.name, "path": $0.path]] } ?? [])
+            + message.draft.namedSkills.map { ["type": "skill", "name": $0.name, "path": $0.path] }
             + message.draft.images.map { ["type": "localImage", "path": $0.path] }
         var params: [String: Any] = ["threadId": threadID, "clientUserMessageId": message.id.uuidString, "input": input]
         params["model"] = model
@@ -706,7 +706,7 @@ final class CodexChat: AgentChat, McpLine {
                 turn.stopped = true
                 updateBusy()
                 onResumeFailed?(ResumeFailure(reason: error, unsent: unsent.text, attachments: unsent.attachments,
-                                              skill: unsent.skill, acceptedBefore: accepted))
+                                              skills: unsent.skills, acceptedBefore: accepted))
                 return
             }
             guard let id = (result["thread"] as? [String: Any])?["id"] as? String else {

@@ -10,7 +10,7 @@ struct ChatView: View {
     let directory: String
     @Binding var draft: String
     @Binding var attachments: [Attachment]
-    @Binding var skill: Skill?
+    @Binding var skills: [Skill]
     @Binding var suggestion: String?
     /// The draft is an earlier message, unchanged.
     let recalled: Bool
@@ -122,7 +122,7 @@ struct ChatView: View {
                     .id(request.shownID)
                 }
                 SuggestionMenu(text: $draft, agent: agent, directory: directory, focused: active && !chat.ended && !recalled,
-                               maxHeight: listRoom, link: link, skill: $skill)
+                               maxHeight: listRoom, link: link, skills: $skills)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
                 VStack(spacing: Theme.Space.xs) {
                     inputBar
@@ -482,17 +482,18 @@ struct ChatView: View {
 
     private func send() {
         if Usage.isCommand(draft), attachments.isEmpty, agent.provider != .copilot {
-            draft = ""
+            (draft, skills) = ("", [])
             return onUsage()
         }
         if SuggestionCatalog.isMcpCommand(draft), attachments.isEmpty, agent.provider != .copilot {
-            draft = ""
+            (draft, skills) = ("", [])
             return onMcp()
         }
         // Not taken while the chat loads or cannot run; keep the text for later.
-        if chat.send(Draft(text: draft, attachments: attachments, skill: skill)) {
+        if chat.send(Draft(text: draft, attachments: attachments, skills: skills)) {
             draft = ""
             attachments = []
+            skills = []
         } else if !empty { NSSound.beep() }
     }
 }

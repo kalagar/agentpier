@@ -70,7 +70,7 @@ final class CopilotChat: AgentChat {
 
     func send(_ draft: Draft) -> Bool {
         guard !draft.isEmpty, !ended, !turn.busy else { return false }
-        guard draft.attachments.isEmpty, draft.skill == nil else {
+        guard draft.attachments.isEmpty, draft.skills.isEmpty else {
             items.append(ChatItem(kind: .notice, text: "Send a text message to Copilot."))
             return false
         }

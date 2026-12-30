@@ -9,22 +9,38 @@ extension SessionHistory {
         in root: URL, stub: (String) -> Void, wait: (() -> Bool) -> Void,
         running: @escaping () -> Bool
     ) {
-        // Only the name as a whole word keeps the skill.
+        // Only the name as a whole word counts.
         let review = Skill(name: "review", path: "/p/one/review/SKILL.md")
         precondition(
-            ["$review", "$review ", " \n$review x", "$review\nx", "$review, please", "$review: x", "$review."]
-                .allSatisfy(review.leads))
+            ["$review", "$review ", " \n$review x", "$review\nx", "$review, please", "$review: x", "$review.", "x $review",
+             "($review)", "[$review]", "{$review}", "a\t$review?!", "👍$x 👍 $review 👍"]
+                .allSatisfy(review.isNamed))
         precondition(
             ["", "review", "$", "$revie", "$review-agent", "$review_x x", "$reviews", "$review:x", "$review.md", "$review/x",
-             "$review2", "$reviewé", "$Review", "x $review", "$$review"].allSatisfy { !review.leads($0) })
-        precondition(Skill(name: "plum:water", path: "/p").leads("$plum:water now") && !Skill(name: "plum", path: "/p").leads("$plum:water now"))
-        // Several messages as one: only the first name counts, and only if it was chosen.
-        let plum = Skill(name: "plum:water", path: "/p/plum/SKILL.md")
-        let one = Draft(text: "$review one", skill: review), two = Draft(text: "$plum:water two", skill: plum)
-        precondition(Draft.joined([one, two]) == Draft(text: "$review one\n\n$plum:water two", skill: review))
-        precondition(Draft.joined([two, one]).skill == plum && Draft.joined([]) == "")
-        precondition(Draft.joined(["$review typed", one]).skill == nil && Draft.joined(["first", one]).skill == nil)
-        precondition(Draft.joined([Draft(text: "", attachments: [Attachment(path: "/a")]), one]).skill == review)
+             "$review2", "$reviewé", "$Review", "$$review", "a$review", "x@b.$review", "https://x.dev/$review", "👍$review"]
+                .allSatisfy { !review.isNamed(in: $0) })
+        precondition(Skill(name: "plum:water", path: "/p").isNamed(in: "$plum:water now") && !Skill(name: "plum", path: "/p").isNamed(in: "$plum:water now"))
+        // A later choice of one name replaces the earlier one.
+        let other2 = Skill(name: "review", path: "/p/two/review/SKILL.md"), plum = Skill(name: "plum:water", path: "/p/plum/SKILL.md")
+        precondition([review, plum].choosing(other2) == [plum, other2])
+        // Several messages as one: of one name, the lower message counts.
+        let one = Draft(text: "$review one", skills: [review]), two = Draft(text: "$plum:water two", skills: [plum])
+        precondition(Draft.joined([one, two]) == Draft(text: "$review one\n\n$plum:water two", skills: [review, plum]))
+        let lower = Draft(text: "and $review", skills: [other2])
+        precondition(Draft.joined([one, lower]).skills == [other2] && Draft.joined([lower, one]).skills == [review])
+        // One whose name was removed stays, behind a named one, also in an empty message.
+        precondition(Draft.joined([one, Draft(text: "no name", skills: [other2])]).skills == [review])
+        precondition(Draft.joined([Draft(text: "", skills: [review]), two]).skills == [review, plum])
+        precondition(Draft(text: "$5 a@b.com https://x.dev/$build $build").namedSkills.isEmpty)
+
+        // `$` words that list skills: at the cursor, at the end of the word.
+        for (text, word) in [("$", ""), ("use $bu", "bu"), ("($bu", "bu"), ("[$bu", "bu"), ("{$bu", "bu"), ("a\n$bu", "bu"), ("👍 $bu", "bu")] {
+            precondition(Mention(in: text, cursor: text.utf16.count, skill: true)?.query == word, text)
+        }
+        for text in ["a$bu", "$$bu", "https://x.dev/$bu", "a@b.$bu", "👍$bu", "$bu ", "no"] {
+            precondition(Mention(in: text, cursor: text.utf16.count, skill: true) == nil, text)
+        }
+        precondition(Mention(in: "$build", cursor: 3, skill: true) == nil && Mention(in: "($bu)", cursor: 4, skill: true) != nil)
 
         let folder = root.appendingPathComponent("skills")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -149,7 +165,7 @@ extension SessionHistory {
             tab.chat.restored(Loaded())
             return tab
         }
-        func end(_ tab: Session) {
+        func stop(_ tab: Session) {
             tab.stop()
             wait { !running() }
         }
@@ -160,7 +176,7 @@ extension SessionHistory {
             let session: Session
             var body: some View {
                 ChatView(chat: session.chat, agent: session.agent, directory: session.project.path, draft: Bindable(session).chatDraft,
-                         attachments: Bindable(session).chatAttachments, skill: Bindable(session).chatSkill,
+                         attachments: Bindable(session).chatAttachments, skills: Bindable(session).chatSkills,
                          suggestion: Bindable(session).suggestion, recalled: session.recalled != nil,
                          onArrow: session.recall, onAttach: session.attach, onNewChat: {})
             }
@@ -183,53 +199,173 @@ extension SessionHistory {
                 settle()
             }
             func text() -> String { isNew ? tab.setup!.prompt : tab.chatDraft }
-            func chosen() -> Skill? { isNew ? tab.setup!.skill : tab.chatSkill }
+            func chosen() -> [Skill] { isNew ? tab.setup!.skills : tab.chatSkills }
+            func named() -> [Skill] { Draft(text: text(), skills: chosen()).namedSkills }
             settle(0.4)
             // Opened and closed: Codex starts nothing.
             type("$")
             press(53, "\u{1B}")
-            precondition(text() == "$" && chosen() == nil && !tab.chat.started)
+            precondition(text() == "$" && chosen().isEmpty && !tab.chat.started)
             // Typed only, so there is no guess.
             type("review")
-            precondition(text() == "$review" && chosen() == nil)
+            precondition(text() == "$review" && chosen().isEmpty)
             // The second of the two.
             press(125, "\u{F701}")
             press(36, "\r")
-            precondition(text() == "$review " && chosen() == second && !tab.chat.started, "\(text()) \(String(describing: chosen()))")
+            precondition(text() == "$review " && chosen() == [second] && !tab.chat.started, "\(text()) \(chosen())")
             type("this")
-            precondition(chosen() == second && received("turn/start").isEmpty)
-            // The list opens at the choice. Another one takes its place, and an edited name has none.
+            precondition(chosen() == [second] && received("turn/start").isEmpty)
+            // The list opens at the choice. Another one takes its place, and an edited name sends none.
             field.selectAll(nil)
             type("$review")
             press(126, "\u{F700}")
             press(48, "\t")
-            precondition(text() == "$review " && chosen() == first)
+            precondition(text() == "$review " && chosen() == [first])
             field.setSelectedRange(NSRange(location: 7, length: 0))
             type("-agent")
-            precondition(text() == "$review-agent " && chosen() == nil)
+            precondition(text() == "$review-agent " && named().isEmpty)
             field.setSelectedRange(NSRange(location: 7, length: 6))
             type("")
-            precondition(text() == "$review " && chosen() == nil)
+            precondition(text() == "$review " && named() == [first])
             precondition(received("turn/start").isEmpty && !tab.chat.started)
+
+            // Several skills in one text, each in place of its own word.
+            func clear() {
+                field.selectAll(nil)
+                type("")
+                if isNew { tab.setup!.skills = [] } else { tab.chatSkills = [] }
+                field.undoManager!.removeAllActions()
+            }
+            func put(_ cursor: Int) { field.setSelectedRange(NSRange(location: cursor, length: 0)); settle(0.4) }
+            func end() -> Int { field.string.utf16.count }
+            let water = all[0].skill!
+            clear()
+            type("👍 Use  then 👍 on @File.swift now")
+            put(7)
+            type("$plum")
+            // Closed, then typed on: the list is back.
+            press(53, "\u{1B}")
+            precondition(text() == "👍 Use $plum then 👍 on @File.swift now" && chosen().isEmpty)
+            type(":wat")
+            press(48, "\t")
+            precondition(text() == "👍 Use $plum:water then 👍 on @File.swift now" && chosen() == [water], text())
+            precondition(field.selectedRange() == NSRange(location: 19, length: 0), "\(field.selectedRange())")
+            put((text() as NSString).range(of: " on").location)
+            type(" ($rev")
+            press(36, "\r")
+            precondition(text() == "👍 Use $plum:water then 👍 ($review on @File.swift now" && chosen() == [water, first], text())
+            precondition(named() == [water, first] && received("turn/start").isEmpty && !tab.chat.started)
+            // Undo takes back the name and the choice together.
+            field.undoManager!.undo()
+            settle(0.4)
+            precondition(text() == "👍 Use $plum:water then 👍 ($rev on @File.swift now" && chosen() == [water], "\(text()) \(chosen())")
+            field.undoManager!.redo()
+            settle(0.4)
+            precondition(chosen() == [water, first] && named() == [water, first], "\(chosen())")
+
+            // The other one of a name replaces the earlier choice, until Undo.
+            clear()
+            type("$rev")
+            press(36, "\r")
+            type("and $rev")
+            press(125, "\u{F701}")
+            press(36, "\r")
+            precondition(text() == "$review and $review " && chosen() == [second], "\(text()) \(chosen())")
+            // Opened again on the word, the list is at that choice.
+            put(end() - 1)
+            press(36, "\r")
+            precondition(chosen() == [second], "replaced by the other one")
+            field.undoManager!.undo()
+            field.undoManager!.undo()
+            settle(0.4)
+            precondition(text() == "$review and $rev" && chosen() == [first], "\(text()) \(chosen())")
+
+            // A removed name counts again once it is back, typed or pasted.
+            clear()
+            type("$plum")
+            press(36, "\r")
+            field.selectAll(nil)
+            type("gone")
+            precondition(chosen() == [water] && named().isEmpty)
+            field.selectAll(nil)
+            type("back: $plum:water")
+            precondition(named() == [water])
+
+            // A choice of another account or folder does not come back with Undo.
+            if isNew {
+                clear()
+                type("$rev")
+                press(36, "\r")
+                type("$rev")
+                press(125, "\u{F701}")
+                press(36, "\r")
+                tab.setup!.selectProject(other)
+                settle(0.4)
+                field.undoManager!.undo()
+                settle(0.4)
+                precondition(chosen().isEmpty, "\(chosen())")
+                tab.setup!.selectProject(project)
+                settle(0.4)
+            }
             guard !isNew else { continue }
+            clear()
             // Only the name comes back, without its space, so the list opens again. Return keeps the choice.
             set("refuse")
-            (tab.chatDraft, tab.chatSkill) = ("$review ", second)
+            (tab.chatDraft, tab.chatSkills) = ("$review ", [second])
             settle(0.4)
-            precondition(tab.chat.send(Draft(text: tab.chatDraft, skill: tab.chatSkill)))
-            tab.chatDraft = ""
+            precondition(tab.chat.send(Draft(text: tab.chatDraft, skills: tab.chatSkills)))
+            (tab.chatDraft, tab.chatSkills) = ("", [])
             wait { !tab.busy }
             settle(0.4)
-            precondition(tab.chatDraft == "$review" && tab.chatSkill == second)
+            precondition(tab.chatDraft == "$review" && tab.chatSkills == [second])
             press(36, "\r")
-            precondition(tab.chatDraft == "$review " && tab.chatSkill == second, "resent another skill")
-            end(tab)
+            precondition(tab.chatDraft == "$review " && tab.chatSkills == [second], "resent another skill")
+            stop(tab)
+        }
+
+        // A message box that is gone leaves no Undo step of its own behind.
+        do {
+            @MainActor final class Owner: NSObject, NSTextViewDelegate {
+                let manager = UndoManager()
+                func undoManager(for view: NSTextView) -> UndoManager? { manager }
+            }
+            let owner = Owner(), view = NSTextView()
+            (view.delegate, view.allowsUndo, view.string) = (owner, true, "$r")
+            var chosen: [Skill] = []
+            var link: EditorLink? = EditorLink()
+            link!.textView = view
+            link!.choose(first, replacing: NSRange(location: 0, length: 2), in: Binding(get: { chosen }, set: { chosen = $0 }))
+            link = nil
+            owner.manager.undo()
+            precondition(view.string == "$r" && chosen == [first], view.string)
+        }
+
+        // A new tab that opened on Copilot, then switched to Codex, chooses too.
+        do {
+            set("ok")
+            let tab = newTab(.copilot)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 700), styleMask: .titled, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: ComposerView(model: tab.setup!))
+            defer { window.close() }
+            func settle() { RunLoop.main.run(until: .now + 0.4) }
+            for _ in 0..<100 where !(window.firstResponder is PromptTextView) { settle() }
+            let field = window.firstResponder as! PromptTextView
+            tab.setup!.selectAgent(a)
+            settle()
+            field.insertText("use $rev", replacementRange: field.selectedRange())
+            settle()
+            NSApplication.shared.sendEvent(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!)
+            settle()
+            precondition(tab.setup!.prompt == "use $review " && tab.setup!.skills == [first] && !tab.chat.started, tab.setup!.prompt)
         }
 
         // A closed tab comes back with its choice, which is never written to disk.
         for isNew in [true, false] {
             let tab = isNew ? newTab() : oldTab()
-            if isNew { (tab.setup!.prompt, tab.setup!.skill) = ("$review this", second) } else { (tab.chatDraft, tab.chatSkill) = ("$review this", second) }
+            if isNew { (tab.setup!.prompt, tab.setup!.skills) = ("$review this", [second]) } else { (tab.chatDraft, tab.chatSkills) = ("$review this", [second]) }
             store.add(tab)
             store.save()
             let saved = try! String(contentsOf: folder.appendingPathComponent("drafts.json"), encoding: .utf8)
@@ -238,88 +374,88 @@ extension SessionHistory {
             controller.reopenTab()
             let back = store.selected!
             precondition(back !== tab && (isNew ? back.setup!.prompt : back.chatDraft) == "$review this")
-            precondition((isNew ? back.setup!.skill : back.chatSkill) == second, "reopened without its skill")
+            precondition((isNew ? back.setup!.skills : back.chatSkills) == [second], "reopened without its skill")
             store.close(back)
         }
 
         /// The turn that Codex received last, as AgentPier wrote it.
         func input() -> [NSDictionary] { received("turn/start").last!["input"] as! [NSDictionary] }
-        func parts(_ text: String, _ skill: Skill?, _ image: Attachment? = nil) -> [NSDictionary] {
-            [["type": "text", "text": text]] + (skill.map { [["type": "skill", "name": $0.name, "path": $0.path]] } ?? [])
+        func parts(_ text: String, _ skills: [Skill], _ image: Attachment? = nil) -> [NSDictionary] {
+            [["type": "text", "text": text]] + skills.map { ["type": "skill", "name": $0.name, "path": $0.path] }
                 + (image.map { [["type": "localImage", "path": $0.path]] } ?? [])
         }
         /// As the button does.
         func send(_ tab: Session) {
-            precondition(tab.chat.send(Draft(text: tab.chatDraft, attachments: tab.chatAttachments, skill: tab.chatSkill)))
-            (tab.chatDraft, tab.chatAttachments) = ("", [])
-            precondition(tab.chatSkill == nil)
+            precondition(tab.chat.send(Draft(text: tab.chatDraft, attachments: tab.chatAttachments, skills: tab.chatSkills)))
+            (tab.chatDraft, tab.chatAttachments, tab.chatSkills) = ("", [], [])
         }
-        func write(_ tab: Session, _ text: String, _ skill: Skill?, _ image: Attachment? = nil) {
-            (tab.chatDraft, tab.chatSkill, tab.chatAttachments) = (text, skill, image.map { [$0] } ?? [])
+        func write(_ tab: Session, _ text: String, _ skills: [Skill], _ image: Attachment? = nil) {
+            (tab.chatDraft, tab.chatSkills, tab.chatAttachments) = (text, skills, image.map { [$0] } ?? [])
         }
 
         // The first message of a chat holds the text, the second path and the image, once.
         set("ok")
         var tab = newTab(), setup = tab.setup!
-        (setup.prompt, setup.skill, setup.attachments) = ("$review this", second, [image])
+        (setup.prompt, setup.skills, setup.attachments) = ("$review this", [second], [image])
         setup.start()
         wait { tab.locked && !tab.busy }
-        precondition(received("turn/start").count == 1 && input() == parts("$review this", second, image))
-        precondition(setup.prompt.isEmpty && setup.skill == nil && tab.chat.items.map(\.text) == ["$review this", "Done"])
-        // So does a later one. Then the name is gone, or longer.
-        write(tab, "$review again", second, image)
+        precondition(received("turn/start").count == 1 && input() == parts("$review this", [second], image))
+        precondition(setup.prompt.isEmpty && setup.skills.isEmpty && tab.chat.items.map(\.text) == ["$review this", "Done"])
+        // A later one holds all its text, each named skill once, the file and the image.
+        let whole3 = "Use $review then $plum:water on @File.swift, then $review again"
+        write(tab, whole3, [second, all[0].skill!], image)
         send(tab)
         wait { !tab.busy }
-        precondition(received("turn/start").count == 2 && input() == parts("$review again", second, image))
-        for edited in ["this", "$review-agent this"] {
-            write(tab, "$review this", second)
-            tab.chatDraft = edited
+        precondition(received("turn/start").count == 2 && input() == parts(whole3, [second, all[0].skill!], image))
+        // A removed name, a longer one and a name inside another word send none.
+        for (edited, sent) in [("then $plum:water", [all[0].skill!]), ("$review-agent $review.md", []), ("$5, a@b.com, https://x.dev/$review", [])] {
+            write(tab, edited, [second, all[0].skill!])
             send(tab)
             wait { !tab.busy }
-            precondition(input() == parts(edited, nil))
-            // Also if only the message knows it.
-            precondition(tab.chat.send(Draft(text: edited, skill: second)))
-            wait { !tab.busy }
-            precondition(input() == parts(edited, nil))
+            precondition(input() == parts(edited, sent), edited)
         }
-        // The name comes back by hand, which is no choice.
-        write(tab, "$review this", second)
-        tab.chatDraft = "$revie this"
-        tab.chatDraft = "$review this"
-        precondition(tab.chatSkill == nil)
-        end(tab)
+        // A typed or pasted name without a choice sends none.
+        write(tab, "$review this", [])
+        send(tab)
+        wait { !tab.busy }
+        precondition(input() == parts("$review this", []))
+        // An earlier message from the arrow keys is typed text.
+        write(tab, "", [second])
+        _ = tab.recall(earlier: true)
+        precondition(tab.chatDraft == "$review this" && tab.chatSkills.isEmpty)
+        stop(tab)
 
         // Another account or folder.
         for change in ["account", "folder"] {
             set("ok")
             tab = newTab()
             setup = tab.setup!
-            (setup.prompt, setup.skill) = ("$review this", second)
+            (setup.prompt, setup.skills) = ("$review $plum:water", [second, all[0].skill!])
             setup.selectAgent(a)
             setup.selectProject(project)
-            precondition(setup.skill == second) // Nothing changed.
+            precondition(setup.skills.count == 2) // Nothing changed.
             if change == "account" { setup.selectAgent(b); setup.selectPermission(.askForApproval) } else { setup.selectProject(other) }
-            precondition(setup.prompt == "$review this" && setup.skill == nil)
+            precondition(setup.prompt == "$review $plum:water" && setup.skills.isEmpty)
             setup.start()
             wait { tab.locked && !tab.busy }
-            precondition(input() == parts("$review this", nil), change)
-            end(tab)
+            precondition(input() == parts("$review $plum:water", []), change)
+            stop(tab)
         }
 
         // Each level is asked for as without a skill.
         for level in PermissionMode.offered(for: .codex) {
-            let turns = [nil, second].map { skill -> NSDictionary in
+            let turns = [[], [second]].map { skills -> NSDictionary in
                 set("ok")
                 let tab = oldTab()
                 precondition(tab.chat.send("one"))
                 wait { !tab.busy }
                 tab.chat.setPermission(level)
-                write(tab, "$review this", skill)
+                write(tab, "$review this", skills)
                 send(tab)
                 wait { !tab.busy }
-                precondition(tab.chat.permission == level && input() == parts("$review this", skill))
+                precondition(tab.chat.permission == level && input() == parts("$review this", skills))
                 let turn = received("turn/start").last!.filter { !["input", "clientUserMessageId"].contains($0.key) }
-                end(tab)
+                stop(tab)
                 return turn as NSDictionary
             }
             precondition(turns[0] == turns[1] && (turns[0]["sandboxPolicy"] == nil) == (level == .askForApproval))
@@ -330,14 +466,14 @@ extension SessionHistory {
         for way in ["refuse", "hang", "early", "dead", "gone"] {
             set(way)
             tab = oldTab()
-            write(tab, "$review this", second, image)
+            write(tab, "$review $plum:water", [second, all[0].skill!], image)
             send(tab)
             if way == "hang" {
                 wait { !received("turn/start").isEmpty }
                 tab.chat.interrupt()
             }
             wait { !tab.busy }
-            precondition(tab.chatDraft == "$review this" && tab.chatAttachments == [image] && tab.chatSkill == second, way)
+            precondition(tab.chatDraft == "$review $plum:water" && tab.chatAttachments == [image] && tab.chatSkills == [second, all[0].skill!], way)
             wait { way == "refuse" || way == "early" || !running() }
             set("ok")
             if way == "gone" {
@@ -345,51 +481,51 @@ extension SessionHistory {
                 store.add(tab)
                 controller.newChat(from: tab)
                 let new = store.selected!
-                precondition(new !== tab && tab.chatSkill == nil && new.setup!.skill == second)
+                precondition(new !== tab && tab.chatSkills.isEmpty && new.setup!.skills == [second, all[0].skill!])
                 new.setup!.start()
                 wait { new.locked && !new.busy }
-                precondition(input() == parts("$review this", second, image))
-                end(new)
+                precondition(input() == parts("$review $plum:water", [second, all[0].skill!], image))
+                stop(new)
             } else {
                 send(tab)
                 wait { !tab.busy }
-                precondition(input() == parts("$review this", second, image), way)
+                precondition(input() == parts("$review $plum:water", [second, all[0].skill!], image), way)
             }
-            end(tab)
+            stop(tab)
         }
         // A new chat whose program does not run, with text typed since.
         set("dead")
         tab = newTab()
         setup = tab.setup!
-        (setup.prompt, setup.skill, setup.attachments) = ("$review this", second, [image])
+        (setup.prompt, setup.skills, setup.attachments) = ("$review this", [second], [image])
         setup.start()
         wait { tab.locked && !tab.busy && !running() }
-        precondition(tab.chatDraft == "$review this" && tab.chatAttachments == [image] && tab.chatSkill == second)
-        end(tab)
-        setup.startFailed("reason", Draft(text: "$review this", skill: second))
-        precondition(setup.prompt == "$review this" && setup.skill == second)
+        precondition(tab.chatDraft == "$review this" && tab.chatAttachments == [image] && tab.chatSkills == [second])
+        stop(tab)
+        setup.startFailed("reason", Draft(text: "$review this", skills: [second]))
+        precondition(setup.prompt == "$review this" && setup.skills == [second])
 
         // Two waiting messages come back at once, or one after the other. A third is being written.
         for way in ["dead", "hang"] {
             set(way)
             tab = oldTab()
-            write(tab, "$review one", second)
+            write(tab, "$review one", [second])
             send(tab)
-            write(tab, "$plum:water two", all[0].skill)
+            write(tab, "$plum:water two", [all[0].skill!])
             send(tab)
-            write(tab, "$review three", first)
+            write(tab, "$review three", [first])
             if way == "hang" {
                 wait { !received("turn/start").isEmpty }
                 tab.chat.interrupt()
             }
             wait { !tab.busy && !running() }
             let whole = "$review one\n\n$plum:water two\n\n$review three"
-            precondition(tab.chatDraft == whole && tab.chatSkill == second, way)
+            precondition(tab.chatDraft == whole && tab.chatSkills == [all[0].skill!, first], "\(way) \(tab.chatSkills)")
             set("ok")
             send(tab)
             wait { !tab.busy }
-            precondition(received("turn/start").count == 1 && input() == parts(whole, second))
-            end(tab)
+            precondition(received("turn/start").count == 1 && input() == parts(whole, [all[0].skill!, first]))
+            stop(tab)
         }
     }
 }

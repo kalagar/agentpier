@@ -232,29 +232,37 @@ struct Skill: Hashable, Sendable {
     let name: String
     let path: String
 
-    /// The text starts with `$name` as a whole word. A sentence can go on after
-    /// it, but `$name-more`, `$name:more` and `$name.more` are other names.
-    func leads(_ text: String) -> Bool {
-        let text = text.drop(while: \.isWhitespace), mention = "$" + name
-        guard text.hasPrefix(mention) else { return false }
-        return text.dropFirst(mention.count).drop { ".,;:!?".contains($0) }.first?.isWhitespace ?? true
+    /// `$name` is in the text as a whole word. A sentence can go on after it,
+    /// but `$name-more`, `$name:more` and `$name.more` are other names.
+    func isNamed(in text: String) -> Bool {
+        let word = NSRegularExpression.escapedPattern(for: "$" + name)
+        return text.range(of: #"(?<![^\s(\[{])"# + word + #"(?=[.,;:!?)\]}]*(?:\s|$))"#, options: .regularExpression) != nil
     }
+}
+
+extension [Skill] {
+    /// A message holds one skill per name: a later choice replaces the earlier one.
+    func choosing(_ skill: Skill) -> [Skill] { filter { $0.name != skill.name } + [skill] }
 }
 
 /// A message as the user wrote it.
 struct Draft: Equatable, Sendable {
     var text: String
     var attachments: [Attachment] = []
-    /// Chosen for the name at the start of the text.
-    var skill: Skill?
+    /// Chosen from the list for this message. One whose name is removed stays,
+    /// and counts again if the name is back.
+    var skills: [Skill] = []
 
-    /// The skill to send, unless the text no longer names it.
-    var namedSkill: Skill? { skill.flatMap { $0.leads(text) ? $0 : nil } }
+    /// The skills to send: those whose name the text holds.
+    var namedSkills: [Skill] { skills.filter { $0.isNamed(in: text) } }
 
-    /// Several messages as one. Only the name at the start keeps its skill.
+    /// Several messages as one. Of one name, the skill further down counts,
+    /// and a named one before one whose name was removed.
     static func joined(_ drafts: [Draft]) -> Draft {
         let written = drafts.filter { !$0.text.isEmpty }
-        return Draft(text: written.map(\.text).joined(separator: "\n\n"), attachments: drafts.flatMap(\.attachments), skill: written.first?.namedSkill)
+        let removed = drafts.flatMap { draft in draft.skills.filter { !$0.isNamed(in: draft.text) } }
+        return Draft(text: written.map(\.text).joined(separator: "\n\n"), attachments: drafts.flatMap(\.attachments),
+                     skills: (removed + drafts.flatMap(\.namedSkills)).reduce(into: []) { $0 = $0.choosing($1) })
     }
 
     var isEmpty: Bool { attachments.isEmpty && text.allSatisfy(\.isWhitespace) }

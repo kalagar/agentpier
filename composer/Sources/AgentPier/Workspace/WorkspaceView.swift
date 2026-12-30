@@ -389,7 +389,7 @@ struct WorkspaceView: View {
                     } else {
                         ChatView(chat: session.chat, agent: session.agent, choices: session.modelAndEffort, directory: session.project.path,
                                  draft: Bindable(session).chatDraft, attachments: Bindable(session).chatAttachments,
-                                 skill: Bindable(session).chatSkill, suggestion: Bindable(session).suggestion,
+                                 skills: Bindable(session).chatSkills, suggestion: Bindable(session).suggestion,
                                  recalled: session.recalled != nil, onArrow: session.recall, onAttach: session.attach,
                                  onNewChat: { onNewChat(session) }, onUsage: { onUsage(session.agent) }, onMcp: onMcp, onTasks: onTasks,
                                  onSignIn: { onSignIn(session.agent) })

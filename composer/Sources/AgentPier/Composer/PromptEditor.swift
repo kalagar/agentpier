@@ -111,6 +111,7 @@ struct PromptEditor: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         context.coordinator.parent = self
         guard let textView = context.coordinator.textView else { return }
+        files?.link.textView = textView // An account that takes files can be chosen later.
         // An accent in progress is not in `text` yet and must not be reset.
         if textView.string != text, !textView.hasMarkedText() {
             textView.string = text

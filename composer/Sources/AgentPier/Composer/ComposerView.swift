@@ -275,7 +275,7 @@ private struct ComposerCard: View {
 
             SuggestionMenu(text: $model.prompt, agent: model.agent,
                            directory: model.project?.path, focused: focused,
-                           link: model.hasFixedProject && model.agent.provider != .copilot ? link : nil, skill: model.hasFixedProject ? $model.skill : nil)
+                           link: model.hasFixedProject && model.agent.provider != .copilot ? link : nil, skills: model.hasFixedProject ? $model.skills : nil)
                 .padding(.horizontal, 10.zoomed)
                 .padding(.top, 8.zoomed)
 
@@ -487,7 +487,7 @@ private struct StatusLine: View {
     var body: some View {
         if Theme.isTerminal, let reason = model.failedStart, reason == model.errorMessage {
             StartFailureView(agent: model.agent, reason: reason,
-                             notSent: !model.prompt.isEmpty || !model.attachments.isEmpty || model.skill != nil,
+                             notSent: !model.prompt.isEmpty || !model.attachments.isEmpty,
                              onSignIn: { model.onSignIn?(model.agent) })
                 .padding(.top, Theme.Space.sm)
         } else {

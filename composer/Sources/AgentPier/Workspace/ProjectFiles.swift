@@ -1,28 +1,35 @@
-import AppKit
-import Observation
+import SwiftUI
 
-/// `@` and part of a file name, just before the cursor.
+/// `@` and part of a file name, or `$` and part of a skill's name, just before
+/// the cursor.
 struct Mention: Equatable {
-    /// From the `@` to the cursor, in UTF-16 as text views count.
+    /// From the sign to the cursor, in UTF-16 as text views count.
     let range: NSRange
     let query: String
+    let isSkill: Bool
 
     /// Not inside a word, so an e-mail address is none.
-    private static let pattern = try! NSRegularExpression(pattern: #"(?:^|[\s(\[{])(@(?:"([^"\n]*)|([^\s"]*)))$"#)
+    private static let file = try! NSRegularExpression(pattern: #"(?:^|[\s(\[{])(@(?:"([^"\n]*)|([^\s"]*)))$"#)
+    /// Nor is a `$` in a web address.
+    private static let skill = try! NSRegularExpression(pattern: #"(?:^|[\s(\[{])(\$([^\s$]*))$"#)
 
     /// The cursor is inside a word, for example to correct a path.
     private static let inside = try! NSRegularExpression(pattern: #"\G(?![)\]},;:.!?]*(?:\s|$))"#)
 
-    init?(in text: String, cursor: Int) {
+    init?(in text: String, cursor: Int, skill: Bool = false) {
         let text = text as NSString
         guard cursor <= text.length,
               Self.inside.firstMatch(in: text as String, range: NSRange(location: cursor, length: text.length - cursor)) == nil else { return nil }
         let start = max(0, cursor - 300) // Long texts are not searched on each key.
         let before = text.substring(with: NSRange(location: start, length: cursor - start))
-        guard let match = Self.pattern.firstMatch(in: before, range: NSRange(location: 0, length: cursor - start)) else { return nil }
-        let word = match.range(at: 1), quoted = match.range(at: 2)
+        let pattern = skill ? Self.skill : Self.file
+        guard let match = pattern.firstMatch(in: before, range: NSRange(location: 0, length: cursor - start)) else { return nil }
+        let word = match.range(at: 1)
+        // The last group that matched: a quoted path, a plain one or a name.
+        let typed = (2..<match.numberOfRanges).map { match.range(at: $0) }.first { $0.location != NSNotFound }!
         range = NSRange(location: start + word.location, length: word.length)
-        query = (before as NSString).substring(with: quoted.location == NSNotFound ? match.range(at: 3) : quoted)
+        query = (before as NSString).substring(with: typed)
+        isSkill = skill
     }
 
     /// The form that both agents read.
@@ -37,15 +44,46 @@ final class EditorLink {
     var cursor: Int?
     @ObservationIgnored weak var textView: NSTextView?
 
+    /// Raised when the account or folder changes, so that Undo brings back no
+    /// skill of the earlier one.
+    @ObservationIgnored var generation = 0
+    /// Where `choose` left Undo steps. A new tab's is the window's, which lives on.
+    @ObservationIgnored private weak var undoSteps: UndoManager?
+
+    /// Undo crashes on a step whose target is gone.
+    deinit { MainActor.assumeIsolated { undoSteps?.removeAllActions(withTarget: self) } }
+
     /// One Undo takes it back.
-    func insert(_ mention: Mention, path: String) {
+    func insert(_ word: String, replacing range: NSRange) {
         guard let textView else { return }
-        let text = textView.string as NSString, end = NSMaxRange(mention.range)
+        let text = textView.string as NSString, end = NSMaxRange(range)
         guard end <= text.length else { return }
         let spaced = end < text.length && text.substring(with: NSRange(location: end, length: 1)) == " "
         textView.breakUndoCoalescing()
-        textView.insertText(Mention.text(for: path) + (spaced ? "" : " "), replacementRange: mention.range)
+        textView.insertText(word + (spaced ? "" : " "), replacementRange: range)
         if spaced { textView.setSelectedRange(NSRange(location: textView.selectedRange().location + 1, length: 0)) }
+        textView.breakUndoCoalescing()
+    }
+
+    /// Puts the skill's name in place of `range` and takes the skill. The same
+    /// Undo takes back both.
+    func choose(_ skill: Skill, replacing range: NSRange, in chosen: Binding<[Skill]>) {
+        let earlier = chosen.wrappedValue.first { $0.name == skill.name }
+        insert("$" + skill.name, replacing: range)
+        chosen.wrappedValue = chosen.wrappedValue.choosing(skill)
+        registerUndo(of: skill.name, back: earlier, forth: skill, in: chosen, generation)
+    }
+
+    private func registerUndo(of name: String, back: Skill?, forth: Skill?, in chosen: Binding<[Skill]>, _ made: Int) {
+        undoSteps = textView?.undoManager
+        undoSteps?.registerUndo(withTarget: self) { link in
+            MainActor.assumeIsolated {
+                guard link.generation == made else { return }
+                let others = chosen.wrappedValue.filter { $0.name != name }
+                chosen.wrappedValue = back.map(others.choosing) ?? others
+                link.registerUndo(of: name, back: forth, forth: back, in: chosen, made)
+            }
+        }
     }
 }
 

@@ -58,6 +58,8 @@ extension SessionHistory {
             == #"plugins."demo@m".mcp_servers.a-b.enabled"#)
         precondition(SuggestionCatalog.matches("/m", in: [SuggestionCatalog.mcpCommand]).count == 1
             && SuggestionCatalog.matches("$m", in: [SuggestionCatalog.mcpCommand]).isEmpty)
+        // Claude's commands are for a `/` word that is the whole message.
+        precondition(["say /m", "/m now", "a\n/m"].allSatisfy { SuggestionCatalog.matches($0, in: [SuggestionCatalog.mcpCommand]).isEmpty })
     }
 
     /// Records and failed resumes with real processes, but stubs for the agents.

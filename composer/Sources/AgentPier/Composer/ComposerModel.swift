@@ -21,14 +21,12 @@ final class ComposerModel {
     private(set) var effort: String?
     /// In the workspace only: the one picked last, or else the account's setting.
     private(set) var permission: PermissionMode?
-    var prompt: String = "" {
-        didSet { if skill?.leads(prompt) == false { skill = nil } }
-    }
+    var prompt: String = ""
     /// Workspace only.
     var attachments: [Attachment] = []
-    /// Workspace only. Chosen for the name at the start of `prompt`, and gone
-    /// with that name, the account or the folder.
-    var skill: Skill?
+    /// Workspace only. Chosen from the list for the message, and gone with the
+    /// account or the folder.
+    var skills: [Skill] = []
     @ObservationIgnored private var attachIssue: String?
 
     /// Mic: Whisper if a model is chosen, else macOS dictation, in the focused prompt.
@@ -84,13 +82,13 @@ final class ComposerModel {
     }
 
     /// A tab from the last run: its own choices win over the project's.
-    func restore(_ choice: LaunchPreference, permission saved: PermissionMode? = nil, prompt: String, attachments: [Attachment], skill: Skill? = nil) {
+    func restore(_ choice: LaunchPreference, permission saved: PermissionMode? = nil, prompt: String, attachments: [Attachment], skills: [Skill] = []) {
         model = choice.model
         effort = choice.effort
         if let saved { (permission, picked) = (saved, true) }
         self.prompt = prompt
         self.attachments = attachments
-        self.skill = skill
+        self.skills = skills
     }
 
     func attach(_ sources: [Attachment.Source]) {
@@ -108,7 +106,7 @@ final class ComposerModel {
         failedStart = reason
         prompt = draft.text
         attachments = draft.attachments
-        skill = draft.skill
+        skills = draft.skills
     }
 
     // MARK: Derived
@@ -222,7 +220,7 @@ final class ComposerModel {
     }
 
     func selectProject(_ project: Project) {
-        if project.path != self.project?.path { skill = nil }
+        if project.path != self.project?.path { skills = [] }
         withMotion(Theme.Motion.quick) {
             self.project = Project(path: project.path, lastOpened: project.lastOpened,
                                    isFavorite: store.isFavorite(project.path))
@@ -260,7 +258,7 @@ final class ComposerModel {
     func selectAgent(_ agent: AgentID) {
         guard agent != self.agent else { return }
         withMotion { self.agent = agent }
-        skill = nil
+        skills = []
         errorMessage = nil
         applyPreferences()
         applyPermission()
@@ -371,11 +369,11 @@ final class ComposerModel {
 
     func start() {
         if let onUsage, Usage.isCommand(prompt), attachments.isEmpty, agent.isConfigured, agent.provider != .copilot {
-            prompt = ""
+            (prompt, skills) = ("", [])
             return onUsage(agent)
         }
         if let onMcp, SuggestionCatalog.isMcpCommand(prompt), attachments.isEmpty, agent.isConfigured, agent.provider != .copilot {
-            prompt = ""
+            (prompt, skills) = ("", [])
             return onMcp()
         }
         if hasFixedProject, let project, !project.exists {
@@ -386,7 +384,7 @@ final class ComposerModel {
         isLaunching = true
         errorMessage = nil
         let request = LaunchRequest(agent: agent, project: project, model: model, effort: effort, prompt: prompt,
-                                    attachments: attachments, skill: skill)
+                                    attachments: attachments, skills: skills)
         Task { [weak self] in
             do {
                 if let onLaunch = self?.onLaunch { try onLaunch(request) }
@@ -395,6 +393,7 @@ final class ComposerModel {
                 self.store.recordLaunch(agent: request.agent, project: request.project.path)
                 self.prompt = ""
                 self.attachments = []
+                self.skills = []
                 self.onFinished?(true)
             } catch {
                 guard let self else { return }

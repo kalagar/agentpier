@@ -8,7 +8,7 @@ struct LaunchRequest: Sendable {
     var prompt: String
     /// Only from the workspace.
     var attachments: [Attachment] = []
-    var skill: Skill?
+    var skills: [Skill] = []
 }
 
 enum LaunchError: LocalizedError {

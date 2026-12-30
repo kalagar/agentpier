@@ -391,7 +391,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             tab.model = ClaudeProvider.withContext(model, default: ClaudeProvider().defaults(for: conversation.agent, catalog: nil).modelID)
         }
         tab.effort = conversation.effort ?? tab.effort
-        let session = session(for: tab, in: project, text: closed?.text ?? "", attachments: closed?.attachments ?? [], skill: closed?.skill)
+        let session = session(for: tab, in: project, text: closed?.text ?? "", attachments: closed?.attachments ?? [], skills: closed?.skills ?? [])
         // Not selected first: a tab that is only passed must not take the keyboard or count as seen.
         if !newTab, let front = store.front(in: project), front.isUnused, front.setup?.isLaunching != true {
             store.replace(front, with: session)
@@ -405,7 +405,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     @objc func reopenTab() {
         guard let last = store.takeLastClosed() else { return }
         let project = store.open(Project(path: last.tab.project, lastOpened: nil, isFavorite: false))
-        let session = session(for: last.tab, in: project, text: last.text, attachments: last.attachments ?? [], skill: last.skill)
+        let session = session(for: last.tab, in: project, text: last.text, attachments: last.attachments ?? [], skills: last.skills)
         store.add(session)
         loadConversation(of: session)
         comeForward()
@@ -456,7 +456,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         setup.onSignIn = { [weak self] in self?.signIn($0) }
         setup.onMcp = { [weak self] in self?.showMcp() }
         setup.onLaunch = { [weak chat] request in
-            let draft = Draft(text: request.prompt, attachments: request.attachments, skill: request.skill)
+            let draft = Draft(text: request.prompt, attachments: request.attachments, skills: request.skills)
             guard !draft.isEmpty else { throw SetupError(message: "Write a first message") }
             try chat?.start(draft)
         }
@@ -473,9 +473,10 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     func newChat(from old: Session) {
         let choice = LaunchPreference(model: old.saved.model, effort: old.saved.effort)
         let session = unstartedSession(agent: old.agent, in: old.project)
-        session.setup?.restore(choice, prompt: old.chatDraft, attachments: old.chatAttachments, skill: old.chatSkill)
+        session.setup?.restore(choice, prompt: old.chatDraft, attachments: old.chatAttachments, skills: old.chatSkills)
         old.chatDraft = ""
         old.chatAttachments = []
+        old.chatSkills = []
         store.add(session)
     }
 
@@ -498,8 +499,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
 
     /// A saved or closed tab, with fresh shells beside it. No agent starts until
     /// the user sends a message.
-    func session(for tab: SavedTab, in project: Project, text: String, attachments: [Attachment] = [], skill: Skill? = nil) -> Session {
-        let session = chat(for: tab, in: project, text: text, attachments: attachments, skill: skill)
+    func session(for tab: SavedTab, in project: Project, text: String, attachments: [Attachment] = [], skills: [Skill] = []) -> Session {
+        let session = chat(for: tab, in: project, text: text, attachments: attachments, skills: skills)
         session.pinned = tab.pinned ?? false
         for side in tab.side ?? [] {
             if let kind = SideTab.Kind(rawValue: side.type) { addSideTab(kind, id: side.id, address: side.address, beside: session) }
@@ -508,13 +509,13 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         return session
     }
 
-    private func chat(for tab: SavedTab, in project: Project, text: String, attachments: [Attachment], skill: Skill?) -> Session {
+    private func chat(for tab: SavedTab, in project: Project, text: String, attachments: [Attachment], skills: [Skill]) -> Session {
         // New, for the terminals of an earlier version.
         guard let agent = tab.agent else { return unstartedSession(id: tab.id, in: project) }
         let preference = LaunchPreference(model: tab.model, effort: tab.effort)
         guard let conversation = tab.conversation else {
             let session = unstartedSession(id: tab.id, agent: agent, in: project)
-            session.setup?.restore(preference, permission: PermissionMode(saved: tab.permission, for: agent.provider), prompt: text, attachments: attachments, skill: skill)
+            session.setup?.restore(preference, permission: PermissionMode(saved: tab.permission, for: agent.provider), prompt: text, attachments: attachments, skills: skills)
             return session
         }
         // A removed account must not fall back to another one.
@@ -530,7 +531,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         weak var restored: DeferredChat?
         let chat = DeferredChat(restoring: conversation, agent: agent, project: project,
                                 stopped: tab.stopped, unavailable: unavailable, permission: permission) { prompt in
-            if agent.provider == .copilot, !prompt.attachments.isEmpty || prompt.skill != nil {
+            if agent.provider == .copilot, !prompt.attachments.isEmpty || !prompt.skills.isEmpty {
                 throw SetupError(message: "Copilot chats support text messages.")
             }
             return try Self.startChat(agent, project, preference, restored?.permission, prompt, tab: tab.id, resuming: conversation)
@@ -539,7 +540,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         let session = Session(id: tab.id, agent: agent, project: project, preference: preference, chat: chat)
         session.chatDraft = text
         session.chatAttachments = attachments
-        session.chatSkill = skill
+        session.chatSkills = skills
         return session
     }
 

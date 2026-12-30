@@ -163,8 +163,8 @@ struct SuggestionMenu: View {
     var maxHeight: CGFloat = .infinity
     /// Nil where files cannot be mentioned.
     var link: EditorLink?
-    /// Takes the chosen skill. Nil in the launcher, which sends only text.
-    var skill: Binding<Skill?>?
+    /// Takes the chosen skills. Nil in the launcher, which sends only text.
+    var skills: Binding<[Skill]>?
 
     @State private var files: [Suggestion] = []
     /// The commands or skills, and the account and folder that they belong to.
@@ -179,25 +179,31 @@ struct SuggestionMenu: View {
     @State private var failed: String?
     @State private var attempt = 0
 
+    /// Codex's skills go with a message, so `$` lists them for the word at the
+    /// cursor. Elsewhere a list is for a message that is one word.
+    private var wordwise: Bool { agent.provider == .codex && skills != nil && link != nil }
     private var mention: Mention? {
-        focused ? link?.cursor.flatMap { Mention(in: text, cursor: $0) } : nil
+        guard focused, let cursor = link?.cursor else { return nil }
+        return Mention(in: text, cursor: cursor) ?? (wordwise ? Mention(in: text, cursor: cursor, skill: true) : nil)
     }
+    /// The `$` word at the cursor.
+    private var skillWord: Mention? { mention.flatMap { $0.isSkill ? $0 : nil } }
 
     private var place: String { agent.rawValue + "\n" + (directory ?? "") }
     private var all: [Suggestion] {
         let listed = loaded.flatMap { $0.place == place ? $0.items : nil } ?? []
         // AgentPier's own, which opens the MCP tab. The launcher starts the CLI, which has its own.
-        guard skill != nil, agent.provider != .copilot else { return listed }
+        guard skills != nil, agent.provider != .copilot else { return listed }
         return [SuggestionCatalog.mcpCommand] + listed.filter { $0.name != SuggestionCatalog.mcpCommand.name }
     }
     /// A command or skill is being typed. Each time that starts, the list is checked again.
-    private var querying: Bool { focused && SuggestionCatalog.query(in: text) != nil }
+    private var querying: Bool { focused && (mention?.isSkill ?? (SuggestionCatalog.query(in: text) != nil)) }
     /// Codex is asked by starting it, so not before its list is needed.
-    private var needsList: Bool { skill == nil || agent.provider != .codex || querying }
+    private var needsList: Bool { skills == nil || agent.provider != .codex || querying }
 
     private func loadList() async {
         guard needsList else { return }
-        let place = place, inLauncher = skill == nil
+        let place = place, inLauncher = skills == nil
         let folder = directory ?? FileManager.default.homeDirectoryForCurrentUser.path
         if let known = SuggestionCatalog.known(agent: agent, directory: folder, inLauncher: inLauncher) { show(known, for: place) }
         loading = place
@@ -216,22 +222,25 @@ struct SuggestionMenu: View {
         if let row = matches.firstIndex(where: { $0.id == current }) { selected = row } else { selectChosen() }
     }
 
-    /// The first row, or the skill that the message already has: Return must not
-    /// replace it with another one of the same name.
+    /// The first row, or the skill that the message already has for the typed
+    /// name: Return must not replace it with another one of the same name.
     private func selectChosen() {
-        let chosen = skill?.wrappedValue
+        let chosen = skills?.wrappedValue.first { $0.name == skillWord?.query }
         selected = chosen.flatMap { chosen in matches.firstIndex { $0.skill == chosen } } ?? 0
     }
 
     private var matches: [Suggestion] {
         guard focused, text != dismissed else { return [] }
-        return mention == nil ? SuggestionCatalog.matches(text, in: all) : files
+        if let mention { return mention.isSkill ? SuggestionCatalog.matches("$" + mention.query, in: all) : files }
+        return wordwise && text.hasPrefix("$") ? [] : SuggestionCatalog.matches(text, in: all)
     }
 
+    private var fileQuery: String? { mention.flatMap { $0.isSkill ? nil : $0.query } }
+
     private func findFiles() async {
-        guard let query = mention?.query, let directory else { files = []; return }
+        guard let query = fileQuery, let directory else { files = []; return }
         let found = await ProjectFiles.shared.matches(query, in: directory).map { Suggestion(name: $0, detail: "", isFile: true) }
-        if mention?.query == query, files != found { (files, selected) = (found, 0) }
+        if fileQuery == query, files != found { (files, selected) = (found, 0) }
     }
 
     /// What Terminal says above the rows.
@@ -239,7 +248,7 @@ struct SuggestionMenu: View {
 
     /// Nil where there is nothing to say: Default, files, or no skill being typed.
     private var status: Status? {
-        guard Theme.isTerminal, querying, mention == nil, text != dismissed else { return nil }
+        guard Theme.isTerminal, querying, text != dismissed else { return nil }
         let listed = loaded.flatMap { $0.place == place ? $0.items : nil }
         let any = listed?.isEmpty == false
         if loading == place { return any ? .refreshing : .loading }
@@ -263,13 +272,16 @@ struct SuggestionMenu: View {
             }
         }
         .task(id: [place, "\(needsList)", "\(querying)", "\(attempt)"]) { await loadList() }
-        .task(id: mention?.query) { await findFiles() }
-        .task(id: mention != nil) {
-            guard mention != nil, let directory else { return }
+        .task(id: fileQuery) { await findFiles() }
+        .task(id: fileQuery != nil) {
+            guard fileQuery != nil, let directory else { return }
             await ProjectFiles.shared.refresh(directory)
             await findFiles()
         }
         .onChange(of: text) { selectChosen() }
+        // The cursor is known a moment after the text.
+        .onChange(of: skillWord) { selectChosen() }
+        .onChange(of: place) { link?.generation += 1 }
         .onChange(of: visible, initial: true) { _, visible in watchKeys(visible) }
         .onDisappear { watchKeys(false) }
     }
@@ -449,12 +461,14 @@ struct SuggestionMenu: View {
     }
 
     private func accept(_ item: Suggestion) {
-        guard item.isFile else {
+        if item.isFile {
+            if let mention { link?.insert(Mention.text(for: item.name), replacing: mention.range) }
+        } else if let skill = item.skill, let skills, let link {
+            // The word at the cursor, or else a `/` word that is the whole message.
+            link.choose(skill, replacing: mention?.range ?? NSRange(location: 0, length: text.utf16.count), in: skills)
+        } else {
             text = item.name + " "
-            skill?.wrappedValue = item.skill // After the text, which drops the skill of another name.
-            return
         }
-        if let mention { link?.insert(mention, path: item.name) }
     }
 
     /// A local monitor sees the keys before the text field does, so one

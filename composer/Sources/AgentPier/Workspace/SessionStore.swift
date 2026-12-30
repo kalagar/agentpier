@@ -25,12 +25,11 @@ final class Session: Identifiable {
         didSet {
             recalled = nil
             if !chatDraft.isEmpty { suggestion = nil }
-            if chatSkill?.leads(chatDraft) == false { chatSkill = nil }
         }
     }
     var chatAttachments: [Attachment] = []
-    /// Chosen for the name at the start of `chatDraft`, and gone with that name.
-    var chatSkill: Skill?
+    /// Chosen from the list for the message in the chat field.
+    var chatSkills: [Skill] = []
     /// The earlier message that the arrow keys put in the chat field, until the
     /// text changes in any way.
     private(set) var recalled: UUID?
@@ -73,10 +72,10 @@ final class Session: Identifiable {
     var unsentAttachments: [Attachment] {
         (chat.unconfirmed.flatMap(\.attachments) + attached).withoutRepeats
     }
-    /// For the name at the start of `unsent`.
-    var unsentSkill: Skill? {
-        let typed = Draft(text: typed, skill: locked || setup == nil ? chatSkill : setup?.skill)
-        return Draft.joined((chat.unconfirmed + [typed]).filter { !$0.text.allSatisfy(\.isWhitespace) }).skill
+    /// The skills of the same messages.
+    var unsentSkills: [Skill] {
+        let typed = Draft(text: typed, skills: locked || setup == nil ? chatSkills : setup?.skills ?? [])
+        return Draft.joined(chat.unconfirmed + [typed]).skills
     }
     var hasUnsent: Bool { !unsent.isEmpty || !unsentAttachments.isEmpty }
     /// False when the tab came back but cannot continue as it was.
@@ -136,11 +135,11 @@ final class Session: Identifiable {
     private func returnTexts() {
         chat.onResumeFailed = { [weak self] failure in
             guard let self else { return }
-            putBack([Draft(text: failure.unsent, attachments: failure.attachments, skill: failure.skill)])
+            putBack([Draft(text: failure.unsent, attachments: failure.attachments, skills: failure.skills)])
             guard failure.notStarted, let setup, !locked else { return }
             // Also what was typed since.
-            setup.startFailed(failure.reason, Draft(text: chatDraft, attachments: chatAttachments, skill: chatSkill))
-            (chatDraft, chatAttachments) = ("", [])
+            setup.startFailed(failure.reason, Draft(text: chatDraft, attachments: chatAttachments, skills: chatSkills))
+            (chatDraft, chatAttachments, chatSkills) = ("", [], [])
         }
         chat.onReturned = { [weak self] drafts, _ in self?.putBack(drafts) }
         chat.onSuggestion = { [weak self] text in
@@ -166,6 +165,8 @@ final class Session: Identifiable {
         let next = earlier ? place - 1 : place + 1
         guard next >= 0, next <= messages.count else { return .stay }
         chatDraft = next == messages.count ? "" : messages[next].text
+        // An earlier message is typed text: its skills must be chosen again.
+        if next < messages.count { chatSkills = [] }
         recalled = next == messages.count ? nil : messages[next].id
         return .show(chatDraft)
     }
@@ -180,8 +181,8 @@ final class Session: Identifiable {
         let returned = drafts.map(\.text).filter { !$0.isEmpty }.joined(separator: "\n\n")
         // The recalled text may be a copy of one of them.
         let copy = recalled != nil && "\n\n\(returned)\n\n".contains("\n\n\(chatDraft)\n\n")
-        let whole = Draft.joined(drafts + (copy ? [] : [Draft(text: chatDraft, skill: chatSkill)]))
-        (chatDraft, chatSkill) = (whole.text, whole.skill)
+        let whole = Draft.joined(drafts + (copy ? [] : [Draft(text: chatDraft, skills: chatSkills)]))
+        (chatDraft, chatSkills) = (whole.text, whole.skills)
     }
 
     // MARK: Side panel
@@ -492,7 +493,7 @@ final class SessionStore {
             pins.append(.init(id: id, agent: session.agent, project: path))
             tab.pinned = nil
         }
-        closed.append(SavedDraft(tab: tab, text: session.unsent, attachments: session.unsentAttachments, skill: session.unsentSkill))
+        closed.append(SavedDraft(tab: tab, text: session.unsent, attachments: session.unsentAttachments, skills: session.unsentSkills))
         session.stop()
         change {
             sessions.removeAll { $0.id == session.id }
