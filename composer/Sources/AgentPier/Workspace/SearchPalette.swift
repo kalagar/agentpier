@@ -82,7 +82,11 @@ final class SearchPalette {
             past.conversations(in: project, except: open).map { (conversation: $0, project: project) }
         }
         if !text.isEmpty { conversations.removeAll { match(in: $0.conversation.title) == nil } }
-        conversations.sort { PastConversation.isNewer($0.conversation, $1.conversation) }
+        // Pinned ones first, also before the list is cut.
+        conversations.sort {
+            let pins = (store.isPinned($0.conversation), store.isPinned($1.conversation))
+            return pins.0 == pins.1 ? PastConversation.isNewer($0.conversation, $1.conversation) : pins.0
+        }
         if text.isEmpty, scope == nil { conversations = Array(conversations.prefix(Self.latest)) }
         let reading = past.isReading(searched)
         var sections = [Section(title: "Past conversations", entries: conversations.map {

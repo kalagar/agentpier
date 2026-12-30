@@ -82,8 +82,9 @@ struct WorkspaceView: View {
                 .focused($listFocused)
                 // As in an outline: right goes into the project, left comes back.
                 .onKeyPress(.rightArrow) {
-                    guard focusedPast == nil, let project = store.selectedProject,
-                          let first = past.conversations(in: project, except: []).first else { return .ignored }
+                    guard focusedPast == nil, let project = store.selectedProject else { return .ignored }
+                    let listed = past.conversations(in: project, except: [])
+                    guard let first = store.pinned(in: project, listed: listed).first ?? listed.first else { return .ignored }
                     focusedPast = first.key
                     return .handled
                 }
@@ -281,7 +282,7 @@ struct WorkspaceView: View {
     }
 
     private func pastList(in project: Project, compact: Bool) -> PastList {
-        PastList(past: past, project: project, compact: compact,
+        PastList(past: past, store: store, project: project, compact: compact,
                  focus: compact ? $focusedPast : $focusedContinue,
                  onOpen: { onOpenPast($0, project) }, onShowAll: { onSearch(project) })
     }
@@ -589,6 +590,8 @@ struct TabRow: View {
     /// Of the tabs together.
     @State private var used: CGFloat = 0
 
+    static var pinnedWidth: CGFloat { 52.zoomed }
+
     /// Equal widths that fill the strip, until the tabs would get too narrow and the strip scrolls.
     static func tabWidth(strip: CGFloat, count: Int) -> CGFloat {
         let gaps = Theme.Space.tabGap * CGFloat(count - 1)
@@ -597,6 +600,9 @@ struct TabRow: View {
 
     var body: some View {
         let tabs = store.tabs(of: project)
+        let pinned = tabs.filter(\.pinned).count
+        // What the pinned tabs leave for the others.
+        let rest = max(width - CGFloat(pinned) * (Self.pinnedWidth + Theme.Space.tabGap), min(140.zoomed, width))
         HStack(spacing: 0) {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal) {
@@ -604,7 +610,8 @@ struct TabRow: View {
                         ForEach(Array(tabs.enumerated()), id: \.element.id) { index, session in
                             TabBox(number: index + 1, session: session, state: store.state(of: session), selected: session.id == store.selected?.id,
                                    onSelect: { store.select(session) }, onClose: { onClose(session) })
-                                .frame(width: Theme.isTerminal ? nil : Self.tabWidth(strip: width, count: tabs.count))
+                                .frame(width: Theme.isTerminal ? nil
+                                       : session.pinned ? Self.pinnedWidth : Self.tabWidth(strip: rest, count: tabs.count - pinned))
                                 .id(session.id)
                         }
                     }
@@ -667,8 +674,11 @@ struct TabBox: View {
         return HStack(spacing: 8.zoomed) {
             Button(action: onSelect) {
                 HStack(spacing: 0) {
-                    Text("\(number) \(session.agent.provider == .codex ? "❯" : "✱") ")
-                    Text(session.title).lineLimit(1).truncationMode(.tail).frame(maxWidth: 180.zoomed).fixedSize(horizontal: true, vertical: false)
+                    Text("\(number) \(session.agent.provider == .codex ? "❯" : "✱")")
+                    if !session.pinned {
+                        Text(" ")
+                        Text(session.title).lineLimit(1).truncationMode(.tail).frame(maxWidth: 180.zoomed).fixedSize(horizontal: true, vertical: false)
+                    }
                     if state != .idle { Text(" "); mark }
                 }
                 .frame(maxHeight: .infinity)
@@ -678,7 +688,7 @@ struct TabBox: View {
             .accessibilityLabel("Tab \(number), \(Self.spokenLabel(session, state))")
             .accessibilityAddTraits(selected ? .isSelected : [])
             // Figma has no close mark; it shows under the pointer.
-            if hovered {
+            if hovered, !session.pinned {
                 Button(action: onClose) { Image(systemName: "xmark").font(Theme.font(10)) }
                     .accessibilityLabel("Close Tab")
                     .help(selected ? "Close Tab (⌘W)" : "Close Tab")
@@ -691,47 +701,64 @@ struct TabBox: View {
         .frame(height: WindowHeader.height - 1)
         .background(selected ? session.accent : hovered ? Theme.Palette.hover : Theme.Palette.sidebarBackground)
         .overlay(alignment: .trailing) { Hairline(.vertical) }
-        .overlay(MiddleClick(action: onClose))
+        .overlay(MiddleClick(action: middleClick))
         .onHover { hovered = $0 }
         .accessibilityAction(named: "Close Tab", onClose)
-        .contextMenu { Button("Close Tab", action: onClose) }
+        .contextMenu { menu }
     }
 
     private var standard: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.control)
         return HStack(spacing: 0) {
             Button(action: onSelect) {
-                HStack(spacing: Theme.Space.itemGap) {
+                HStack(spacing: session.pinned ? Theme.Space.xxs : Theme.Space.itemGap) {
                     icon.frame(width: 14.zoomed, height: 14.zoomed)
-                    content
+                    if session.pinned { status(word: false) } else { content }
                 }
-                .padding(.leading, Theme.Space.sm)
-                .padding(.trailing, Theme.Space.xs)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .padding(.leading, session.pinned ? 0 : Theme.Space.sm)
+                .padding(.trailing, session.pinned ? 0 : Theme.Space.xs)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: session.pinned ? .center : .leading)
                 .contentShape(Rectangle())
             }
             .help("\(session.title)\n\(session.agent.label) · \(session.choices)")
             .accessibilityLabel(Self.spokenLabel(session, state))
             .accessibilityAddTraits(selected ? .isSelected : [])
-            Button(action: onClose) {
-                Image(systemName: "xmark")
-                    .font(Theme.font(11))
-                    .foregroundStyle(Theme.Palette.textSecondary)
-                    .frame(width: 14.zoomed)
-                    .padding(.trailing, Theme.Space.sm)
-                    .frame(maxHeight: .infinity)
-                    .contentShape(Rectangle())
+            if !session.pinned {
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(Theme.font(11))
+                        .foregroundStyle(Theme.Palette.textSecondary)
+                        .frame(width: 14.zoomed)
+                        .padding(.trailing, Theme.Space.sm)
+                        .frame(maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Close Tab")
+                .help(selected ? "Close Tab (⌘W)" : "Close Tab")
             }
-            .accessibilityLabel("Close Tab")
-            .help(selected ? "Close Tab (⌘W)" : "Close Tab")
         }
         .buttonStyle(.plain)
         .frame(height: 32.zoomed)
         .background(fill, in: shape)
         .overlay(shape.strokeBorder(border))
-        .overlay(MiddleClick(action: onClose))
+        .overlay(MiddleClick(action: middleClick))
         .onHover { hovered = $0 }
-        .contextMenu { Button("Close Tab", action: onClose) }
+        .contextMenu { menu }
+    }
+
+    /// Not a chat that has not started, which has nothing to keep.
+    @ViewBuilder
+    private var menu: some View {
+        if session.pinned {
+            Button("Unpin Tab") { session.pinned = false }
+        } else if !session.isNew {
+            Button("Pin Tab") { session.pinned = true }
+        }
+        Button("Close Tab", action: onClose)
+    }
+
+    private func middleClick() {
+        if !session.pinned { onClose() }
     }
 
     private var icon: some View {
@@ -778,7 +805,7 @@ struct TabBox: View {
     static func spokenLabel(_ session: Session, _ state: TabState) -> String {
         // Without a message, the account is the title.
         let account = session.title == session.agent.label ? [] : [session.agent.label]
-        return ([session.title, state.rawValue] + account).joined(separator: ", ")
+        return ([session.title, state.rawValue] + account + (session.pinned ? ["Pinned"] : [])).joined(separator: ", ")
     }
 }
 

@@ -114,6 +114,7 @@ extension SessionHistory {
             checkAgentProcesses()
             checkPast()
             checkStore()
+            checkPins()
             checkSavedState()
             checkStopped()
             checkWorkspace()

@@ -288,6 +288,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
                 close(tab, beside: chat)
             } else if panel.maximized {
                 panel.maximized = false // Without tabs. The hidden chat must not close.
+            } else if chat.pinned {
+                NSSound.beep() // Only its menu closes it.
             } else {
                 close(chat)
             }
@@ -498,6 +500,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     /// the user sends a message.
     func session(for tab: SavedTab, in project: Project, text: String, attachments: [Attachment] = [], skill: Skill? = nil) -> Session {
         let session = chat(for: tab, in: project, text: text, attachments: attachments, skill: skill)
+        session.pinned = tab.pinned ?? false
         for side in tab.side ?? [] {
             if let kind = SideTab.Kind(rawValue: side.type) { addSideTab(kind, id: side.id, address: side.address, beside: session) }
         }
@@ -569,6 +572,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         func listed(_ path: String) -> Project { store.open(Project(path: path, lastOpened: nil, isFavorite: false)) }
         let unsent = Dictionary(drafts.map { ($0.tab.id, $0) }) { $1 }
         saved.projects?.forEach { _ = listed($0.path) }
+        store.restore(pins: saved.pins ?? [])
         let tabs = saved.tabs(with: drafts)
         for tab in tabs {
             store.add(session(for: tab, in: listed(tab.project), text: unsent[tab.id]?.text ?? "", attachments: unsent[tab.id]?.attachments ?? []))

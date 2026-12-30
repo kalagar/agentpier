@@ -39,12 +39,14 @@ final class Session: Identifiable {
     var suggestion: String?
     /// Turns that had finished when the user last left this tab.
     var seen = 0
+    /// A small tab at the left end, which ⌘W leaves open.
+    var pinned = false
 
     var agent: AgentID { setup?.agent ?? fixedAgent ?? .fallback }
     /// The options can still change, so the tab goes by its account.
     var isNew: Bool { setup != nil && !locked }
     /// Nothing would be missed if another chat took its place.
-    var isUnused: Bool { isNew && !hasDraft && sideTabs.isEmpty }
+    var isUnused: Bool { isNew && !pinned && !hasDraft && sideTabs.isEmpty }
     /// The first line of the first message, so sessions in one project differ.
     var title: String { (chat.name ?? chat.firstMessage?.title)?.firstLine ?? agent.label }
     /// Model and effort, as the composer names them.
@@ -105,7 +107,8 @@ final class Session: Identifiable {
                  effort: setup?.effort ?? fixedPreference?.effort ?? chat.reported.effort,
                  permission: (isNew ? setup?.permission : chat.permission)?.saved(for: agent.provider),
                  conversation: chat.resumableID, stopped: chat.savedStop,
-                 side: savedSideTabs.isEmpty ? nil : savedSideTabs, sideFront: frontSideTab)
+                 side: savedSideTabs.isEmpty ? nil : savedSideTabs, sideFront: frontSideTab,
+                 pinned: pinned ? true : nil)
     }
 
     /// A tab whose conversation exists already.
@@ -230,6 +233,8 @@ final class SessionStore {
     /// The tabs of all projects.
     private(set) var sessions: [Session] = []
     private(set) var selectedPath: String?
+    /// Pinned chats without a tab. A chat with one has `Session.pinned` instead.
+    private(set) var pins: [SavedSessions.Pin] = []
     /// The tab in front in each project, by project path.
     private var selectedTabs: [String: UUID] = [:]
     /// Folder checks read the disk, which nothing observes; bump to check again.
@@ -264,7 +269,11 @@ final class SessionStore {
         Set(sessions.compactMap { tab in tab.chat.sessionID.map { PastConversation.key(tab.agent, $0) } })
     }
 
-    func tabs(of project: Project) -> [Session] { sessions.filter { $0.project.path == project.path } }
+    /// The pinned ones first.
+    func tabs(of project: Project) -> [Session] {
+        let tabs = sessions.filter { $0.project.path == project.path }
+        return tabs.filter(\.pinned) + tabs.filter { !$0.pinned }
+    }
 
     func state(of session: Session) -> TabState { session.state(front: session.id == selected?.id) }
 
@@ -295,7 +304,7 @@ final class SessionStore {
                 return .init(id: id, agent: agent, project: tab.project, model: tab.model, effort: tab.effort)
             },
             projects: projects.map { .init(path: $0.path, front: selectedTabs[$0.path]) },
-            selectedProject: selectedPath, tabs: saved, accounts: accounts)
+            selectedProject: selectedPath, tabs: saved, accounts: accounts, pins: pins.isEmpty ? nil : pins)
     }
 
     private func saveDrafts() {
@@ -374,6 +383,48 @@ final class SessionStore {
     /// Damaged files that could not be renamed; they are left as they are.
     var blockedFiles: [String] { [sessionsFile, draftsFile].filter(\.blocked).map(\.url.path) }
 
+    // MARK: Pins
+
+    /// The pinned chats of a project, newest first. `listed`: its past
+    /// conversations. A closed one that is not among them does not show.
+    func pinned(in project: Project, listed: [PastConversation]) -> [PastConversation] {
+        let known = Dictionary(listed.map { ($0.key, $0) }) { $1 }
+        let open: [PastConversation] = tabs(of: project).compactMap { tab in
+            guard tab.pinned, let id = tab.chat.sessionID else { return nil }
+            // A chat that just started is not listed yet.
+            return known[PastConversation.key(tab.agent, id)]
+                ?? PastConversation(id: id, agent: tab.agent, title: tab.title, last: Date())
+        }
+        let closed = pins.filter { $0.project == project.path }.compactMap { known[PastConversation.key($0.agent, $0.id)] }
+        return (open + closed).sorted(by: PastConversation.isNewer)
+    }
+
+    func isPinned(_ conversation: PastConversation) -> Bool {
+        tab(of: conversation)?.pinned ?? pins.contains { $0.agent == conversation.agent && $0.id == conversation.id }
+    }
+
+    /// From a list of past conversations, with a tab or without.
+    func pin(_ conversation: PastConversation, in project: Project, _ pinned: Bool) {
+        if let tab = tab(of: conversation) { tab.pinned = pinned; return }
+        pins.removeAll { $0.agent == conversation.agent && $0.id == conversation.id }
+        if pinned { pins.append(.init(id: conversation.id, agent: conversation.agent, project: project.path)) }
+    }
+
+    func tab(of conversation: PastConversation) -> Session? {
+        sessions.first { $0.agent == conversation.agent && $0.chat.sessionID == conversation.id }
+    }
+
+    /// The last run's, before its tabs are added.
+    func restore(pins: [SavedSessions.Pin]) { self.pins = pins }
+
+    /// A tab that takes a pinned chat takes its pin.
+    private func takePin(_ session: Session) {
+        guard let id = session.chat.sessionID,
+              let index = pins.firstIndex(where: { $0.agent == session.agent && $0.id == id }) else { return }
+        pins.remove(at: index)
+        session.pinned = true
+    }
+
     // MARK: Changes
 
     /// Every change of the tab in front goes through here.
@@ -415,6 +466,7 @@ final class SessionStore {
 
     /// Adds a tab to its project, which must be listed, and selects it.
     func add(_ session: Session) {
+        takePin(session)
         sessions.append(session)
         select(session)
     }
@@ -423,6 +475,7 @@ final class SessionStore {
     func replace(_ old: Session, with session: Session) {
         guard let index = sessions.firstIndex(where: { $0.id == old.id }) else { return add(session) }
         old.stop()
+        takePin(session)
         sessions[index] = session
         select(session)
     }
@@ -434,6 +487,11 @@ final class SessionStore {
         var tab = session.saved
         // The user ended this turn, not the app.
         if session.busy { tab.stopped = nil }
+        // A pinned chat stays in the project's list, which then holds the pin.
+        if session.pinned, let id = session.chat.resumableID {
+            pins.append(.init(id: id, agent: session.agent, project: path))
+            tab.pinned = nil
+        }
         closed.append(SavedDraft(tab: tab, text: session.unsent, attachments: session.unsentAttachments, skill: session.unsentSkill))
         session.stop()
         change {
@@ -461,6 +519,7 @@ final class SessionStore {
         guard let index = projects.firstIndex(where: { $0.path == project.path }) else { return }
         tabs(of: project).forEach { $0.stop() }
         closed.removeAll { $0.tab.project == project.path }
+        pins.removeAll { $0.project == project.path }
         change {
             sessions.removeAll { $0.project.path == project.path }
             selectedTabs[project.path] = nil

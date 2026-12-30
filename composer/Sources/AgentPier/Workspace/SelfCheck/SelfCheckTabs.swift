@@ -59,6 +59,15 @@ extension SessionHistory {
             settle()
         }
         settle()
+        sessions[1].pinned = true
+        sessions[2].pinned = true
+        settle()
+        let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
+        host.cacheDisplay(in: host.bounds, to: rep)
+        try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "/tmp/agentpier-pins.png"))
+        sessions[1].pinned = false
+        sessions[2].pinned = false
+        settle()
         let ids = sessions.map(\.id)
         // In the background, on the selected tab and on a close button.
         for (x, id) in [(60, ids[0]), (204, ids[1]), (492, ids[3]), (134, ids[0])] as [(CGFloat, UUID)] {

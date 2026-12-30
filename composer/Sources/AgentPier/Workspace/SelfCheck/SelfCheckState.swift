@@ -60,6 +60,46 @@ extension SessionHistory {
         precondition(chat.items.map(\.text) == [a.missingText])
     }
 
+    /// Pinned tabs come first, and the pin outlives the tab and the app.
+    @MainActor
+    static func checkPins() {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let project = Project(path: "/nonexistent/pins", lastOpened: nil, isFavorite: false), agent = AgentID.fallback
+        func chat(_ id: String) -> Session {
+            let chat = DeferredChat(restoring: id, agent: agent, project: project) { _ in preconditionFailure("started") }
+            return Session(id: UUID(), agent: agent, project: project, preference: LaunchPreference(), chat: chat)
+        }
+        let listed = ["c1", "c2"].map { PastConversation(id: $0, agent: agent, title: $0, last: .distantPast) }
+        let store = SessionStore(folder: folder)
+        store.open(project)
+        let tabs = [chat("c1"), chat("c2")]
+        tabs.forEach(store.add)
+        tabs[1].pinned = true
+        precondition(store.tabs(of: project).map(\.id) == [tabs[1].id, tabs[0].id])
+        precondition(store.pinned(in: project, listed: listed).map(\.id) == ["c2"] && store.isPinned(listed[1]))
+
+        store.close(tabs[1])
+        precondition(store.pins.map(\.id) == ["c2"] && store.pinned(in: project, listed: listed).map(\.id) == ["c2"])
+        precondition(store.takeClosed(listed[1])?.tab.pinned == nil)
+        store.pin(listed[0], in: project, true)
+        precondition(tabs[0].pinned && store.pins.count == 1)
+        store.save()
+        let saved = SessionStore(folder: folder).load().saved
+        precondition(saved.pins == store.pins && saved.tabs?.map(\.pinned) == [true])
+
+        // Its new tab takes the pin.
+        let again = chat("c2")
+        store.add(again)
+        precondition(again.pinned && store.pins.isEmpty)
+        store.pin(listed[1], in: project, false)
+        precondition(!again.pinned && !store.isPinned(listed[1]))
+        again.pinned = true
+        store.close(again)
+        store.remove(project)
+        precondition(store.pins.isEmpty)
+    }
+
     /// In a temporary folder, with projects that do not exist, so nothing starts.
     @MainActor
     static func checkSavedState() {

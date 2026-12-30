@@ -17,6 +17,12 @@ struct SavedSessions: Codable, Equatable {
         var front: UUID?
     }
 
+    struct Pin: Codable, Equatable {
+        var id: String
+        var agent: AgentID
+        var project: String
+    }
+
     var version = 1
     /// `selected` and `sessions` repeat the started chats for app versions from
     /// before `tabs`, which read nothing else and drop the rest when they save.
@@ -28,6 +34,8 @@ struct SavedSessions: Codable, Equatable {
     var tabs: [SavedTab]?
     /// Accounts of the tabs, to name one and read its chats after it was removed.
     var accounts: [AccountConfig]?
+    /// Pinned chats without a tab.
+    var pins: [Pin]?
 
     /// The tabs to reopen. After an older version wrote the file, tabs with
     /// unsent text come back from the drafts.
@@ -84,6 +92,8 @@ struct SavedTab: Codable, Equatable {
     /// The tabs in the side panel, and the one in front.
     var side: [SavedSideTab]?
     var sideFront: UUID?
+    /// Nil also for one that is not.
+    var pinned: Bool?
 
     var isTerminal: Bool { agent == nil && side == nil }
 }
