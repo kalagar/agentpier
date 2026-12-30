@@ -1,7 +1,7 @@
 ---
 title: "Keep suggestions current across accounts and projects"
 ticket: 4
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "04c3e68d8b33d9d3afa7ce5618616bdf326bd997"
@@ -49,3 +49,7 @@ Paths are under `composer/Sources/AgentPier`. "Self-check" is `cd composer && sw
 - Level: medium, one fresh reviewer. Fixed: repeated notices started several lookups; a late refresh could blank the next project's list; no check for the new-session line.
 - Not changed: the refresh button hides with an unmatched word (see Rulings); the late-reply check does not drive the menu.
 - Coverage gaps: the fixes were not reviewed again.
+
+## Hand check
+
+- 2026-12-30: Mansour ran the seven hand checks (refresh in Codex and Claude, held stale skill, quit and reopen, send after deleting the name, both themes, Copilot if used) on a build of the story branch and reported "All passed". This covers the button, lines, click and relaunch items marked NOT VERIFIED above. The load-failure line, a project switch with the list open and a real Codex change notice were not part of the checks.
