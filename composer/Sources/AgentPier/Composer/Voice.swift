@@ -22,7 +22,8 @@ final class Voice {
         VoiceModel(id: "openai_whisper-base", name: "Base", megabytes: 147, note: "Fastest, least accurate"),
         VoiceModel(id: "openai_whisper-small_216MB", name: "Small", megabytes: 217, note: "Good on 8 GB Macs"),
         VoiceModel(id: "openai_whisper-large-v3-v20240930_626MB", name: "Large v3 Turbo", megabytes: 627, note: "Best balance"),
-        VoiceModel(id: "openai_whisper-large-v3-v20240930", name: "Large v3 Turbo, full", megabytes: 1620, note: "Most accurate, needs memory"),
+        VoiceModel(id: "openai_whisper-large-v3-v20240930", name: "Large v3 Turbo, full", megabytes: 1620, note: "Nearly as accurate, much faster"),
+        VoiceModel(id: "openai_whisper-large-v3", name: "Large v3", megabytes: 3090, note: "Most accurate, slowest, needs memory"),
     ]
 
     static var recommended: VoiceModel {
