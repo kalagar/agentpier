@@ -1,7 +1,7 @@
 ---
 title: "Switch branch and worktree from a chat"
 ticket: 24
-status: built
+status: done
 baseline_revision: "e0da616423faa5ae2f8607f1f15af6f2d51da11a"
 ---
 
@@ -52,3 +52,7 @@ The first check of the ticket passed: with `claude` 2.1.358 and `codex-cli` 0.18
 Level medium, one fresh reviewer for both passes. 11 findings: 10 fixed (copilot in a worktree, main worktree missing from past lists, blocked tab, snapshots after a move, side chats, switch timeout, slow polling, removed worktree on first message, two worktrees with one name, subfolder project).
 
 Rejected: "Codex may keep the first folder" - `thread/list` showed the resumed folder in a live probe.
+
+## Done
+
+2026-12-31: Mansour marked the story done after trying it. The checks marked NOT VERIFIED above have no recorded result.
