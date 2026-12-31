@@ -1,7 +1,7 @@
 ---
 title: "Add an account in Settings"
 ticket: "story-add-an-account-in-settings"
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "0de2afcb1e82a5c25fb39768a5d7c1e0febff04b"
@@ -37,3 +37,5 @@ the file and the running list could differ; a new `accounts.json` lost the toolb
 - Ruling: the folder is shown, not typed - it cannot collide - a user cannot pick an existing folder.
 - Ruling: no cmux icon at add time - no requirement asks for it - it appears after `./install.sh`.
 - Known limit: `./install.sh --reconfigure` rebuilds the list and drops accounts added in the app.
+
+Marked done by Mansour, 2026-12-31. The rows above that say NOT VERIFIED were not re-run.
