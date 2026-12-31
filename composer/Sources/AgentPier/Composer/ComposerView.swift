@@ -31,7 +31,7 @@ struct ComposerView: View {
                         StatusLine(model: model)
                         past
                         if !model.hasFixedProject {
-                            RecentProjectsView(model: model).padding(.top, Theme.Space.xs)
+                            RecentProjectsView(model: model).padding(.top, Theme.isTerminal ? Theme.Space.xs : Theme.Space.lg)
                         }
                         Spacer(minLength: Theme.Space.lg)
                     }
@@ -551,17 +551,17 @@ private struct RecentProjectsView: View {
         VStack(alignment: .leading, spacing: 2.zoomed) {
             HStack {
                 Text("Recent projects")
-                    .font(Theme.Typeface.sectionLabel)
+                    .font(Theme.Typeface.secondaryMedium)
                     .foregroundStyle(Theme.Palette.textMuted)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button { model.browse() } label: {
-                    Label("Browse…", systemImage: "folder.badge.plus").labelStyle(.titleAndIcon)
-                }
-                .buttonStyle(QuietButtonStyle())
+                Button("Browse…") { model.browse() }
+                    .buttonStyle(.plain)
+                    .font(Theme.Typeface.secondaryMedium)
+                    .foregroundStyle(Theme.Palette.focus)
                 .help("Choose any folder (⌘O)")
             }
-            .padding(.horizontal, 10.zoomed)
+            .padding(.horizontal, 8.zoomed)
             .padding(.bottom, 4.zoomed)
 
             if all.isEmpty {
@@ -591,8 +591,8 @@ private struct RecentProjectsView: View {
                     Text(model.showAllRecents ? "Show fewer" : "Show all \(all.count)")
                 }
                 .buttonStyle(QuietButtonStyle())
-                .padding(.leading, 4.zoomed)
-                .padding(.top, 2.zoomed)
+                .padding(.leading, 2.zoomed)
+                .padding(.top, 6.zoomed)
             }
         }
     }
@@ -610,13 +610,17 @@ private struct KeyboardHints: View {
     }
 
     @ViewBuilder private var hints: some View {
-        KeyHint(keys: "⌘ ↩", label: "Start")
         if showsProjects {
-            KeyHint(keys: "⌘ O", label: "Browse")
-            KeyHint(keys: "⌘ F", label: "Projects")
-            KeyHint(keys: AgentID.shortcutRange, label: "Agent")
+            // The launcher, as Figma's "09 Quick Launcher". Return, not its ⌘⏎: story 22.
+            KeyHint(keys: "↩", label: "Start", boxed: true)
+            KeyHint(keys: "⌘O", label: "Browse", boxed: true)
+            KeyHint(keys: "⌘F", label: "Projects", boxed: true)
+            KeyHint(keys: AgentID.shortcutRange, label: "Account", boxed: true)
+            KeyHint(keys: "esc", label: "Close", boxed: true)
+        } else {
+            KeyHint(keys: "⌘ ↩", label: "Start")
+            KeyHint(keys: "⌘ + / ⌘ −", label: "Zoom")
+            KeyHint(keys: "esc", label: "Close")
         }
-        KeyHint(keys: "⌘ + / ⌘ −", label: "Zoom")
-        KeyHint(keys: "esc", label: "Close")
     }
 }

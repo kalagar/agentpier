@@ -105,42 +105,30 @@ struct ProjectRow: View {
 
     var body: some View {
         HStack(spacing: 10.zoomed) {
-            Image(systemName: isSelected ? "folder.fill" : "folder")
+            Image(systemName: isSelected && compact ? "folder.fill" : "folder")
                 .font(Theme.font(13))
                 .foregroundStyle(isSelected ? Theme.Palette.textPrimary : Theme.Palette.textMuted)
                 .frame(width: 18.zoomed)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2.zoomed) {
-                HStack(spacing: 6.zoomed) {
-                    Text(project.name)
-                        .font(compact ? Theme.Typeface.control : Theme.Typeface.body)
-                        .foregroundStyle(project.exists ? Theme.Palette.textPrimary : Theme.Palette.textMuted)
-                        .lineLimit(1)
-                    if project.isGitRepository {
-                        Image(systemName: "arrow.triangle.branch")
-                            .font(Theme.font(9.5, .medium))
-                            .foregroundStyle(Theme.Palette.textMuted)
-                            .help("Git repository")
-                            .accessibilityLabel("Git repository")
-                    }
-                    if !project.exists {
-                        Text("Missing").font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.error)
-                    }
+            if compact {
+                VStack(alignment: .leading, spacing: 2.zoomed) {
+                    HStack(spacing: 6.zoomed) { title }
+                    path.font(Theme.Typeface.path)
                 }
-                Text(project.abbreviatedPath)
-                    .font(Theme.Typeface.path)
-                    .foregroundStyle(Theme.Palette.textMuted)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+            } else {
+                HStack(spacing: 8.zoomed) {
+                    title
+                    path.font(Theme.Typeface.secondary)
+                }
             }
             Spacer(minLength: 8.zoomed)
             trailing
                 .transaction { $0.animation = nil }
         }
         .padding(.horizontal, 10.zoomed)
-        .frame(height: (compact ? 44 : 46).zoomed)
+        .frame(height: (compact ? 44 : 34).zoomed)
         .background(RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous)
-            .fill(isSelected && !compact ? Theme.Palette.elevated
+            .fill(isSelected && !compact ? Theme.Palette.selection
                   : (hovering || isHighlighted ? (compact ? Theme.Palette.rowHighlight : Theme.Palette.hover) : .clear)))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
@@ -148,6 +136,31 @@ struct ProjectRow: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(project.name), \(project.abbreviatedPath)")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    @ViewBuilder private var title: some View {
+        Text(project.name)
+            .font(Theme.Typeface.control)
+            .foregroundStyle(project.exists ? Theme.Palette.textPrimary : Theme.Palette.textMuted)
+            .lineLimit(1)
+            .layoutPriority(1) // A long path is cut before the name.
+        if project.isGitRepository {
+            Image(systemName: "arrow.triangle.branch")
+                .font(Theme.font(9.5, .medium))
+                .foregroundStyle(Theme.Palette.textMuted)
+                .help("Git repository")
+                .accessibilityLabel("Git repository")
+        }
+        if !project.exists {
+            Text("Missing").font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.error)
+        }
+    }
+
+    private var path: some View {
+        Text(project.abbreviatedPath)
+            .foregroundStyle(Theme.Palette.textMuted)
+            .lineLimit(1)
+            .truncationMode(.middle)
     }
 
     @ViewBuilder private var trailing: some View {
@@ -168,13 +181,13 @@ struct ProjectRow: View {
             } else {
                 if project.isFavorite {
                     Image(systemName: "star.fill")
-                        .font(Theme.font(10))
-                        .foregroundStyle(Theme.Palette.faded(Theme.Palette.warning, 0.8))
+                        .font(Theme.font(11))
+                        .foregroundStyle(Theme.Palette.warning)
                         .accessibilityLabel("Favorite")
                 }
                 if !compact || project.lastOpened != nil {
                     Text(RelativeTime.string(project.lastOpened))
-                        .font(Theme.Typeface.caption)
+                        .font(compact ? Theme.Typeface.caption : Theme.Typeface.secondary)
                         .foregroundStyle(Theme.Palette.textMuted)
                         .monospacedDigit()
                 }

@@ -184,6 +184,7 @@ enum Theme {
         static var controlMedium: Font { font(13, .medium) }
         static var controlSemibold: Font { font(13, .semibold) }
         static var secondary: Font { font(12) }
+        static var secondaryMedium: Font { font(12, .medium) }
         static var caption: Font { font(11) }
         static var sectionLabel: Font { font(11, .medium) }
         static var key: Font { mono(11) }
