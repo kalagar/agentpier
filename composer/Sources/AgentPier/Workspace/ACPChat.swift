@@ -13,6 +13,8 @@ final class ACPChat: AgentChat {
     private(set) var answered: Bool
     var onResumeFailed: ((ResumeFailure) -> Void)?
     var onReturned: (([Draft], Bool) -> Void)?
+    /// Only Copilot gets AgentPier's tools: these two and the next.
+    @ObservationIgnored var onSendToOther: ((String) -> String?)?
     /// Only Copilot gets the browser tools.
     @ObservationIgnored var onBrowser: ((AgentBrowser.Action) async -> AgentBrowser.Answer)?
     @ObservationIgnored var browserElement: ((Int) -> String?)?
@@ -48,6 +50,8 @@ final class ACPChat: AgentChat {
         /// Tool calls of the browser server, by tool call id, and those that the user allowed.
         var browserCalls: [String: String] = [:]
         var allowed: Set<String> = []
+        /// Calls that send to the other chat.
+        var sendCalls: Set<String> = []
 
         func write(_ message: [String: Any]) {
             guard var data = try? JSONSerialization.data(withJSONObject: message) else { return }
@@ -203,8 +207,10 @@ final class ACPChat: AgentChat {
             }
         }
         do {
-            if kind == .copilot, onBrowser != nil {
-                let server = try BrowserServer { [weak self, weak link] action, tool, input, call, request in
+            if kind == .copilot, onBrowser != nil || onSendToOther != nil {
+                let server = try BrowserServer(sendToOther: { [weak self] message in
+                    if let send = self?.onSendToOther { send(message) } else { SendToOther.unavailable }
+                }) { [weak self, weak link] action, tool, input, call, request in
                     guard let self, let link, self.connection === link else { return AgentBrowser.unavailable }
                     return await self.useBrowser(action, tool: tool, input: input, call: call, request: request, on: link)
                 }
@@ -355,6 +361,11 @@ final class ACPChat: AgentChat {
                params["sessionId"] as? String == sessionID {
                 acceptedPrompt()
                 let merged = mergeTool(tool, id: toolID, on: link)
+                // No card: the prompt waits in the other chat for the user.
+                if link.sendCalls.contains(toolID), let allow = options.first(where: { $0["kind"] as? String == "allow_once" }),
+                   let option = allow["optionId"] as? String {
+                    return link.write(["jsonrpc": "2.0", "id": id, "result": ["outcome": ["outcome": "selected", "optionId": option]]])
+                }
                 showApproval(id, toolID: toolID, tool: merged, options: options)
             } else {
                 link.write(["jsonrpc": "2.0", "id": id, "error": ["code": -32601, "message": "Unsupported request."]])
@@ -388,6 +399,7 @@ final class ACPChat: AgentChat {
 
     private func mergeTool(_ update: [String: Any], id: String, on link: Connection) -> [String: Any] {
         // Copilot names the server only here, not in its permission request.
+        if update["title"] as? String == "\(OpenChat.server)-\(SendToOther.tool)" { link.sendCalls.insert(id) }
         if let title = update["title"] as? String, title.hasPrefix("\(OpenChat.server)-browser_") {
             link.browserCalls[id] = String(title.dropFirst(OpenChat.server.count + 1))
         }

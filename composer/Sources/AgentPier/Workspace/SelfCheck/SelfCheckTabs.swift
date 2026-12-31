@@ -2,6 +2,38 @@ import AppKit
 import SwiftUI
 
 extension SessionHistory {
+    /// Two chats side by side, and the marking of what one sends the other.
+    @MainActor
+    static func checkPairs() {
+        let marked = PeerMessage(.reply, from: "Codex · right chat", body: "One\n\n[two]")
+        precondition(PeerMessage(marked.text) == marked)
+        precondition(PeerMessage("[Reply from me]\n\nx") == nil && PeerMessage("hello") == nil)
+
+        let project = Project(path: "/nonexistent/pairs", lastOpened: nil, isFavorite: false), agent = AgentID.fallback
+        let store = SessionStore()
+        store.open(project)
+        let tabs = ["a", "b", "c"].map { name in
+            Session(id: UUID(), agent: agent, project: project, preference: LaunchPreference(),
+                    chat: DeferredChat(restoring: name, agent: agent, project: project) { _ in Fake() })
+        }
+        tabs.forEach(store.add)
+        store.pair(tabs[0], tabs[2])
+        // The right one moves beside the left one and gets the keyboard.
+        precondition(store.tabs(of: project).map(\.id) == [tabs[0], tabs[2], tabs[1]].map(\.id))
+        precondition(store.shown.map(\.id) == [tabs[0].id, tabs[2].id] && store.selected === tabs[2])
+        precondition(store.partner(of: tabs[0]) === tabs[2] && store.isRight(tabs[2]) && !store.isRight(tabs[0]))
+        // Another tab shows alone, and the pair stays.
+        store.select(tabs[1])
+        precondition(store.shown.map(\.id) == [tabs[1].id] && store.partner(of: tabs[2]) === tabs[0])
+        // Closing one half leaves the other in front.
+        store.select(tabs[0])
+        store.close(tabs[0])
+        precondition(store.selected === tabs[2] && store.pairs.isEmpty)
+        // A saved pair with a tab that is gone is dropped.
+        store.restore(pairs: [[tabs[2].id, UUID()], [tabs[2].id, tabs[1].id]])
+        precondition(store.pairs == [[tabs[2].id, tabs[1].id]])
+    }
+
     /// The tab strip: its widths, what VoiceOver reads, and clicks as the window gets them.
     @MainActor
     static func checkTabStrip() {
@@ -9,6 +41,7 @@ extension SessionHistory {
         precondition([1, 2, 3].map { TabRow.tabWidth(strip: 1000, count: $0) } == [1000, 498, (1000 - 8) / 3])
         precondition([4, 5, 40].map { TabRow.tabWidth(strip: 572, count: $0) } == [140, 140, 140])
         precondition(TabRow.tabWidth(strip: 100, count: 2) == 100)
+        checkPairs()
 
         let project = Project(path: "/nonexistent/tabs", lastOpened: nil, isFavorite: false), agent = AgentID.fallback
         func chat(_ title: String) -> (Session, Fake) {

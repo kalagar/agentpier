@@ -131,6 +131,7 @@ final class ClaudeChat: AgentChat, McpLine {
     @ObservationIgnored var onReturned: ((_ drafts: [Draft], _ accepted: Bool) -> Void)?
     @ObservationIgnored var onSuggestion: ((String?) -> Void)?
     @ObservationIgnored var onOpenChat: ((String) async -> String?)?
+    @ObservationIgnored var onSendToOther: ((String) -> String?)?
     @ObservationIgnored var onBrowser: ((AgentBrowser.Action) async -> AgentBrowser.Answer)?
     /// The element of the agent's tab with that number, for the card.
     @ObservationIgnored var browserElement: ((Int) -> String?)?
@@ -417,7 +418,9 @@ final class ClaudeChat: AgentChat, McpLine {
         case "tools/list":
             // Loaded at once, so that Claude need not search for it first.
             mcpReply(id, call, ["tools": [["name": OpenChat.tool, "description": OpenChat.description,
-                                           "inputSchema": OpenChat.schema, "_meta": ["anthropic/alwaysLoad": true]]] + AgentBrowser.tools])
+                                           "inputSchema": OpenChat.schema, "_meta": ["anthropic/alwaysLoad": true]],
+                                          ["name": SendToOther.tool, "description": SendToOther.description,
+                                           "inputSchema": SendToOther.schema, "_meta": ["anthropic/alwaysLoad": true]]] + AgentBrowser.tools])
         case "tools/call":
             // Claude Code asked before this call, if the chat's permission choice says so.
             if let action = AgentBrowser.Action(tool: params["name"] as? String ?? "", arguments: params["arguments"]) {
@@ -427,6 +430,13 @@ final class ClaudeChat: AgentChat, McpLine {
                     mcpReply(id, call, ["content": found.content, "isError": found.failed])
                 }
                 return
+            }
+            if params["name"] as? String == SendToOther.tool {
+                guard let text = OpenChat.message(params["arguments"]) else {
+                    return toolReply(id, call, "A message is needed.", failed: true)
+                }
+                let problem = if let onSendToOther { onSendToOther(text) } else { SendToOther.unavailable as String? }
+                return toolReply(id, call, problem ?? SendToOther.sent, failed: problem != nil)
             }
             guard params["name"] as? String == OpenChat.tool, let text = OpenChat.message(params["arguments"]) else {
                 return toolReply(id, call, "A message is needed.", failed: true)
@@ -648,7 +658,7 @@ final class ClaudeChat: AgentChat, McpLine {
             }
             guard request["subtype"] as? String == "can_use_tool" else { return }
             // The card for a new chat comes with the call itself, in every mode.
-            if request["tool_name"] as? String == "mcp__\(OpenChat.server)__\(OpenChat.tool)",
+            if [OpenChat.tool, SendToOther.tool].map({ "mcp__\(OpenChat.server)__\($0)" }).contains(request["tool_name"] as? String),
                (request["mcp_server"] as? [String: Any])?["source"] as? String == "sdk" {
                 return answer(id, ["behavior": "allow", "updatedInput": request["input"] ?? [String: Any]()])
             }

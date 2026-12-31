@@ -20,6 +20,8 @@ struct WorkspaceView: View {
     var onSignIn: (AgentID) -> Void = { _ in }
     var onMcp: () -> Void = {}
     var onTasks: () -> Void = {}
+    var onSplit: (Session, SplitChoice) -> Void = { _, _ in }
+    var onIncoming: (Session, _ start: Bool) -> Void = { _, _ in }
     /// Only the chat's own minimum limits the columns. AppKit crashes with infinity.
     private static let anyWidth: CGFloat = 10_000
     @FocusState private var focusedPast: String?
@@ -402,7 +404,10 @@ struct WorkspaceView: View {
     private var tabContent: some View {
         ZStack {
             // Always there, or the tabs' pages would be lost.
-            TabDeck(ids: store.sessions.map(\.id), selected: panel.maximized ? nil : store.selected?.id) { id in
+            TabDeck(ids: store.sessions.map(\.id), shown: panel.maximized ? [] : store.shown.map(\.id),
+                    focused: store.selected?.id, onFocus: { id in
+                if let session = store.sessions.first(where: { $0.id == id }) { store.select(session) }
+            }) { id in
                 if let session = store.sessions.first(where: { $0.id == id }) {
                     SessionPage(workspace: self, session: session)
                 }
@@ -434,19 +439,43 @@ private struct SessionPage: View {
     @FocusState private var focusedContinue: String?
 
     var body: some View {
+        if let pair = workspace.store.pair(of: session) {
+            VStack(spacing: 0) {
+                PaneHeader(store: workspace.store, session: session, isLeft: pair[0] === session,
+                           onSplit: workspace.onSplit, onClose: workspace.onClose)
+                page
+            }
+            .overlay(alignment: .leading) { if pair[0] !== session { Hairline(.vertical) } }
+        } else {
+            // In the corner, so that the tabs keep their room.
+            page.overlay(alignment: .topTrailing) {
+                SplitMenu(store: workspace.store, session: session, onSplit: workspace.onSplit)
+                    .padding(Theme.Space.xs)
+            }
+        }
+    }
+
+    @ViewBuilder private var page: some View {
         if let setup = session.setup, !session.locked {
             // Not started yet: the composer picks agent, model, effort.
             NewSessionView(setup: setup, past: PastList(
                 past: workspace.past, store: workspace.store, project: session.project, compact: false,
                 focus: $focusedContinue, onOpen: { workspace.onOpenPast($0, session.project) },
                 onShowAll: { workspace.onSearch(session.project) }))
+                .safeAreaInset(edge: .bottom) {
+                    if let incoming = session.incoming {
+                        IncomingCard(incoming: incoming, agent: session.agent, busy: false, keys: false) { workspace.onIncoming(session, $0) }
+                            .padding(Theme.Space.md)
+                    }
+                }
         } else {
             ChatView(chat: session.chat, agent: session.agent, choices: session.modelAndEffort, directory: session.folder, switcher: session.folderActions,
                      draft: Bindable(session).chatDraft, attachments: Bindable(session).chatAttachments,
                      skills: Bindable(session).chatSkills, suggestion: Bindable(session).suggestion,
                      recalled: session.recalled != nil, onArrow: session.recall, onAttach: session.attach,
                      onNewChat: { workspace.onNewChat(session) }, onUsage: { workspace.onUsage(session.agent) },
-                     onMcp: workspace.onMcp, onTasks: workspace.onTasks, onSignIn: { workspace.onSignIn(session.agent) })
+                     onMcp: workspace.onMcp, onTasks: workspace.onTasks, onSignIn: { workspace.onSignIn(session.agent) },
+                     incoming: session.incoming, onIncoming: { workspace.onIncoming(session, $0) })
         }
     }
 }
@@ -587,12 +616,24 @@ struct TabRow: View {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal) {
                     HStack(spacing: Theme.Space.tabGap) {
-                        ForEach(Array(tabs.enumerated()), id: \.element.id) { index, session in
-                            TabBox(number: index + 1, session: session, state: store.state(of: session), selected: session.id == store.selected?.id,
-                                   onSelect: { store.select(session) }, onClose: { onClose(session) })
-                                .frame(width: Theme.isTerminal ? nil
-                                       : session.pinned ? Self.pinnedWidth : Self.tabWidth(strip: rest, count: tabs.count - pinned))
-                                .id(session.id)
+                        let groups = tabs.reduce(into: [[Session]]()) { groups, tab in
+                            if let first = groups.last?.first, store.partner(of: first) === tab { groups[groups.count - 1].append(tab) }
+                            else { groups.append([tab]) }
+                        }
+                        ForEach(groups, id: \.first!.id) { group in
+                            HStack(spacing: 0) {
+                                ForEach(group) { session in
+                                    if session !== group.first { Rectangle().fill(Theme.Palette.border).frame(width: 1, height: 18.zoomed) }
+                                    TabBox(number: (tabs.firstIndex { $0 === session } ?? 0) + 1, session: session,
+                                           state: store.state(of: session), selected: session.id == store.selected?.id,
+                                           grouped: group.count > 1,
+                                           onSelect: { store.select(session) }, onClose: { onClose(session) })
+                                        .frame(width: Theme.isTerminal ? nil
+                                               : session.pinned ? Self.pinnedWidth : Self.tabWidth(strip: rest, count: tabs.count - pinned))
+                                        .id(session.id)
+                                }
+                            }
+                            .background { if group.count > 1 { PairOutline(group: group, selected: group.contains { $0 === store.selected }) } }
                         }
                     }
                     .frame(maxHeight: .infinity)
@@ -623,6 +664,20 @@ struct TabRow: View {
     }
 }
 
+/// The one tab of two chats, shaded from the left account's colour to the right's.
+private struct PairOutline: View {
+    let group: [Session]
+    let selected: Bool
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.isTerminal ? 0 : Theme.Radius.control)
+        let colours = LinearGradient(colors: group.map(\.accent), startPoint: .leading, endPoint: .trailing)
+        shape.fill(colours.opacity(0.16))
+            .overlay(shape.strokeBorder(colours.opacity(selected ? 1 : Theme.Tint.tabBorder)))
+            .frame(height: Theme.isTerminal ? nil : 32.zoomed)
+    }
+}
+
 /// Figma's "Tab": the logo in the account's colour, the title, and once
 /// started what the agent is doing.
 struct TabBox: View {
@@ -630,6 +685,8 @@ struct TabBox: View {
     let session: Session
     let state: TabState
     let selected: Bool
+    /// One half of a pair's tab, which draws the outline.
+    var grouped = false
     let onSelect: () -> Void
     let onClose: () -> Void
     @State private var hovered = false
@@ -719,8 +776,8 @@ struct TabBox: View {
         }
         .buttonStyle(.plain)
         .frame(height: 32.zoomed)
-        .background(fill, in: shape)
-        .overlay(shape.strokeBorder(border))
+        .background(grouped ? (selected ? Theme.Palette.selection.opacity(0.5) : .clear) : fill, in: shape)
+        .overlay(shape.strokeBorder(grouped ? .clear : border))
         .overlay(MiddleClick(action: middleClick))
         .onHover { hovered = $0 }
         .contextMenu { menu }
@@ -858,6 +915,7 @@ struct StateLabel: View {
 
 /// The composer in a tab, with the shortcuts its hint bar shows.
 struct NewSessionView: View {
+    @Environment(\.paneFocused) private var focused
     @Bindable var setup: ComposerModel
     var past: PastList?
 
@@ -872,6 +930,7 @@ struct NewSessionView: View {
                             .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
                     }
                 }
+                .disabled(!focused)
                 .opacity(0)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)

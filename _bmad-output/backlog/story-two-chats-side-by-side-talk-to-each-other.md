@@ -32,6 +32,9 @@ Mansour can see two chats side by side, each with its own account and model. He 
 - **REQ-08 — Failure:** IF a prompt or reply cannot be delivered, THEN AgentPier shall tell the asking agent the reason.
 
 - **REQ-09 — All agents:** AgentPier shall offer sending and replying between Claude, Codex and Copilot chats in any pairing.
+- **REQ-11 — One grouped tab:** WHILE two chats are side by side, AgentPier shall show their tabs as one tab with two halves, shaded from the left account's colour to the right's. Each half keeps its icon, title, state and close button; the group has no close button of its own.
+- **REQ-12 — Split button:** AgentPier shall offer on each chat a button that opens beside it a new chat (any account), an open chat, or the side panel's terminal or browser.
+- **REQ-13 — Switch away:** WHEN Mansour selects another tab, AgentPier shall keep the pair, and selecting either half shows both again.
 
 ## Invariants & Boundaries
 
@@ -69,7 +72,7 @@ Verify: Put two chats side by side, have one agent send the other a prompt and u
 - Decision: 2026-12-31 — Two panes in one window, not two windows. Stated by Mansour.
 - Decision: 2026-12-31 — A prompt from the other agent waits for Mansour. It does not start that agent by itself. Stated by Mansour, so no limit on the number of messages is needed.
 - Decision: 2026-12-31 — The first version works with Claude, Codex and Copilot, in any pairing. Stated by Mansour.
-- Open question: The two chats need a design. Figma decides UI, and missing screens go to Stitch first. Owner: Mansour, with Sally.
+- Design: Figma frames 14 (105:4754), 14b (105:5256) and 14c (106:5171). Approved by Mansour, 2026-12-31.
 - Decision: 2026-12-31 — One agent sends a prompt and gets the reply. The agents do not read each other's chats. Stated by Mansour, by voice.
 - Decision: 2026-12-31 — The reply makes the asking agent continue by itself. Stated by Mansour.
 - Unknown: whether Claude, Codex and Copilot can each take a tool from AgentPier at launch, without writing agent settings. Check this first.
