@@ -130,6 +130,9 @@ final class ClaudeChat: AgentChat, McpLine {
     @ObservationIgnored var onResumeFailed: ((ResumeFailure) -> Void)?
     @ObservationIgnored var onReturned: ((_ drafts: [Draft], _ accepted: Bool) -> Void)?
     @ObservationIgnored var onSuggestion: ((String?) -> Void)?
+    @ObservationIgnored var onOpenChat: ((String) async -> String?)?
+    /// The JSON-RPC ids of the open cards for a new chat, by request.
+    @ObservationIgnored private var openCalls: [String: Any] = [:]
 
     /// A message with attachments or a command that Claude has not begun to
     /// answer. Other text needs no such care: Claude takes it, or ends.
@@ -217,7 +220,7 @@ final class ClaudeChat: AgentChat, McpLine {
         do {
             try AgentRecords.run(process, tab: tab)
             write(["type": "control_request", "request_id": UUID().uuidString,
-                   "request": ["subtype": "initialize"]])
+                   "request": ["subtype": "initialize", "sdkMcpServers": [OpenChat.server]]])
             send(prompt)
         } catch {
             ended = true
@@ -362,6 +365,7 @@ final class ClaudeChat: AgentChat, McpLine {
     }
 
     func allow(_ request: ApprovalRequest, always: Bool, answers: [String: String]?) {
+        if request.toolName == OpenChat.card { return openChat(request) }
         var updated = request.input
         if let answers { updated["answers"] = answers }
         var response: [String: Any] = ["behavior": "allow", "updatedInput": updated]
@@ -370,13 +374,64 @@ final class ClaudeChat: AgentChat, McpLine {
     }
 
     func deny(_ request: ApprovalRequest) {
+        if request.toolName == OpenChat.card {
+            approvals.removeAll { $0.id == request.id }
+            guard let call = openCalls.removeValue(forKey: request.id) else { return }
+            return toolReply(request.id, call, OpenChat.declined, failed: true)
+        }
         respond(request, ["behavior": "deny", "message": "The user denied this action."])
     }
 
     private func respond(_ request: ApprovalRequest, _ response: [String: Any]) {
         approvals.removeAll { $0.id == request.id }
+        answer(request.id, response)
+    }
+
+    private func answer(_ id: String, _ response: [String: Any]) {
         write(["type": "control_response",
-               "response": ["subtype": "success", "request_id": request.id, "response": response]])
+               "response": ["subtype": "success", "request_id": id, "response": response]])
+    }
+
+    private func openChat(_ request: ApprovalRequest) {
+        approvals.removeAll { $0.id == request.id }
+        guard let call = openCalls.removeValue(forKey: request.id), let message = request.input["message"] as? String else { return }
+        let open = onOpenChat
+        Task {
+            let problem = if let open { await open(message) } else { OpenChat.unavailable as String? }
+            toolReply(request.id, call, problem ?? OpenChat.opened, failed: problem != nil)
+        }
+    }
+
+    /// Claude speaks MCP with the app's own server through control requests.
+    private func serve(_ id: String, _ message: [String: Any]) {
+        let call = message["id"] ?? 0
+        let params = message["params"] as? [String: Any] ?? [:]
+        switch message["method"] as? String {
+        case "initialize":
+            mcpReply(id, call, ["protocolVersion": params["protocolVersion"] ?? "2025-06-18",
+                                "capabilities": ["tools": [String: Any]()],
+                                "serverInfo": ["name": OpenChat.server, "version": "1.0"]])
+        case "tools/list":
+            // Loaded at once, so that Claude need not search for it first.
+            mcpReply(id, call, ["tools": [["name": OpenChat.tool, "description": OpenChat.description,
+                                           "inputSchema": OpenChat.schema, "_meta": ["anthropic/alwaysLoad": true]]]])
+        case "tools/call":
+            guard params["name"] as? String == OpenChat.tool, let text = OpenChat.message(params["arguments"]) else {
+                return toolReply(id, call, "A message is needed.", failed: true)
+            }
+            openCalls[id] = call
+            approvals.append(OpenChat.request(id: id, message: text))
+        default: // Notifications and pings.
+            mcpReply(id, call, [:])
+        }
+    }
+
+    private func toolReply(_ id: String, _ call: Any, _ text: String, failed: Bool) {
+        mcpReply(id, call, ["content": [["type": "text", "text": text]], "isError": failed])
+    }
+
+    private func mcpReply(_ id: String, _ call: Any, _ result: [String: Any]) {
+        answer(id, ["mcp_response": ["jsonrpc": "2.0", "id": call, "result": result]])
     }
 
     private func write(_ object: [String: Any]) {
@@ -575,8 +630,16 @@ final class ClaudeChat: AgentChat, McpLine {
 
         case "control_request":
             guard let id = message["request_id"] as? String,
-                  let request = message["request"] as? [String: Any],
-                  request["subtype"] as? String == "can_use_tool" else { return }
+                  let request = message["request"] as? [String: Any] else { return }
+            if request["subtype"] as? String == "mcp_message", request["server_name"] as? String == OpenChat.server {
+                return serve(id, request["message"] as? [String: Any] ?? [:])
+            }
+            guard request["subtype"] as? String == "can_use_tool" else { return }
+            // The card for a new chat comes with the call itself, in every mode.
+            if request["tool_name"] as? String == "mcp__\(OpenChat.server)__\(OpenChat.tool)",
+               (request["mcp_server"] as? [String: Any])?["source"] as? String == "sdk" {
+                return answer(id, ["behavior": "allow", "updatedInput": request["input"] ?? [String: Any]()])
+            }
             approvals.append(ApprovalRequest(id: id,
                                              toolName: request["tool_name"] as? String ?? "Tool",
                                              input: request["input"] as? [String: Any] ?? [:],

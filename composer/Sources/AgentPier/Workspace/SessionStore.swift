@@ -598,6 +598,7 @@ final class DeferredChat: AgentChat {
     @ObservationIgnored var onResumeFailed: ((ResumeFailure) -> Void)?
     @ObservationIgnored var onReturned: ((_ drafts: [Draft], _ accepted: Bool) -> Void)?
     @ObservationIgnored var onSuggestion: ((String?) -> Void)?
+    @ObservationIgnored var onOpenChat: ((String) async -> String?)?
     /// Why a message must stay in the message box.
     @ObservationIgnored var holds: ((Draft) -> String?)?
     private let project: Project
@@ -734,6 +735,10 @@ final class DeferredChat: AgentChat {
         chat.onResumeFailed = { [weak self] in self?.resumeFailed($0) }
         chat.onReturned = { [weak self] in self?.returned($0, accepted: $1) }
         chat.onSuggestion = { [weak self] in self?.onSuggestion?($0) }
+        chat.onOpenChat = { [weak self] message in
+            guard let open = self?.onOpenChat else { return OpenChat.unavailable }
+            return await open(message)
+        }
         inner = chat
         firstMessage = draft
         if resumableID == nil { sent.append(draft) }

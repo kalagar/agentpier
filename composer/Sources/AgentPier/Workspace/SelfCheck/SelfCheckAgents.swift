@@ -156,6 +156,10 @@ extension SessionHistory {
         checkSuggestions(in: folder, stub: { stub("claude", $0) }, wait: wait)
         checkClaudeImages(in: folder, stub: { stub("claude", $0) }, wait: wait)
         checkPermissions(in: folder, stub: { stub("claude", $0) }, wait: wait)
+        checkOpenChat(in: folder, stub: { script in
+            stub("claude", script)
+            stub("codex", script)
+        }, wait: wait)
         stub("copilot", "exit 1")  // The accounts in Settings ask it too.
         stub("agy", "exit 1")
         checkSignOut(in: folder, stub: { stub("claude", $0) }, wait: wait)
