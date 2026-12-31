@@ -159,10 +159,24 @@ struct SectionLabel: View {
 struct KeyHint: View {
     let keys: String
     let label: String
+    /// Figma's "Keycap": the keys in a small box, the label muted.
+    var boxed = false
     var body: some View {
         HStack(spacing: Theme.Space.xs) {
-            Text(keys)
-            Text(label)
+            if boxed {
+                Text(keys)
+                    .font(Theme.Typeface.key)
+                    .padding(.horizontal, 6.zoomed)
+                    .padding(.vertical, 1.zoomed)
+                    .background(RoundedRectangle(cornerRadius: Theme.Radius.corner(4))
+                        .fill(Theme.Palette.popoverBackground))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.Radius.corner(4))
+                        .strokeBorder(Theme.Palette.border))
+                Text(label).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.textMuted)
+            } else {
+                Text(keys)
+                Text(label)
+            }
         }
         .font(Theme.Typeface.control)
         .foregroundStyle(Theme.Palette.textSecondary)
