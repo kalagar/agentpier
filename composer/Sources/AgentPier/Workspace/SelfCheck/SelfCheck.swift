@@ -1,4 +1,5 @@
 import AppKit
+import IOKit.pwr_mgt
 import SwiftUI
 import os
 
@@ -116,6 +117,8 @@ extension SessionHistory {
         checkMarkdown()
         checkTools()
         MainActor.assumeIsolated {
+            let awake = keepDisplayAwake()
+            defer { ProcessInfo.processInfo.endActivity(awake) }
             // First: it runs the main queue, where a composer would look for real models.
             checkAgentProcesses()
             checkPast()
@@ -142,6 +145,18 @@ extension SessionHistory {
         }
         checkLeftovers()
         print("Self-check passed.")
+    }
+
+    /// The checks that click in a window fail while the display sleeps, so this
+    /// wakes it and keeps it on.
+    @MainActor
+    private static func keepDisplayAwake() -> NSObjectProtocol {
+        var assertion = IOPMAssertionID(0)
+        IOPMAssertionDeclareUserActivity("AgentPier self-check" as CFString, kIOPMUserActiveLocal, &assertion)
+        let end = Date().addingTimeInterval(10)
+        while CGDisplayIsAsleep(CGMainDisplayID()) != 0, Date() < end { RunLoop.main.run(until: .now + 0.1) }
+        precondition(CGDisplayIsAsleep(CGMainDisplayID()) == 0, "the self-check needs the screen on")
+        return ProcessInfo.processInfo.beginActivity(options: .idleDisplaySleepDisabled, reason: "AgentPier self-check")
     }
 
     /// The branch and count from `git status`: a rename is one file, a detached HEAD shows its commit.
