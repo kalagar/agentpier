@@ -1,0 +1,50 @@
+# The agent uses the browser. Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "A Claude chat looks at a page"
+description = "A Claude chat can open a web page in the side panel, read it and say what it sees."
+verify = "In a Claude chat on a demo project with a local server, ask the agent to open the page and report its heading. The report matches the tab."
+covers = ["E08-REQ-01", "E08-REQ-02", "E08-REQ-03", "E08-REQ-04", "E08-REQ-05", "E08-REQ-06", "E08-REQ-07", "E08-REQ-08", "E08-REQ-09", "E08-REQ-13", "E08-REQ-16"]
+okrs = ["OKR-1"]
+invariants = ["INV-2", "INV-3", "INV-5", "INV-6"]
+after = ["epic-side-panel"]
+hitl = false
+risk = "high"
+context = ["_bmad-output/initiative-desktop-app/tickets/epic-agent-browser/epic-agent-browser.md", "_bmad-output/initiative-desktop-app/tickets/epic-side-panel/ux-epic-side-panel/EXPERIENCE.md"]
+references = ["design — _bmad-output/initiative-desktop-app/tickets/epic-side-panel/ux-epic-side-panel/EXPERIENCE.md#browser", "design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=62-3505", "design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=13-1582"]
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "A Claude chat clicks and types on the page"
+description = "A Claude chat can click and type on the page that it opened."
+verify = "On a local demo form, a Claude chat fills the form, sends it and reports the confirmation that the tab shows."
+covers = ["E08-REQ-08", "E08-REQ-09", "E08-REQ-10", "E08-REQ-11", "E08-REQ-12", "E08-REQ-13"]
+okrs = ["OKR-1"]
+invariants = ["INV-2", "INV-6"]
+after = [1]
+hitl = false
+risk = "high"
+context = ["_bmad-output/initiative-desktop-app/tickets/epic-agent-browser/epic-agent-browser.md", "_bmad-output/initiative-desktop-app/tickets/epic-side-panel/ux-epic-side-panel/EXPERIENCE.md"]
+references = ["design — _bmad-output/initiative-desktop-app/tickets/epic-side-panel/ux-epic-side-panel/EXPERIENCE.md#browser", "design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=62-3505", "design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=13-1582"]
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Codex and Copilot chats use the browser"
+description = "Codex and Copilot chats can use the side panel browser as a Claude chat does."
+verify = "One Codex chat and one Copilot chat each fill the local demo form and report the confirmation."
+covers = ["E08-REQ-14", "E08-REQ-15"]
+okrs = ["OKR-1"]
+invariants = ["INV-2", "INV-3", "INV-6"]
+after = [2]
+hitl = false
+risk = "medium"
+context = ["_bmad-output/initiative-desktop-app/tickets/epic-agent-browser/epic-agent-browser.md", "_bmad-output/initiative-desktop-app/tickets/epic-side-panel/ux-epic-side-panel/EXPERIENCE.md"]
+references = ["design — _bmad-output/initiative-desktop-app/tickets/epic-side-panel/ux-epic-side-panel/EXPERIENCE.md#browser", "design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=62-3505", "design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=13-1582"]
+refine = true
+unknown = "Does Copilot accept a tool from AgentPier, as Claude and Codex do? Check this first."
