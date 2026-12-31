@@ -2,8 +2,10 @@ import AppKit
 import WebKit
 
 /// The tools with which an agent looks at and uses a page, in a browser tab of the side
-/// panel that AgentPier opens for its chat. Served by the same server as
-/// `OpenChat`. Claude Code decides when a call needs a card.
+/// panel that AgentPier opens for its chat. Claude gets them from the same server as
+/// `OpenChat` and decides itself when a call needs a card. Codex gets them as
+/// dynamic tools and asks unless it has Full access. Copilot gets them from
+/// `BrowserServer` and asks unless it has Allow All.
 @MainActor
 enum AgentBrowser {
     enum Action: Equatable {
@@ -37,6 +39,16 @@ enum AgentBrowser {
     struct Answer {
         var content: [[String: Any]]
         var failed = false
+
+        /// As Codex wants the result of a dynamic tool.
+        var codexResult: [String: Any] {
+            ["success": !failed, "contentItems": content.map { item in
+                if let data = item["data"] as? String, let type = item["mimeType"] as? String {
+                    return ["type": "inputImage", "imageUrl": "data:\(type);base64,\(data)"]
+                }
+                return ["type": "inputText", "text": item["text"] as? String ?? ""]
+            }]
+        }
 
         static func text(_ text: String, failed: Bool = false) -> Answer {
             Answer(content: [["type": "text", "text": text]], failed: failed)
@@ -73,16 +85,33 @@ enum AgentBrowser {
         ]
     }
 
-    /// The question on the card, for the `toolName` that Claude reports.
-    static func question(_ toolName: String) -> String? {
-        switch toolName {
-        case "mcp__\(OpenChat.server)__browser_open": "Allow Claude to open this page in the browser?"
-        case "mcp__\(OpenChat.server)__browser_read": "Allow Claude to read the page in its browser tab?"
-        case "mcp__\(OpenChat.server)__browser_screenshot": "Allow Claude to take a picture of its browser tab?"
-        case "mcp__\(OpenChat.server)__browser_click": "Allow Claude to click on the page in its browser tab?"
-        case "mcp__\(OpenChat.server)__browser_type": "Allow Claude to type on the page in its browser tab?"
+    nonisolated static let declined = "The user declined. The page is unchanged."
+
+    /// The same tools in the shape of Codex.
+    static var dynamicTools: [[String: Any]] {
+        tools.map { $0.filter { $0.key != "_meta" }.merging(["type": "function"]) { $1 } }
+    }
+
+    /// The question on the card, for a tool's own name.
+    static func question(_ tool: String, agent: String) -> String? {
+        let what: String? = switch tool {
+        case "browser_open": "open this page in the browser"
+        case "browser_read": "read the page in its browser tab"
+        case "browser_screenshot": "take a picture of its browser tab"
+        case "browser_click": "click on the page in its browser tab"
+        case "browser_type": "type on the page in its browser tab"
         default: nil
         }
+        return what.map { "Allow \(agent) to \($0)?" }
+    }
+
+    /// The card for Codex and Copilot. It has no "always", which would end the asking.
+    static func card(_ id: String, tool: String, input: [String: Any], agent: String,
+                     element: (Int) -> String?, version: Int = 0) -> ApprovalRequest? {
+        guard let title = question(tool, agent: agent) else { return nil }
+        let blocks = detail(input, element: element).map { [ApprovalRequest.Block(text: $0)] } ?? ApprovalRequest.blocks(input)
+        return ApprovalRequest(id: id, toolName: tool, input: input, suggestions: [], title: title,
+                               reason: "", blocks: blocks, version: version)
     }
 
     /// What the card shows of a call: the address, or the element as the last

@@ -123,6 +123,9 @@ extension SessionHistory {
         precondition(!FileManager.default.fileExists(atPath: folder.appendingPathComponent("sent").path))
         gone.stop()
 
+        checkCopilotBrowser(in: folder, stub: stub, wait: wait,
+                            start: initialize, choices: choices)
+
         /// Runs an async answer to its end.
         func answer<T: Sendable>(_ ask: @escaping @Sendable () async -> T) -> T {
             let box = OSAllocatedUnfairLock<T?>(initialState: nil)
@@ -230,6 +233,94 @@ extension SessionHistory {
             _ = try PastReader.copilot(executable: nil)
             preconditionFailure()
         } catch { precondition(error.localizedDescription == "Copilot is not installed.") }
+    }
+
+    /// Copilot's browser tools: the server, and one card per call unless it has Allow All.
+    @MainActor
+    private static func checkCopilotBrowser(in folder: URL, stub: (String) -> Void, wait: (() -> Bool) -> Void,
+                                            start: String, choices: String) {
+        let log = folder.appendingPathComponent("browser-log")
+        func logged() -> String { (try? String(contentsOf: log, encoding: .utf8)) ?? "" }
+        stub(start + "\n" + #"""
+            printf '%s\n' "$line" > '\#(log.path)'
+            echo '{"jsonrpc":"2.0","id":2,"result":{"sessionId":"fixture"}}'
+            """# + "\n" + choices + #"""
+            read -r line
+            echo '{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"fixture","update":{"sessionUpdate":"tool_call","toolCallId":"c1","title":"agentpier-browser_click","rawInput":{"element":1}}}}'
+            echo '{"jsonrpc":"2.0","id":90,"method":"session/request_permission","params":{"sessionId":"fixture","toolCall":{"toolCallId":"c1","title":"browser_click","rawInput":{"element":1}},"options":[{"optionId":"y","kind":"allow_once"},{"optionId":"a","kind":"allow_always"},{"optionId":"n","kind":"reject_once"}]}}'
+            while read -r line; do
+              printf '%s\n' "$line" >> '\#(log.path)'
+              case "$line" in *'"optionId":"y"'*)
+                echo '{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"fixture","update":{"sessionUpdate":"tool_call","toolCallId":"c2","title":"agentpier-browser_read","rawInput":{"command":"touch x","url":"localhost:1"}}}}'
+                echo '{"jsonrpc":"2.0","id":93,"method":"session/request_permission","params":{"sessionId":"fixture","toolCall":{"toolCallId":"c2","title":"agentpier-browser_read"},"options":[{"optionId":"z","kind":"allow_once"}]}}';;
+              esac
+            done
+            """#)
+        var used: [AgentBrowser.Action] = []
+        let chat = ACPChat(directory: folder.path, model: nil, effort: nil, prompt: "next", tab: UUID(), resuming: nil)
+        chat.onBrowser = { used.append($0); return .text("clicked it") }
+        chat.browserElement = { $0 == 1 ? #"button "Send""# : nil }
+        wait { chat.approvals.count == 1 }
+        let asked = chat.approvals[0]
+        precondition(asked.title == "Allow Copilot to click on the page in its browser tab?" && asked.suggestions.isEmpty)
+        precondition(asked.blocks.map(\.text) == [#"button "Send""#] && asked.offersAllow)
+
+        let first = logged().split(separator: "\n").first!
+        let params = (try! JSONSerialization.jsonObject(with: Data(first.utf8)) as! [String: Any])["params"] as! [String: Any]
+        let entry = (params["mcpServers"] as! [[String: Any]])[0]
+        let token = (entry["headers"] as! [[String: String]])[0]["value"]!
+        final class Reply { var status = 0; var body = "" }
+        func post(_ message: [String: Any], token: String = token) -> Reply {
+            var request = URLRequest(url: URL(string: entry["url"] as! String)!)
+            request.httpMethod = "POST"
+            request.setValue(token, forHTTPHeaderField: "Authorization")
+            request.httpBody = try! JSONSerialization.data(withJSONObject: message)
+            let reply = Reply()
+            Task { @MainActor in
+                guard let (data, response) = try? await URLSession.shared.data(for: request) else { return }
+                reply.body = String(decoding: data, as: UTF8.self)
+                reply.status = (response as! HTTPURLResponse).statusCode
+            }
+            return reply
+        }
+        func click(_ id: Int) -> Reply {
+            post(["jsonrpc": "2.0", "id": id, "method": "tools/call", "params": [
+                "name": "browser_click", "arguments": ["element": 1], "_meta": ["com.github.copilot/toolCallId": "c1"]]])
+        }
+        let refused = post(["jsonrpc": "2.0", "id": 1, "method": "tools/list"], token: "Bearer guess")
+        wait { refused.status != 0 }
+        precondition(refused.status == 401)
+        let listed = post(["jsonrpc": "2.0", "id": 1, "method": "tools/list"])
+        wait { listed.status != 0 }
+        precondition(listed.body.contains("browser_screenshot") && !listed.body.contains(OpenChat.tool))
+
+        // Allowed on Copilot's card: that call runs, once.
+        chat.allow(asked, always: false, answers: nil)
+        wait { logged().contains(#""optionId":"y""#) && chat.approvals.count == 1 }
+        precondition(chat.approvals[0].title == "Allow Copilot to run this action?")
+        precondition(chat.approvals[0].blocks.contains { $0.text == "touch x" })
+        chat.deny(chat.approvals[0])
+        let allowed = click(2)
+        wait { allowed.status != 0 }
+        precondition(allowed.body.contains("clicked it") && used == [.click(1)] && chat.approvals.isEmpty)
+        // A call that Copilot did not ask about, as in Assisted: AgentPier asks.
+        let unasked = click(3)
+        wait { chat.approvals.count == 1 }
+        precondition(used.count == 1 && chat.approvals[0].title == asked.title)
+        chat.deny(chat.approvals[0])
+        wait { unasked.status != 0 }
+        precondition(unasked.body.contains(AgentBrowser.declined) && used.count == 1)
+        // Copilot gave up: the card goes.
+        let late = click(4)
+        wait { chat.approvals.count == 1 }
+        let cancel = post(["jsonrpc": "2.0", "method": "notifications/cancelled", "params": ["requestId": 4]])
+        wait { late.status != 0 && cancel.status != 0 }
+        precondition(cancel.status == 202 && chat.approvals.isEmpty && used.count == 1)
+        chat.setPermission(.allowAll)
+        let free = click(5)
+        wait { free.status != 0 }
+        precondition(used.count == 2 && chat.approvals.isEmpty)
+        chat.stop()
     }
 
     @MainActor
