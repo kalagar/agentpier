@@ -1,6 +1,7 @@
 import Foundation
 
-/// What the switchers need from git. Only `switchBranch` changes anything.
+/// What the switchers need from git. `switchBranch` and the calls under "New
+/// worktrees" change something.
 enum GitRepo {
     struct Worktree: Equatable, Sendable {
         /// The worktree's root, as git reports it.
@@ -87,6 +88,52 @@ enum GitRepo {
             missing.append("\(count(commits, "commit")) not in \(main.replacingOccurrences(of: "refs/remotes/", with: ""))")
         }
         return missing.isEmpty ? nil : missing.joined(separator: " and ") + "."
+    }
+
+    // MARK: New worktrees
+
+    /// Where AgentPier creates worktrees: outside the repository, so that the
+    /// project folder stays clean. Only these are ever offered for removal.
+    static let home = URL.applicationSupportDirectory.appending(path: "AgentPier/Worktrees")
+
+    static func owns(_ root: String) -> Bool {
+        PastReader.canonical(root).hasPrefix(PastReader.canonical(home.path) + "/")
+    }
+
+    /// A new worktree and branch from where `folder` is. Returns it, or git's reason.
+    static func addWorktree(_ folder: String, into parent: URL = home) async -> (tree: Worktree?, why: String) {
+        let tag = String(UUID().uuidString.prefix(6)).lowercased()
+        let main = await worktrees(folder).first.map { URL(fileURLWithPath: $0.root).lastPathComponent } ?? "project"
+        let path = parent.appending(path: "\(main)-\(tag)").path
+        try? FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+        guard let out = await run(folder, ["worktree", "add", "-b", "worktree-\(tag)", path, "HEAD"], hooks: true, timeout: 600)
+        else { return (nil, "Git did not answer.") }
+        guard out.status == 0 else { return (nil, out.stderr.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        let tree = await worktrees(folder).first { PastReader.canonical($0.root) == PastReader.canonical(path) }
+        return (tree, tree == nil ? "Git does not list the new worktree." : "")
+    }
+
+    /// What would be lost with the worktree at `root`; empty if nothing. Nil if git cannot tell.
+    static func unsaved(_ root: String) async -> [String]? {
+        guard let status = await output(root, ["status", "--porcelain=v2", "--branch", "--untracked-files=all", "-z"]),
+              let state = GitState(status: status) else { return nil }
+        // Commits that no other local or remote branch has.
+        let branch = await output(root, ["symbolic-ref", "--quiet", "--short", "HEAD"])?.trimmingCharacters(in: .newlines)
+        let others = (branch.map { ["--exclude=\($0)"] } ?? []) + ["--branches", "--remotes"]
+        guard let listed = await output(root, ["rev-list", "--count", "HEAD", "--not"] + others),
+              let commits = Int(listed.trimmingCharacters(in: .newlines)) else { return nil }
+        return [state.changed > 0 ? count(state.changed, "uncommitted file") : nil,
+                commits > 0 ? "\(count(commits, "commit")) of its own" : nil].compactMap { $0 }
+    }
+
+    /// Without force, so git also refuses where there is work. The branch goes
+    /// with it, if it is one of ours and merged.
+    static func removeWorktree(_ root: String, of folder: String) async -> String? {
+        let branch = await output(root, ["symbolic-ref", "--quiet", "--short", "HEAD"])?.trimmingCharacters(in: .newlines)
+        guard let out = await run(folder, ["worktree", "remove", root], timeout: 600) else { return "Git did not answer." }
+        guard out.status == 0 else { return out.stderr.trimmingCharacters(in: .whitespacesAndNewlines) }
+        if let branch, branch.hasPrefix("worktree-") { _ = await run(folder, ["branch", "-d", branch]) }
+        return nil
     }
 
     static func count(_ number: Int, _ noun: String) -> String { "\(number) \(noun)\(number == 1 ? "" : "s")" }

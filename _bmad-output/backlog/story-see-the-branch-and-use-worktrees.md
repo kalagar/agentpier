@@ -5,7 +5,7 @@ title: "See the branch and turn worktrees on or off"
 invariants: ["INV-3", "INV-4", "INV-5", "INV-6", "INV-7"]
 context: ["_bmad-output/initiative-desktop-app/initiative-desktop-app.md", "_bmad-output/initiative-desktop-app/tickets/epic-history-and-resume/epic-history-and-resume.md", "_bmad-output/backlog/ux-quick-mcp-and-worktrees/EXPERIENCE.md"]
 after: [24]
-refined: false
+refined: true
 hitl: false
 risk: high
 ---
@@ -32,6 +32,8 @@ Risk is high because a worktree can hold work that is not committed, and removin
 - **REQ-12 — Per chat:** WHEN Mansour changes the worktree switch, AgentPier shall apply it only to that new chat.
 - **REQ-13 — Off at first:** WHEN Mansour opens a new chat, AgentPier shall show the worktree switch as off.
 - **REQ-14 — Offer to remove:** WHEN Mansour closes a worktree chat whose worktree has no uncommitted files or commits of its own, AgentPier shall offer to remove the worktree.
+- **REQ-17 — Only its own:** AgentPier shall offer to remove only a worktree that it created and that no other open chat uses.
+- **REQ-18 — Picked wins:** WHILE an existing worktree is picked in a new chat, AgentPier shall show the worktree switch as off and unavailable.
 - **REQ-15 — Only on yes:** IF Mansour declines the offer, THEN AgentPier shall keep the worktree.
 - **REQ-16 — Work inside:** WHEN Mansour closes a worktree chat whose worktree has uncommitted files or commits of its own, AgentPier shall say that the worktree stays.
 
@@ -72,8 +74,6 @@ Verify: In a Claude and a Codex chat with worktrees on, change a file, and see t
 
 ## Notes
 
-- Open question: Should the offer to remove a worktree cover only worktrees AgentPier created and no other chat uses?
-- Open question: What happens when a new chat has both a picked worktree and the on/off switch on?
 - Decision: 2026-12-29 — Seeing and switching branches and worktrees moved to "Switch branch and worktree from a chat", built first. Stated by Mansour.
 
 - Source: Mansour, 2026-12-27: see which branch or worktree we are in, and turn the worktree feature on or off.
@@ -84,6 +84,8 @@ Verify: In a Claude and a Codex chat with worktrees on, change a file, and see t
 - Decision: 2026-12-27 — The offer shows only when no work would be lost. Quitting AgentPier makes no offer, because the chat comes back. Confirmed by Mansour.
 - Decision: 2026-12-27 — Past conversations of worktree chats show under their main project. For worktrees this replaces the decision of 2026-12-26 in epic-history-and-resume, that a conversation belongs only to its exact folder. Subfolders stay as they are. Stated by Mansour.
 - Decision: 2026-12-27 — After its worktree is removed, a past conversation can be read but not continued (REQ-12 of "Switch branch and worktree from a chat"). Confirmed by Mansour.
+- Decision: 2026-12-31 — The offer to remove covers only worktrees AgentPier created and no other open chat uses. Stated by Mansour.
+- Decision: 2026-12-31 — A picked existing worktree wins over the switch. Stated by Mansour.
 - Assumption: The on/off switch counts only for new chats.
 - Known from the documentation, not tried: `claude --worktree` creates the worktree in `.claude/worktrees/` with a branch `worktree-<name>`, from the default branch of the remote and not from the current one. With `-p`, which AgentPier uses, it is never cleaned up.
 - Checked, not tried: codex-cli 0.180.0 has `--worktree` in its terminal command, but the connection AgentPier uses shows no worktree request. AgentPier may have to create the worktree itself with Git and start both providers there.

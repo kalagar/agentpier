@@ -25,6 +25,13 @@ final class ComposerModel {
     @ObservationIgnored var folderActions: FolderActions?
     /// Copilot chats run in the project folder.
     @ObservationIgnored var onLeaveWorktree: (() -> Void)?
+    /// The switch of a new chat in a tab: off at first, and only for this chat.
+    var newWorktree = false
+    /// A picked worktree wins over the switch.
+    var pickedWorktree: Bool { worktree != nil }
+    var startsInNewWorktree: Bool { newWorktree && !pickedWorktree && agent.provider != .copilot }
+    /// Creates the worktree and starts the chat there.
+    @ObservationIgnored var onNewWorktree: (() -> Void)?
     private(set) var model: String?
     private(set) var effort: String?
     /// In the workspace only: the one picked last, or else the account's setting.
@@ -394,6 +401,10 @@ final class ComposerModel {
         if let why = SuggestionCatalog.hold(Draft(text: prompt, skills: skills), agent: agent, directory: folder ?? project.path) {
             errorMessage = why
             return
+        }
+        if startsInNewWorktree, !needsMessage, let onNewWorktree {
+            (isLaunching, errorMessage) = (true, nil)
+            return onNewWorktree()
         }
         isLaunching = true
         errorMessage = nil
