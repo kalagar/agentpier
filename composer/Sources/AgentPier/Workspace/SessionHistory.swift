@@ -24,7 +24,7 @@ enum SessionHistory {
             var loaded = switch agent.provider {
             case .claude: claude(id: id, home: agent.claudeConfigDirectory)
             case .codex: self.codex(id: id, path: codex, environment: agent.processEnvironment)
-            case .copilot: copilot(id: id, name: agent.label, directory: directory)
+            case .copilot, .gemini: acp(agent.provider, id: id, name: agent.label, directory: directory)
             }
             loaded.items.stopTools()
             if loaded.items.count > limit {
@@ -35,12 +35,12 @@ enum SessionHistory {
         }.value
     }
 
-    // MARK: Copilot
+    // MARK: Copilot and Gemini
 
-    /// Copilot replays a conversation when it is loaded. No message is sent.
-    private static func copilot(id: String, name: String, directory: String) -> Loaded {
+    /// Both replay a conversation when it is loaded. No message is sent.
+    private static func acp(_ kind: ProviderKind, id: String, name: String, directory: String) -> Loaded {
         do {
-            let (result, updates) = try CopilotACP.run(directory: directory, timeout: 20) { call, updates in
+            let (result, updates) = try ACP.run(kind, directory: directory, timeout: 20) { call, updates in
                 let result = try call("session/load", ["sessionId": id, "cwd": directory, "mcpServers": []])
                 return (result, updates())
             }
@@ -48,33 +48,33 @@ enum SessionHistory {
             var tools: [String: [String: Any]] = [:]
             for update in updates {
                 switch update["sessionUpdate"] as? String {
-                case "user_message_chunk": appendCopilot(update, as: .user, to: &items)
-                case "agent_message_chunk": appendCopilot(update, as: .assistant, to: &items)
+                case "user_message_chunk": appendACP(update, as: .user, to: &items)
+                case "agent_message_chunk": appendACP(update, as: .assistant, to: &items)
                 case "tool_call", "tool_call_update":
                     guard let id = update["toolCallId"] as? String else { continue }
                     let tool = (tools[id] ?? [:]).merging(update.filter { !($0.value is NSNull) }) { $1 }
                     tools[id] = tool
-                    applyCopilot(tool: tool, to: &items)
+                    applyACP(tool: tool, to: &items)
                 default: break
                 }
             }
             let title = updates.last { $0["sessionUpdate"] as? String == "session_info_update" && $0["title"] is String }
             let choice = LaunchPreference(model: CopilotProvider.option("model", in: result)?.current,
-                                          effort: CopilotProvider.option("reasoning_effort", in: result)?.current)
+                                          effort: CopilotProvider.option(kind.effortOption, in: result)?.current)
             return Loaded(items: items, name: (title?["title"] as? String)?.firstLine ?? name, choice: choice)
         } catch {
-            let missing = (error as? CopilotError)?.code == -32002
+            let missing = (error as? ACPError)?.code == -32002
             return Loaded(name: name, missing: missing, unreadable: !missing)
         }
     }
 
-    static func appendCopilot(_ update: [String: Any], as kind: ChatItem.Kind, to items: inout [ChatItem]) {
+    static func appendACP(_ update: [String: Any], as kind: ChatItem.Kind, to items: inout [ChatItem]) {
         guard let text = (update["content"] as? [String: Any])?["text"] as? String else { return }
         if let last = items.indices.last, items[last].kind == kind { items[last].text += text }
         else { items.append(ChatItem(kind: kind, text: text)) }
     }
 
-    static func applyCopilot(tool: [String: Any], to items: inout [ChatItem]) {
+    static func applyACP(tool: [String: Any], to items: inout [ChatItem]) {
         guard let id = tool["toolCallId"] as? String else { return }
         let title = tool["title"] as? String
         if !items.contains(where: { $0.toolID == id }) {

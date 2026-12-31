@@ -55,7 +55,7 @@ enum SuggestionCatalog {
     /// `force`: read now, not from what is known or already being asked.
     static func load(agent: AgentID, directory: String, inLauncher: Bool, force: Bool = false) async -> [Suggestion] {
         // Copilot has no list, and Codex's is not its list.
-        guard agent.isConfigured, agent.provider != .copilot else { return [] }
+        guard agent.isConfigured, !agent.provider.speaksACP else { return [] }
         let key = key(agent, directory, inLauncher)
         if !force {
             if let cached = cache[key], -cached.read.timeIntervalSinceNow < 10 { return cached.items }
@@ -249,7 +249,7 @@ struct SuggestionMenu: View {
     private var all: [Suggestion] {
         let listed = loaded.flatMap { $0.place == place ? $0.items : nil } ?? []
         // AgentPier's own, which opens the MCP tab. The launcher starts the CLI, which has its own.
-        guard skills != nil, agent.provider != .copilot else { return listed }
+        guard skills != nil, !agent.provider.speaksACP else { return listed }
         return [SuggestionCatalog.mcpCommand] + listed.filter { $0.name != SuggestionCatalog.mcpCommand.name }
     }
     /// A command or skill is being typed. Each time that starts, the list is checked again.
@@ -306,7 +306,7 @@ struct SuggestionMenu: View {
     /// launcher in Default.
     private var status: Status? {
         guard Theme.isTerminal || skills != nil, querying, text != dismissed else { return nil }
-        if agent.provider == .copilot { return .unsupported }
+        if agent.provider.speaksACP { return .unsupported }
         let listed = loaded.flatMap { $0.place == place ? $0.items : nil }
         let any = listed?.isEmpty == false
         if loading == place { return any ? .refreshing : .loading }

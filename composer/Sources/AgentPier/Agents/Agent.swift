@@ -2,7 +2,7 @@ import SwiftUI
 import os
 
 enum ProviderKind: String, Codable, Sendable {
-    case claude, codex, copilot
+    case claude, codex, copilot, gemini
 
     /// The agent itself, whatever the account is called.
     var name: String {
@@ -10,6 +10,7 @@ enum ProviderKind: String, Codable, Sendable {
         case .claude: "Claude"
         case .codex: "Codex"
         case .copilot: "Copilot"
+        case .gemini: "Gemini"
         }
     }
 
@@ -18,6 +19,7 @@ enum ProviderKind: String, Codable, Sendable {
         case .claude: .claude
         case .codex: .codex
         case .copilot: .copilot
+        case .gemini: .gemini
         }
     }
 }
@@ -146,10 +148,10 @@ enum AccountRegistry {
     /// As many as have a ⌘ digit, and as `usable` keeps.
     static let limit = 9
 
-    /// Copilot uses the CLI's single local sign-in and has no cmux entry.
+    /// Copilot and Gemini use their CLI's single local sign-in and are not listed accounts.
     static func usable(_ accounts: [AccountConfig]) -> [AccountConfig] {
-        var seen: Set = ["", AgentID.copilot.rawValue]
-        return Array(accounts.filter { $0.provider != .copilot && seen.insert($0.id).inserted }.prefix(limit))
+        var seen = Set(["", AgentID.copilot.rawValue, AgentID.gemini.rawValue])
+        return Array(accounts.filter { !$0.provider.speaksACP && seen.insert($0.id).inserted }.prefix(limit))
     }
 
     /// Accounts of saved tabs. Used only to name one that is no longer
@@ -181,15 +183,20 @@ struct AgentID: Hashable, Codable, Identifiable, Sendable {
 
     /// Keep the old preview ID so its saved tabs and drafts still open.
     static let copilot = AgentID(rawValue: "copilot-preview")
+    static let gemini = AgentID(rawValue: "gemini")
+    /// One each, in AgentPier only.
+    static let builtInACP: [AgentID] = [.copilot, .gemini]
 
     static var allCases: [AgentID] { AccountRegistry.accounts.map { AgentID(rawValue: $0.id) } }
     static var fallback: AgentID { allCases[0] }
     /// The accounts in Settings.
-    static var accountRows: [AgentID] { allCases + [.copilot] }
+    static var accountRows: [AgentID] { allCases + builtInACP }
+    /// Past Gemini conversations are not listed yet.
+    static var historyRows: [AgentID] { allCases + [.copilot] }
 
     /// Nil when the id is not a configured account (e.g. a stale preference).
     static func configured(_ id: AgentID?) -> AgentID? {
-        guard let id, id == .copilot || allCases.contains(id) else { return nil }
+        guard let id, builtInACP.contains(id) || allCases.contains(id) else { return nil }
         return id
     }
 
@@ -202,11 +209,14 @@ struct AgentID: Hashable, Codable, Identifiable, Sendable {
         if self == .copilot {
             return AccountConfig(id: rawValue, provider: .copilot, label: "Copilot", descriptor: "GitHub Copilot CLI")
         }
+        if self == .gemini {
+            return AccountConfig(id: rawValue, provider: .gemini, label: "Gemini", descriptor: "Google Antigravity CLI")
+        }
         return known ?? AccountConfig(id: rawValue, provider: rawValue.contains("codex") ? .codex : .claude, label: rawValue)
     }
 
     /// False when nothing but the id is left of a removed account.
-    var isKnown: Bool { self == .copilot || known != nil }
+    var isKnown: Bool { Self.builtInACP.contains(self) || known != nil }
 
     /// Nothing may run under an account that is not configured.
     var isConfigured: Bool { Self.configured(self) != nil }

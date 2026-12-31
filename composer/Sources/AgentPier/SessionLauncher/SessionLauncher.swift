@@ -94,6 +94,9 @@ enum SessionLauncher {
             // As in a chat: the login profile must not bring another sign-in.
             command = "unset GH_TOKEN GITHUB_TOKEN COPILOT_GITHUB_TOKEN COPILOT_PROVIDERS_CONFIG\nunset -m 'COPILOT_PROVIDER_*'\n"
                 + quote(copilot) + (out ? "" : " login")
+        } else if agent.provider == .gemini {
+            guard let agy = ExecutableLocator.find("agy") else { throw ProcessError.notFound("agy") }
+            command = "unset -m 'GEMINI_*' 'GOOGLE_*'\n" + quote(agy) + (out ? " logout" : " login")
         } else {
             let login = agent.provider == .claude ? "auth login" : "login"
             let mkdir = agent.homeDirectory.map { "mkdir -p -- \(quote($0.path))\n" } ?? ""

@@ -1,10 +1,10 @@
 import Foundation
 import Observation
 
-/// One Copilot CLI connection over newline-delimited Agent Client Protocol.
+/// One Copilot or Antigravity (Gemini) CLI connection over newline-delimited Agent Client Protocol.
 @MainActor
 @Observable
-final class CopilotChat: AgentChat {
+final class ACPChat: AgentChat {
     private(set) var items: [ChatItem] = []
     private(set) var approvals: [ApprovalRequest] = []
     private(set) var turn = TurnState()
@@ -13,7 +13,8 @@ final class CopilotChat: AgentChat {
     private(set) var answered: Bool
     var onResumeFailed: ((ResumeFailure) -> Void)?
     var onReturned: (([Draft], Bool) -> Void)?
-    /// Copilot's own level. A new one counts at once.
+    private let kind: ProviderKind
+    /// The CLI's own level. A new one counts at once.
     private(set) var permission: PermissionMode?
     var undelivered: [Draft] { pending.map { [$0] } ?? [] }
 
@@ -55,8 +56,9 @@ final class CopilotChat: AgentChat {
         }
     }
 
-    init(directory: String, model: String?, effort: String?, permission: PermissionMode = .manual,
+    init(kind: ProviderKind = .copilot, directory: String, model: String?, effort: String?, permission: PermissionMode = .manual,
          prompt: Draft, tab: UUID, resuming id: String?) {
+        self.kind = kind
         self.permission = permission
         self.directory = directory
         self.model = model
@@ -71,7 +73,7 @@ final class CopilotChat: AgentChat {
     func send(_ draft: Draft) -> Bool {
         guard !draft.isEmpty, !ended, !turn.busy else { return false }
         guard draft.attachments.isEmpty, draft.skills.isEmpty else {
-            items.append(ChatItem(kind: .notice, text: "Send a text message to Copilot."))
+            items.append(ChatItem(kind: .notice, text: "Send a text message to \(kind.name)."))
             return false
         }
         let item = ChatItem(kind: .user, text: draft.text)
@@ -111,17 +113,17 @@ final class CopilotChat: AgentChat {
         guard !ended, mode != permission else { return }
         permission = mode
         // Before that, it goes out with the other choices.
-        if let connection, connection.permissionSent { set("allow_all", on: connection, id: 5) }
+        if let connection, connection.permissionSent { set(kind.permissionOption, on: connection, id: 5) }
     }
 
     private func set(_ option: String, on link: Connection, id: Int) {
         guard let sessionID else { return }
         let value: String? = switch option {
         case "model": model ?? "auto"
-        case "reasoning_effort": effort
-        default: permission?.copilotValue
+        case kind.effortOption: effort
+        default: permission?.acpValue(for: kind)
         }
-        if option == "allow_all" { link.permissionSent = true }
+        if option == kind.permissionOption { link.permissionSent = true }
         request(id, "session/set_config_option", ["sessionId": sessionID, "configId": option, "value": value ?? ""], on: link)
     }
 
@@ -162,14 +164,14 @@ final class CopilotChat: AgentChat {
     }
 
     private func open() throws {
-        guard let executable = ExecutableLocator.find("copilot") else { throw ProcessError.notFound("copilot") }
+        guard let executable = ExecutableLocator.find(kind.cli) else { throw ProcessError.notFound(kind.cli) }
         let link = Connection()
         let output = Pipe()
         let process = link.process
         process.executableURL = URL(fileURLWithPath: executable)
-        process.arguments = ["--acp", "--stdio", "--no-auto-update"]
+        process.arguments = kind.acpArguments
         process.currentDirectoryURL = URL(fileURLWithPath: directory)
-        process.environment = CopilotProvider.environment()
+        process.environment = kind.acpEnvironment
         process.standardInput = link.input
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
@@ -195,7 +197,7 @@ final class CopilotChat: AgentChat {
         Task { [weak self, weak link] in
             try? await Task.sleep(for: .seconds(30))
             guard let self, let link, self.connection === link, !link.ready else { return }
-            self.fail("Copilot did not open the chat in time.")
+            self.fail("\(self.kind.name) did not open the chat in time.")
         }
     }
 
@@ -212,7 +214,7 @@ final class CopilotChat: AgentChat {
 
     private func receive(_ data: Data, from link: Connection) {
         guard connection === link else { return }
-        guard !data.isEmpty else { return fail("Copilot closed the connection.") }
+        guard !data.isEmpty else { return fail("\(kind.name) closed the connection.") }
         link.buffer.append(data)
         while connection === link, let newline = link.buffer.firstIndex(of: 0x0A) {
             let line = Data(link.buffer[..<newline])
@@ -228,9 +230,9 @@ final class CopilotChat: AgentChat {
 
     private func reply(_ id: Int, message: [String: Any], on link: Connection) {
         if let error = message["error"] as? [String: Any] {
-            let text = error["message"] as? String ?? "Copilot could not complete the request."
+            let text = error["message"] as? String ?? "\(kind.name) could not complete the request."
             if error["code"] as? Int == -32000 {
-                return fail("\(text). Sign in to Copilot in Settings and try again.")
+                return fail("\(text). Sign in to \(kind.name) in Settings and try again.")
             }
             if id == 2, sessionID != nil, let pending,
                ["session not found", "no session found", "session does not exist"].contains(where: {
@@ -249,7 +251,7 @@ final class CopilotChat: AgentChat {
         guard let result = message["result"] as? [String: Any] else { return }
         switch id {
         case 1:
-            guard result["protocolVersion"] as? Int == 1 else { return fail("Copilot did not support ACP version 1.") }
+            guard result["protocolVersion"] as? Int == 1 else { return fail("\(kind.name) did not support ACP version 1.") }
             var params: [String: Any] = ["cwd": directory, "mcpServers": []]
             if let sessionID {
                 // The earlier messages that Copilot replays are already in the tab.
@@ -260,10 +262,12 @@ final class CopilotChat: AgentChat {
             }
         case 2:
             sessionID = (result["sessionId"] as? String) ?? sessionID
-            guard sessionID != nil else { return fail("Copilot did not return a session ID.") }
-            // Auto has no effort levels.
+            guard sessionID != nil else { return fail("\(kind.name) did not return a session ID.") }
+            // Copilot's Auto has no effort levels. Gemini has no Auto: without a choice it keeps its own.
             // Without a choice, an earlier conversation keeps its model.
-            link.settings = (resumed && model == nil ? [] : ["model"]) + (effort != nil && (model ?? "auto") != "auto" ? ["reasoning_effort"] : []) + ["allow_all"]
+            let picksModel = model != nil || (kind == .copilot && !resumed)
+            let picksEffort = effort != nil && (kind == .gemini || (model ?? "auto") != "auto")
+            link.settings = (picksModel ? ["model"] : []) + (picksEffort ? [kind.effortOption] : []) + [kind.permissionOption]
             configure(link)
         case 3:
             configure(link)
@@ -300,13 +304,13 @@ final class CopilotChat: AgentChat {
         case "agent_message_chunk":
             if link.ready {
                 acceptedPrompt()
-                SessionHistory.appendCopilot(update, as: .assistant, to: &items)
+                SessionHistory.appendACP(update, as: .assistant, to: &items)
             }
         case "tool_call", "tool_call_update":
             if link.ready, let id = update["toolCallId"] as? String {
                 acceptedPrompt()
                 let merged = mergeTool(update, id: id, on: link)
-                SessionHistory.applyCopilot(tool: merged, to: &items)
+                SessionHistory.applyACP(tool: merged, to: &items)
                 refreshApprovals(toolID: id, tool: merged)
             }
         default:
@@ -363,7 +367,7 @@ final class CopilotChat: AgentChat {
         let described = !blocks.isEmpty
         return ApprovalRequest(id: key, toolName: title, input: input,
                                suggestions: described ? choices["allow_always"].map { [$0] } ?? [] : [],
-                               title: "Allow Copilot to run this action?", reason: title, folder: input["cwd"] as? String ?? directory,
+                               title: "Allow \(kind.name) to run this action?", reason: title, folder: input["cwd"] as? String ?? directory,
                                blocks: blocks, version: version, offersAllow: described && choices["allow_once"] != nil)
     }
 

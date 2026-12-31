@@ -322,7 +322,7 @@ struct ChatView: View {
             .stroke(agent.accent.opacity(dropTargeted ? 0.8 : Theme.isTerminal ? 0 : Theme.Tint.composerBorder), lineWidth: dropTargeted ? 1.5 : 1))
         .overlay(alignment: .top) { if Theme.isTerminal { Hairline(.horizontal) } }
         .overlay { if dropTargeted { DropHint(text: "Drop files to attach them", icon: "paperclip", accent: agent.accent) } }
-        .dropsFiles(active && !chat.ended && agent.provider != .copilot, targeted: $dropTargeted, onAttach)
+        .dropsFiles(active && !chat.ended && !agent.provider.speaksACP, targeted: $dropTargeted, onAttach)
     }
 
     private var messageLine: some View {
@@ -339,7 +339,7 @@ struct ChatView: View {
                      onSubmit: {}, onCancel: {},
                      chat: .init(label: "Message \(agent.label)", onReturn: pressReturn, onEscape: { _ = answerCard(allow: false) },
                                  completion: { suggestion }, onArrow: onArrow, composing: $composing),
-                     files: agent.provider == .copilot ? nil : .init(add: onAttach, targeted: $dropTargeted, link: link))
+                     files: agent.provider.speaksACP ? nil : .init(add: onAttach, targeted: $dropTargeted, link: link))
             .frame(height: min(draftHeight, maxDraftHeight))
             .disabled(chat.ended)
             .overlay(alignment: .leading) {
@@ -360,7 +360,7 @@ struct ChatView: View {
 
     private var footer: some View {
         HStack(spacing: 6.zoomed) {
-            if agent.provider != .copilot {
+            if !agent.provider.speaksACP {
                 Button("Attach files", systemImage: "paperclip") { Attachment.choose(in: directory, onAttach, done: takeFocus) }
                     .buttonStyle(BoxButtonStyle())
                     .disabled(chat.ended)
@@ -426,7 +426,7 @@ struct ChatView: View {
                 .background(Palette.borderStrong)
             TerminalBranch(folder: directory, actions: switcher)
             Spacer(minLength: 0)
-            if agent.provider != .copilot {
+            if !agent.provider.speaksACP {
                 Button("Attach files", systemImage: "paperclip") { Attachment.choose(in: directory, onAttach, done: takeFocus) }
                     .help("Attach files")
             }
@@ -482,11 +482,11 @@ struct ChatView: View {
     }
 
     private func send() {
-        if Usage.isCommand(draft), attachments.isEmpty, agent.provider != .copilot {
+        if Usage.isCommand(draft), attachments.isEmpty, !agent.provider.speaksACP {
             (draft, skills) = ("", [])
             return onUsage()
         }
-        if SuggestionCatalog.isMcpCommand(draft), attachments.isEmpty, agent.provider != .copilot {
+        if SuggestionCatalog.isMcpCommand(draft), attachments.isEmpty, !agent.provider.speaksACP {
             (draft, skills) = ("", [])
             return onMcp()
         }

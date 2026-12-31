@@ -48,6 +48,7 @@ enum AccountColour: String, CaseIterable, Identifiable, Sendable {
         case .claude: [.orange, .blue]
         case .codex: [.green, .yellow]
         case .copilot: [.purple]
+        case .gemini: [.pink]
         }
     }
 }

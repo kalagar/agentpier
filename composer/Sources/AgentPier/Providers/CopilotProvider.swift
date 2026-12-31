@@ -1,5 +1,62 @@
 import Foundation
 
+extension ProviderKind {
+    /// Runs over the Agent Client Protocol, with fewer features than Claude and Codex.
+    var speaksACP: Bool { self == .copilot || self == .gemini }
+    /// The rest is only for those two.
+    var cli: String { self == .gemini ? "agy" : "copilot" }
+    var acpArguments: [String] { self == .gemini ? ["acp"] : ["--acp", "--stdio", "--no-auto-update"] }
+    var acpEnvironment: [String: String] { self == .gemini ? GeminiProvider.environment() : CopilotProvider.environment() }
+    var effortOption: String { self == .gemini ? "thought_level" : "reasoning_effort" }
+    var permissionOption: String { self == .gemini ? "mode" : "allow_all" }
+    var installText: String { "Install the \(self == .gemini ? "Google Antigravity" : "GitHub Copilot") CLI to start a chat." }
+}
+
+/// Gemini, only through Google's own Antigravity CLI.
+struct GeminiProvider: ModelProvider {
+    /// The Google sign-in only: no inherited API key or cloud credential.
+    static func environment(_ parent: [String: String] = ProcessInfo.processInfo.environment) -> [String: String] {
+        parent.filter { !$0.key.hasPrefix("GEMINI_") && !$0.key.hasPrefix("GOOGLE_") }
+    }
+    let kind: ProviderKind = .gemini
+
+    /// Asks `agy` for its models, and each model for its thinking levels. Sends no message.
+    func discover(for agent: AgentID) async throws -> ModelCatalog {
+        try await Task.detached {
+            try ACP.run(.gemini, timeout: 30) { call, _ in
+                let chat = try call("session/new", ["cwd": ACP.scratch, "mcpServers": []])
+                guard let id = chat["sessionId"] as? String, let listed = CopilotProvider.option("model", in: chat) else {
+                    throw ProcessError.failed("Gemini did not list its models.")
+                }
+                let models = try listed.values.map { entry in
+                    var selected: [String: Any]?
+                    do {
+                        selected = try call("session/set_config_option",
+                                            ["sessionId": id, "configId": "model", "value": entry.value])
+                    } catch is ACPError {}
+                    let effort = selected.flatMap { CopilotProvider.option(kind.effortOption, in: $0) }
+                    let efforts = (effort?.values ?? []).map {
+                        var option = EffortCopy.option($0.value)
+                        option.isSpecialMode = false
+                        return option
+                    }
+                    return ModelOption(id: entry.value, displayName: entry.name, detail: entry.detail, efforts: efforts,
+                                       defaultEffort: effort?.current, isProviderDefault: entry.value == listed.current)
+                }
+                _ = try? call("session/close", ["sessionId": id])
+                return ModelCatalog(provider: .gemini, models: models, fetchedAt: Date(), source: .live, defaultModelEfforts: [])
+            }
+        }.value
+    }
+
+    func fallbackCatalog(for agent: AgentID) -> ModelCatalog? { nil }
+    func defaults(for agent: AgentID, catalog: ModelCatalog?) -> AgentDefaults {
+        let model = catalog?.models.first(where: \.isProviderDefault)
+        return AgentDefaults(modelID: model?.id, modelLabel: model?.displayName ?? "Gemini default", effortID: nil, isConfigured: false)
+    }
+    func launchArguments(model: String?, effort: String?) -> [String] { [] }
+}
+
 /// Copilot uses its own default model unless a model was selected.
 struct CopilotProvider: ModelProvider {
     /// Use the saved Copilot sign-in, with no inherited token or gh fallback.
@@ -20,8 +77,8 @@ struct CopilotProvider: ModelProvider {
     /// Asks Copilot for its models, and each model for its effort levels. Sends no message.
     func discover(for agent: AgentID) async throws -> ModelCatalog {
         try await Task.detached {
-            try CopilotACP.run(timeout: 20) { call, _ in
-                let chat = try call("session/new", ["cwd": CopilotACP.scratch, "mcpServers": []])
+            try ACP.run(timeout: 20) { call, _ in
+                let chat = try call("session/new", ["cwd": ACP.scratch, "mcpServers": []])
                 guard let id = chat["sessionId"] as? String, let listed = Self.option("model", in: chat) else {
                     throw ProcessError.failed("Copilot did not list its models.")
                 }
@@ -35,7 +92,7 @@ struct CopilotProvider: ModelProvider {
                             selected = try call("session/set_config_option",
                                                 ["sessionId": id, "configId": "model", "value": entry.value])
                         }
-                    } catch is CopilotError {}
+                    } catch is ACPError {}
                     let effort = selected.flatMap { Self.option("reasoning_effort", in: $0) }
                     let efforts = (effort?.values ?? []).map {
                         var option = EffortCopy.option($0.value, detail: $0.detail)
@@ -69,14 +126,14 @@ struct CopilotProvider: ModelProvider {
     func launchArguments(model: String?, effort: String?) -> [String] { [] }
 }
 
-struct CopilotError: LocalizedError {
+struct ACPError: LocalizedError {
     var code: Int
     var message: String
     var errorDescription: String? { message }
 }
 
 /// A short connection for questions that send no message to a model.
-enum CopilotACP {
+enum ACP {
     typealias Call = (_ method: String, _ params: [String: Any]) throws -> [String: Any]
 
     /// Where a question needs a folder, but no project takes part.
@@ -84,14 +141,14 @@ enum CopilotACP {
 
     /// Starts Copilot, runs `body` and stops it. Blocks, so not for the main thread.
     /// `body` also gets the updates that arrived so far.
-    static func run<T>(directory: String? = nil, timeout: TimeInterval,
+    static func run<T>(_ kind: ProviderKind = .copilot, directory: String? = nil, timeout: TimeInterval,
                        _ body: (Call, _ updates: () -> [[String: Any]]) throws -> T) throws -> T {
-        guard let executable = ExecutableLocator.find("copilot") else { throw ProcessError.notFound("copilot") }
+        guard let executable = ExecutableLocator.find(kind.cli) else { throw ProcessError.notFound(kind.cli) }
         let process = Process(), input = Pipe(), output = Pipe()
         process.executableURL = URL(fileURLWithPath: executable)
-        process.arguments = ["--acp", "--stdio", "--no-auto-update"]
+        process.arguments = kind.acpArguments
         process.currentDirectoryURL = URL(fileURLWithPath: directory ?? scratch)
-        process.environment = CopilotProvider.environment()
+        process.environment = kind.acpEnvironment
         process.standardInput = input
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
@@ -117,12 +174,12 @@ enum CopilotACP {
                    let update = (object["params"] as? [String: Any])?["update"] as? [String: Any] { updates.append(update) }
                 guard object["method"] == nil, object["id"] as? Int == requestID else { continue }
                 if let error = object["error"] as? [String: Any] {
-                    throw CopilotError(code: error["code"] as? Int ?? 0, message: error["message"] as? String ?? "request failed")
+                    throw ACPError(code: error["code"] as? Int ?? 0, message: error["message"] as? String ?? "request failed")
                 }
                 return object["result"] as? [String: Any] ?? [:]
             }
-            if Date() < deadline { throw ProcessError.failed("Copilot stopped before it answered.") }
-            throw ProcessError.timedOut("Copilot")
+            if Date() < deadline { throw ProcessError.failed("\(kind.name) stopped before it answered.") }
+            throw ProcessError.timedOut(kind.name)
         }
 
         _ = try send("initialize", ["protocolVersion": 1, "clientCapabilities": [String: Any]()])

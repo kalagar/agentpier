@@ -41,7 +41,7 @@
     },
     "gemini": {
       "type": "command",
-      "command": "if command -v gemini >/dev/null 2>&1; then gemini; else agy; fi",
+      "command": "agy",
       "target": "newTabInCurrentPane",
       "title": "Gemini",
       "subtitle": "Open Gemini in a new tab",

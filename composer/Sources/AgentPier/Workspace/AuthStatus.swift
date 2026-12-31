@@ -13,7 +13,7 @@ enum AuthChecker {
     /// Removes this account's stored credentials via the CLI's own logout command.
     /// Returns why that failed, or nil.
     static func signOut(_ agent: AgentID) async -> String? {
-        let binary = agent.provider == .claude ? "claude" : "codex"
+        let binary = agent.provider == .gemini ? "agy" : agent.provider == .claude ? "claude" : "codex"
         do {
             guard let path = ExecutableLocator.find(binary) else { throw ProcessError.notFound(binary) }
             let out = try await ProcessRunner.run(path, agent.provider == .claude ? ["auth", "logout"] : ["logout"],
@@ -27,6 +27,7 @@ enum AuthChecker {
     }
 
     private static func environment(_ agent: AgentID) -> [String: String] {
+        if agent.provider == .gemini { return GeminiProvider.environment() }
         var env = ProcessInfo.processInfo.environment
         env.removeValue(forKey: "CLAUDE_CONFIG_DIR")
         env.removeValue(forKey: "CODEX_HOME")
@@ -45,11 +46,11 @@ enum AuthChecker {
         let timeout = copilotTimeout
         return await Task.detached {
             do {
-                try CopilotACP.run(timeout: timeout) { call, _ in
+                try ACP.run(timeout: timeout) { call, _ in
                     _ = try call("session/load", ["sessionId": "00000000-0000-0000-0000-000000000000",
-                                                  "cwd": CopilotACP.scratch, "mcpServers": []])
+                                                  "cwd": ACP.scratch, "mcpServers": []])
                 }
-            } catch let error as CopilotError {
+            } catch let error as ACPError {
                 if error.code == -32002 { return AuthStatus(loggedIn: true, detail: "") }
                 if error.code == -32000 { return AuthStatus(loggedIn: false, detail: "Not signed in") }
             } catch {}
@@ -57,8 +58,22 @@ enum AuthChecker {
         }.value
     }
 
+    /// `agy` ends with 0 when signed in and with 1 otherwise.
+    private static func checkGemini() async -> AuthStatus {
+        guard let path = ExecutableLocator.find("agy") else {
+            return AuthStatus(loggedIn: false, detail: "agy is not installed")
+        }
+        let out = try? await ProcessRunner.run(path, ["login", "--status"], environment: GeminiProvider.environment(), timeout: 15)
+        return switch out?.status {
+        case 0: AuthStatus(loggedIn: true, detail: "")
+        case 1: AuthStatus(loggedIn: false, detail: "Not signed in")
+        default: AuthStatus(loggedIn: false, detail: "Could not check")
+        }
+    }
+
     static func check(_ agent: AgentID) async -> AuthStatus {
         if agent.provider == .copilot { return await checkCopilot() }
+        if agent.provider == .gemini { return await checkGemini() }
         let binary = agent.provider == .claude ? "claude" : "codex"
         guard let path = ExecutableLocator.find(binary) else {
             return AuthStatus(loggedIn: false, detail: "\(binary) is not installed")
@@ -167,7 +182,7 @@ final class AuthModel {
         statuses[agent] = status
         guard readUsage else { return }
         let wanted = usageWanted.remove(agent) != nil
-        guard status.loggedIn, agent.provider != .copilot, wanted || usage[agent]?.isOlder(than: usageAge) != false else { return }
+        guard status.loggedIn, !agent.provider.speaksACP, wanted || usage[agent]?.isOlder(than: usageAge) != false else { return }
         let model = usage[agent] ?? UsageModel(agent: agent, load: loadUsage)
         usage[agent] = model
         Task { await model.refresh() }

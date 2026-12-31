@@ -113,6 +113,7 @@ enum Providers {
         case .claude: return ClaudeProvider()
         case .codex: return CodexProvider()
         case .copilot: return CopilotProvider()
+        case .gemini: return GeminiProvider()
         }
     }
 }

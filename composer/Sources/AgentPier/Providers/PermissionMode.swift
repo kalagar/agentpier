@@ -23,6 +23,7 @@ enum PermissionMode: String {
         case .claude: [.manual, .acceptEdits, .plan, .auto, .bypass]
         case .codex: [.readOnly, .askForApproval, .approveForMe, .fullAccess]
         case .copilot: [.manual, .assisted, .allowAll]
+        case .gemini: [.manual, .acceptEdits, .plan, .auto]
         }
     }
 
@@ -42,9 +43,10 @@ enum PermissionMode: String {
     /// Removes the limits.
     var isDangerous: Bool { self == .bypass || self == .fullAccess || self == .allowAll }
 
-    /// The value of Copilot's `allow_all` option.
-    var copilotValue: String {
-        switch self {
+    /// The value of Copilot's `allow_all` option, or of Gemini's `mode`.
+    func acpValue(for provider: ProviderKind) -> String {
+        if provider == .gemini { return self == .acceptEdits ? "accept-edits" : rawValue }
+        return switch self {
         case .assisted: "auto"
         case .allowAll: "on"
         default: "off"

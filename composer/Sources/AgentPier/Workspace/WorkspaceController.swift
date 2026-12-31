@@ -505,8 +505,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         // Its closed tab may hold unsent text, and must not come back as a second one.
         let closed = store.takeClosed(conversation)
         var tab = closed?.tab ?? SavedTab(id: UUID(), project: project.path, agent: conversation.agent, conversation: conversation.id, folder: conversation.folder)
-        // Copilot tells both when the conversation loads, also after a turn in a terminal.
-        if conversation.agent.provider == .copilot { (tab.model, tab.effort) = (nil, nil) }
+        // Copilot and Gemini tell both when the conversation loads, also after a turn in a terminal.
+        if conversation.agent.provider.speaksACP { (tab.model, tab.effort) = (nil, nil) }
         tab.model = conversation.model ?? tab.model
         if let model = tab.model, conversation.agent.provider == .claude {
             tab.model = ClaudeProvider.withContext(model, default: ClaudeProvider().defaults(for: conversation.agent, catalog: nil).modelID)
@@ -615,7 +615,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         }, switchWorktree: { [weak self, weak session] tree in
             guard let self, let session else { return }
             Task { await self.move(session, to: tree) }
-        }, allowsWorktree: { [weak session] in session?.agent.provider != .copilot })
+        }, allowsWorktree: { [weak session] in session?.agent.provider.speaksACP == false })
         session.folderActions = actions
         session.setup?.folderActions = actions
         session.setup?.onLeaveWorktree = { [weak self, weak session] in
@@ -693,7 +693,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         // Listed under the project also once it is removed.
         store.remember(worktrees: [PastReader.canonical(tree.folder)], of: session.project.path)
         // Closed, or changed to Copilot, while git was working.
-        guard store.sessions.contains(where: { $0 === session }), session.agent.provider != .copilot else {
+        guard store.sessions.contains(where: { $0 === session }), !session.agent.provider.speaksACP else {
             _ = await GitRepo.removeWorktree(tree.root, of: session.project.path)
             return stay(nil)
         }
@@ -721,8 +721,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     private static func startChat(_ agent: AgentID, _ project: Project, _ preference: LaunchPreference,
                                   _ permission: PermissionMode?,
                                   _ prompt: Draft, tab: UUID, resuming id: String? = nil) throws -> any AgentChat {
-        if agent.provider == .copilot {
-            return CopilotChat(directory: project.path, model: preference.model, effort: preference.effort,
+        if agent.provider.speaksACP {
+            return ACPChat(kind: agent.provider, directory: project.path, model: preference.model, effort: preference.effort,
                                permission: permission ?? .manual, prompt: prompt, tab: tab, resuming: id)
         }
         guard agent.provider == .claude else {
@@ -763,15 +763,15 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         let unsaved: PermissionMode? = switch agent.provider {
         case .claude: .accountSetting(for: agent, in: place.path)
         case .codex: .account
-        case .copilot: .manual
+        case .copilot, .gemini: .manual
         }
         let permission: PermissionMode? = !agent.isConfigured ? nil
             : PermissionMode(saved: tab.permission, for: agent.provider) ?? unsaved
         weak var restored: DeferredChat?
         let chat = DeferredChat(restoring: conversation, agent: agent, project: place,
                                 stopped: tab.stopped, unavailable: unavailable, permission: permission) { prompt in
-            if agent.provider == .copilot, !prompt.attachments.isEmpty || !prompt.skills.isEmpty {
-                throw SetupError(message: "Copilot chats support text messages.")
+            if agent.provider.speaksACP, !prompt.attachments.isEmpty || !prompt.skills.isEmpty {
+                throw SetupError(message: "\(agent.provider.name) chats support text messages.")
             }
             return try Self.startChat(agent, place, preference, restored?.permission, prompt, tab: tab.id, resuming: conversation)
         }

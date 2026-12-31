@@ -1,6 +1,6 @@
 # AgentPier
 
-**Claude Code, Codex and GitHub Copilot in one Mac window.** Ask Claude to make a change, open a second tab for a Codex review, and run tests beside the chat. AgentPier groups chats by project and keeps each chat’s terminals together.
+**Claude Code, Codex, GitHub Copilot and Gemini in one Mac window.** Ask Claude to make a change, open a second tab for a Codex review, and run tests beside the chat. AgentPier groups chats by project and keeps each chat’s terminals together.
 
 [Website](https://kalagar.github.io/agentpier/) · [Run the Mac app](#run-the-mac-app) · [Start a session](#start-a-session) · [Check account usage](#check-account-usage) · [Set up cmux](#set-up-cmux)
 
@@ -10,7 +10,7 @@
 
 ## Run the Mac app
 
-You need macOS 15 or later, Git and Swift 6. For chat, install and sign in to [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex/cli/) or [GitHub Copilot CLI](https://github.com/features/copilot/cli) on your Mac. One is enough.
+You need macOS 15 or later, Git and Swift 6. For chat, install and sign in to [Claude Code](https://claude.com/claude-code), [Codex](https://developers.openai.com/codex/cli/) [GitHub Copilot CLI](https://github.com/features/copilot/cli) or [Google Antigravity CLI](https://antigravity.google/) on your Mac. One is enough.
 
 Run these commands in Terminal to try the app without replacing an installed copy.
 
