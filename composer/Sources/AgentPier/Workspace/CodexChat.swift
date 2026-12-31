@@ -78,7 +78,7 @@ extension AgentChat {
     var onSuggestion: ((String?) -> Void)? { get { nil } set {} }
     // Copilot and Gemini get no tool for new chats.
     var onOpenChat: ((String) async -> String?)? { get { nil } set {} }
-    // Only Claude has the browser tools so far.
+    // Gemini has no browser tools.
     var onBrowser: ((AgentBrowser.Action) async -> AgentBrowser.Answer)? { get { nil } set {} }
     var browserElement: ((Int) -> String?)? { get { nil } set {} }
 }
@@ -105,6 +105,8 @@ final class CodexChat: AgentChat, McpLine {
     @ObservationIgnored var onResumeFailed: ((ResumeFailure) -> Void)?
     @ObservationIgnored var onReturned: ((_ drafts: [Draft], _ accepted: Bool) -> Void)?
     @ObservationIgnored var onOpenChat: ((String) async -> String?)?
+    @ObservationIgnored var onBrowser: ((AgentBrowser.Action) async -> AgentBrowser.Answer)?
+    @ObservationIgnored var browserElement: ((Int) -> String?)?
 
     @ObservationIgnored private let agent: AgentID
     @ObservationIgnored private let directory: String
@@ -225,6 +227,11 @@ final class CodexChat: AgentChat, McpLine {
         // Not what a changed card showed before.
         guard let ask = asks.first(where: { $0.card.shownID == request.shownID }) else { return }
         if ask.card.toolName == OpenChat.card { return openChat(ask) }
+        if let action = ask.request.browserAction {
+            close { $0.card.id == request.id }
+            if let number = ask.number { useBrowser(action, number) }
+            return
+        }
         guard ask.card.isQuestion else {
             close { $0.card.id == request.id }
             if let number = ask.number {
@@ -251,6 +258,15 @@ final class CodexChat: AgentChat, McpLine {
         Task {
             let problem = if let open { await open(message) } else { OpenChat.unavailable as String? }
             respond(number, CodexRequest.toolResult(problem ?? OpenChat.opened, success: problem == nil))
+        }
+    }
+
+    private func useBrowser(_ action: AgentBrowser.Action, _ number: Any) {
+        let use = onBrowser, asking = connection
+        Task {
+            let found = if let use { await use(action) } else { AgentBrowser.unavailable }
+            // Another process may number its requests the same.
+            if connection === asking { respond(number, found.codexResult) }
         }
     }
 
@@ -392,6 +408,8 @@ final class CodexChat: AgentChat, McpLine {
         var turnStarted = false
         /// The running turns of subagents, by thread. They can outlive the main turn.
         var subagentTurns: [String: String] = [:]
+        /// Subagents that ran when the level changed. They may still have the earlier one.
+        var olderSubagents: Set<String> = []
         var stopping = false
         private(set) var closing = false
 
@@ -547,6 +565,7 @@ final class CodexChat: AgentChat, McpLine {
         // The conversation keeps its tools, so a resume does not name them.
         let tools: [[String: Any]] = [["type": "function", "name": OpenChat.tool,
                                        "description": OpenChat.description, "inputSchema": OpenChat.schema]]
+            + (onBrowser == nil ? [] : AgentBrowser.dynamicTools)
         request(.start, "thread/start", (permission?.codexStart ?? [:]).merging(["dynamicTools": tools]) { $1 })
     }
 
@@ -594,6 +613,7 @@ final class CodexChat: AgentChat, McpLine {
         if let level {
             params.merge(level) { $1 }
             connection.permission = permission
+            connection.olderSubagents.formUnion(connection.subagentTurns.keys)
         }
         request(.turn(message.id, before: before), "turn/start", params)
     }
@@ -638,7 +658,16 @@ final class CodexChat: AgentChat, McpLine {
         let request = CodexRequest(method, params, changes: connection.fileChanges[CodexRequest.itemKey(params)])
         // After Stop, nothing more may run.
         if connection.stopping { return respond(number, request.deny) }
-        if let card = request.card {
+        var card = request.card
+        if let action = request.browserAction {
+            // The level of the running turn, not one picked for the next message.
+            let older = connection.olderSubagents.contains(params["threadId"] as? String ?? "")
+            if onBrowser == nil || connection.permission == .fullAccess && !older { return useBrowser(action, number) }
+            card = AgentBrowser.card(UUID().uuidString, tool: params["tool"] as? String ?? "",
+                                     input: params["arguments"] as? [String: Any] ?? [:], agent: "Codex",
+                                     element: { browserElement?($0) })
+        }
+        if let card {
             asks.append(Ask(number: number, request: request, card: card))
         } else {
             respond(number, request.deny)
@@ -921,6 +950,11 @@ private struct CodexRequest {
 
         switch method {
         case "item/tool/call":
+            if AgentBrowser.Action(tool: params["tool"] as? String ?? "", arguments: params["arguments"]) != nil {
+                // `CodexChat` makes its card, which needs the page.
+                deny = Self.toolResult(AgentBrowser.declined, success: false)
+                return
+            }
             deny = Self.toolResult(OpenChat.declined, success: false)
             guard params["tool"] as? String == OpenChat.tool, let message = OpenChat.message(params["arguments"]) else {
                 deny = Self.toolResult("Only open_chat with a message is supported.", success: false)
@@ -1043,6 +1077,12 @@ private struct CodexRequest {
         default:
             refusal = "Refused a request from Codex that AgentPier does not support: \(method)"
         }
+    }
+
+    /// The call for the browser tab that this request is, if it is one.
+    var browserAction: AgentBrowser.Action? {
+        guard method == "item/tool/call" else { return nil }
+        return AgentBrowser.Action(tool: params["tool"] as? String ?? "", arguments: params["arguments"])
     }
 
     static func toolResult(_ text: String, success: Bool) -> [String: Any] {

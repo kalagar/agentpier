@@ -657,7 +657,8 @@ final class ClaudeChat: AgentChat, McpLine {
                                        input: request["input"] as? [String: Any] ?? [:],
                                        suggestions: request["permission_suggestions"] as? [Any] ?? [])
             if (request["mcp_server"] as? [String: Any])?["source"] as? String == "sdk",
-               let question = AgentBrowser.question(card.toolName) {
+               card.toolName.hasPrefix("mcp__\(OpenChat.server)__"),
+               let question = AgentBrowser.question(String(card.toolName.dropFirst("mcp__\(OpenChat.server)__".count)), agent: "Claude") {
                 card.title = question
                 if let detail = AgentBrowser.detail(card.input, element: { browserElement?($0) }) {
                     (card.blocks, card.reason) = ([.init(text: detail)], "")

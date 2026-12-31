@@ -44,7 +44,7 @@ extension SessionHistory {
         claude.onBrowser = { looked.append($0); return .text("page says hi") }
         _ = claude.send("look")
         wait { claude.approvals.count == 1 }
-        precondition(claude.approvals[0].title == AgentBrowser.question("mcp__agentpier__browser_open") && looked.isEmpty)
+        precondition(claude.approvals[0].title == AgentBrowser.question("browser_open", agent: "Claude") && looked.isEmpty)
         precondition(claude.approvals[0].blocks.map(\.text) == ["localhost:1"] && claude.approvals[0].reason == "")
         claude.deny(claude.approvals[0])
         wait { logged().contains("The user denied this action.") }
@@ -80,5 +80,47 @@ extension SessionHistory {
         wait { logged().contains("no codex here") } // The agent learns why.
         precondition(asked == ["three"] && logged().contains(#""success":false"#))
         codex.stop()
+
+        // Codex gets the browser tools too, and asks unless it has Full access.
+        for level in [PermissionMode.askForApproval, .fullAccess] {
+            let open = level == .fullAccess
+            stub(#"""
+            while read -r line; do
+              printf '%s\n' "$line" >> '\#(log.path)'
+              id=$(printf '%s' "$line" | sed 's/.*"id":\([0-9]*\).*/\1/')
+              case "$line" in
+                *'"method":"initialize"'*) echo '{"id":'$id',"result":{}}';;
+                *'"method":"thread'*) echo '{"id":'$id',"result":{"thread":{"id":"c1"},"approvalPolicy":"\#(open ? "never" : "on-request")","approvalsReviewer":"user","sandbox":{"type":"\#(open ? "dangerFullAccess" : "workspaceWrite")"}}}';;
+                *'"method":"turn'*) echo '{"id":'$id',"result":{"turn":{"id":"t1"}}}'
+                  echo '{"id":91,"method":"item/tool/call","params":{"threadId":"c1","turnId":"t1","callId":"y","tool":"browser_click","arguments":{"element":1}}}';;
+                *'"id":91'*) echo '{"id":92,"method":"item/tool/call","params":{"threadId":"c1","turnId":"t1","callId":"z","tool":"browser_screenshot","arguments":{}}}';;
+              esac
+            done
+            """#)
+            try? FileManager.default.removeItem(at: log)
+            var used: [AgentBrowser.Action] = []
+            let chat = CodexChat(agent: AgentID(rawValue: "codex"), directory: folder.path, model: "m", effort: "high",
+                                 permission: level, prompt: "go", tab: UUID())
+            chat.onBrowser = {
+                used.append($0)
+                return $0 == .screenshot
+                    ? .init(content: [["type": "image", "data": "eA==", "mimeType": "image/png"]]) : .text("clicked it")
+            }
+            chat.browserElement = { $0 == 1 ? #"button "Send""# : nil }
+            if !open {
+                wait { chat.approvals.count == 1 }
+                let card = chat.approvals[0]
+                precondition(card.title == "Allow Codex to click on the page in its browser tab?" && used.isEmpty)
+                precondition(card.blocks.map(\.text) == [#"button "Send""#] && card.suggestions.isEmpty)
+                chat.deny(card)
+                wait { chat.approvals.count == 1 } // The picture.
+                precondition(used.isEmpty && logged().contains(AgentBrowser.declined))
+                chat.allow(chat.approvals[0], always: false, answers: nil)
+            }
+            wait { logged().contains(#"data:image\/png;base64,eA=="#) }
+            precondition(used == (open ? [.click(1), .screenshot] : [.screenshot]) && chat.approvals.isEmpty)
+            precondition(logged().contains(#""name":"browser_type""#))
+            chat.stop()
+        }
     }
 }

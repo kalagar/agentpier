@@ -13,6 +13,9 @@ final class ACPChat: AgentChat {
     private(set) var answered: Bool
     var onResumeFailed: ((ResumeFailure) -> Void)?
     var onReturned: (([Draft], Bool) -> Void)?
+    /// Only Copilot gets the browser tools.
+    @ObservationIgnored var onBrowser: ((AgentBrowser.Action) async -> AgentBrowser.Answer)?
+    @ObservationIgnored var browserElement: ((Int) -> String?)?
     private let kind: ProviderKind
     /// The CLI's own level. A new one counts at once.
     private(set) var permission: PermissionMode?
@@ -29,6 +32,9 @@ final class ACPChat: AgentChat {
     @ObservationIgnored private var userItem: UUID?
     @ObservationIgnored private var approvalOptions: [String: (id: Any, toolID: String, choices: [String: String])] = [:]
 
+    /// Cards for browser calls that Copilot did not ask about, by card.
+    @ObservationIgnored private var held: [String: (request: String, answer: CheckedContinuation<Bool, Never>)] = [:]
+
     private final class Connection {
         let process = Process()
         let input = Pipe()
@@ -38,6 +44,10 @@ final class ACPChat: AgentChat {
         var settings: [String] = []
         var permissionSent = false
         var tools: [String: [String: Any]] = [:]
+        var server: BrowserServer?
+        /// Tool calls of the browser server, by tool call id, and those that the user allowed.
+        var browserCalls: [String: String] = [:]
+        var allowed: Set<String> = []
 
         func write(_ message: [String: Any]) {
             guard var data = try? JSONSerialization.data(withJSONObject: message) else { return }
@@ -146,8 +156,13 @@ final class ACPChat: AgentChat {
     }
 
     private func answer(_ request: ApprovalRequest, kind: String?) {
-        guard approvals.contains(where: { $0.shownID == request.shownID }),
-              let ask = approvalOptions.removeValue(forKey: request.id) else { return }
+        guard approvals.contains(where: { $0.shownID == request.shownID }) else { return }
+        if let call = held.removeValue(forKey: request.id) {
+            approvals.removeAll { $0.id == request.id }
+            return call.answer.resume(returning: kind == "allow_once")
+        }
+        guard let ask = approvalOptions.removeValue(forKey: request.id) else { return }
+        if kind == "allow_once", connection?.browserCalls[ask.toolID] != nil { connection?.allowed.insert(ask.toolID) }
         approvals.removeAll { $0.id == request.id }
         let option = kind.flatMap { ask.choices[$0] }
         let outcome = option.map { ["outcome": "selected", "optionId": $0] } ?? ["outcome": "cancelled"]
@@ -187,8 +202,18 @@ final class ACPChat: AgentChat {
                 }
             }
         }
-        do { try AgentRecords.run(process, tab: tab) }
-        catch {
+        do {
+            if kind == .copilot, onBrowser != nil {
+                let server = try BrowserServer { [weak self, weak link] action, tool, input, call, request in
+                    guard let self, let link, self.connection === link else { return AgentBrowser.unavailable }
+                    return await self.useBrowser(action, tool: tool, input: input, call: call, request: request, on: link)
+                }
+                server.onCancel = { [weak self] request in self?.dropHeld { $0 == request } }
+                link.server = server
+            }
+            try AgentRecords.run(process, tab: tab)
+        } catch {
+            link.server?.close()
             output.fileHandleForReading.readabilityHandler = nil
             throw error
         }
@@ -198,6 +223,34 @@ final class ACPChat: AgentChat {
             try? await Task.sleep(for: .seconds(30))
             guard let self, let link, self.connection === link, !link.ready else { return }
             self.fail("\(self.kind.name) did not open the chat in time.")
+        }
+    }
+
+    /// Copilot asks before a call in Manual, and the card for that has no time limit.
+    /// In Assisted its reviewer may allow a call by itself; then AgentPier asks here.
+    private func useBrowser(_ action: AgentBrowser.Action, tool: String, input: [String: Any], call: String?,
+                            request: String, on link: Connection) async -> AgentBrowser.Answer {
+        guard let use = onBrowser else { return AgentBrowser.unavailable }
+        let asked = call.map { link.allowed.remove($0) != nil } ?? false
+        if !asked, permission != .allowAll {
+            let key = UUID().uuidString
+            guard let card = AgentBrowser.card(key, tool: tool, input: input, agent: kind.name,
+                                               element: { browserElement?($0) }) else { return AgentBrowser.unavailable }
+            let allowed = await withCheckedContinuation { answer in
+                held[key] = (request, answer)
+                approvals.append(card)
+            }
+            guard allowed else { return .text(AgentBrowser.declined, failed: true) }
+        }
+        return await use(action)
+    }
+
+    /// Takes away cards of calls that nobody waits for.
+    private func dropHeld(_ which: (String) -> Bool = { _ in true }) {
+        for (key, call) in held where which(call.request) {
+            held[key] = nil
+            approvals.removeAll { $0.id == key }
+            call.answer.resume(returning: false)
         }
     }
 
@@ -252,13 +305,11 @@ final class ACPChat: AgentChat {
         switch id {
         case 1:
             guard result["protocolVersion"] as? Int == 1 else { return fail("\(kind.name) did not support ACP version 1.") }
-            var params: [String: Any] = ["cwd": directory, "mcpServers": []]
-            if let sessionID {
-                // The earlier messages that Copilot replays are already in the tab.
-                params["sessionId"] = sessionID
-                request(2, "session/load", params, on: link)
-            } else {
-                request(2, "session/new", params, on: link)
+            guard let server = link.server else { return openSession(with: [], on: link) }
+            Task {
+                let entry = await server.entry()
+                guard connection === link else { return }
+                openSession(with: entry.map { [$0] } ?? [], on: link)
             }
         case 2:
             sessionID = (result["sessionId"] as? String) ?? sessionID
@@ -274,12 +325,24 @@ final class ACPChat: AgentChat {
         case 4:
             if pending != nil { answered = true }
             pending = nil
+            dropHeld()
             approvals = []
             approvalOptions = [:]
             items.stopTools()
             turn.busy = false
         default:
             break
+        }
+    }
+
+    private func openSession(with servers: [[String: Any]], on link: Connection) {
+        var params: [String: Any] = ["cwd": directory, "mcpServers": servers]
+        if let sessionID {
+            // The earlier messages that Copilot replays are already in the tab.
+            params["sessionId"] = sessionID
+            request(2, "session/load", params, on: link)
+        } else {
+            request(2, "session/new", params, on: link)
         }
     }
 
@@ -324,6 +387,10 @@ final class ACPChat: AgentChat {
     }
 
     private func mergeTool(_ update: [String: Any], id: String, on link: Connection) -> [String: Any] {
+        // Copilot names the server only here, not in its permission request.
+        if let title = update["title"] as? String, title.hasPrefix("\(OpenChat.server)-browser_") {
+            link.browserCalls[id] = String(title.dropFirst(OpenChat.server.count + 1))
+        }
         let merged = (link.tools[id] ?? [:]).merging(update.filter { !($0.value is NSNull) }) { _, new in new }
         link.tools[id] = merged
         return merged
@@ -336,22 +403,28 @@ final class ACPChat: AgentChat {
             if let kind = option["kind"] as? String, let value = option["optionId"] as? String { choices[kind] = value }
         }
         approvalOptions[key] = (id, toolID, choices)
-        approvals.append(card(key, version: 0, tool: tool, choices: choices))
+        approvals.append(card(key, toolID: toolID, version: 0, tool: tool, choices: choices))
     }
 
     private func refreshApprovals(toolID: String, tool: [String: Any]) {
         for index in approvals.indices {
             let previous = approvals[index]
             guard let ask = approvalOptions[previous.id], ask.toolID == toolID else { continue }
-            let updated = card(previous.id, version: previous.version + 1, tool: tool, choices: ask.choices)
+            let updated = card(previous.id, toolID: toolID, version: previous.version + 1, tool: tool, choices: ask.choices)
             if updated.blocks != previous.blocks || updated.reason != previous.reason || updated.folder != previous.folder {
                 approvals[index] = updated
             }
         }
     }
 
-    private func card(_ key: String, version: Int, tool: [String: Any], choices: [String: String]) -> ApprovalRequest {
+    private func card(_ key: String, toolID: String, version: Int, tool: [String: Any],
+                      choices: [String: String]) -> ApprovalRequest {
         let input = tool["rawInput"] as? [String: Any] ?? [:]
+        // The title alone could be a shell command's description, so the input must fit too.
+        if choices["allow_once"] != nil, let name = connection?.browserCalls[toolID],
+           input.keys.allSatisfy(["url", "element", "text"].contains),
+           let card = AgentBrowser.card(key, tool: name, input: input, agent: kind.name,
+                                        element: { browserElement?($0) }, version: version) { return card }
         let title = tool["title"] as? String ?? "Run this tool"
         var blocks = ApprovalRequest.blocks(input)
         if let raw = tool["rawInput"] as? String { blocks.append(.init(text: raw)) }
@@ -372,6 +445,8 @@ final class ACPChat: AgentChat {
     }
 
     private func close() {
+        dropHeld()
+        connection?.server?.close()
         connection?.close()
         connection = nil
         approvals = []
