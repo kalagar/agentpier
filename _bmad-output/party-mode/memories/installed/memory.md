@@ -1,1 +1,2 @@
 - (dynamic) Story 9.3 (several Codex skills in one draft), three open points: reopened list, removed-then-returned name, merged unsent messages. Sally wants the attached skill visible; Mary doubts retyping or pasting should reattach; Amelia backs the simplest build. User has not decided.
+- (dynamic) Story 25 (two chats side by side): John asks why not copy-paste; Amelia wants a tool-handover spike first; Sofia eyes a split; Sally wants the waiting message held as a card. User has not decided.
