@@ -22,6 +22,9 @@ extension SessionHistory {
                 at: PreferencesStore.fileURL.deletingLastPathComponent())
         }
         checkAddedAccount()
+        // The other checks see the dark look, whatever the Mac has.
+        NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
+        checkLook()
         // Controls move to a new line before one is cut; the last stays at the right edge.
         let controls = [
             CGSize(width: 100, height: 34), CGSize(width: 80, height: 34),

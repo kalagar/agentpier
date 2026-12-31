@@ -31,6 +31,7 @@ struct PreferencesData: Codable {
     /// Size of the whole app. Optional, so files from before it still decode.
     var zoom: SavedZoom?
     var theme: Theme.Style?
+    var look: Theme.Look?
     /// Colours chosen in Settings. Optional, so files from before it still decode.
     var accountColours: SavedColours?
 
@@ -162,6 +163,10 @@ final class PreferencesStore {
 
     func recordTheme(_ style: Theme.Style) {
         update { $0.theme = style }
+    }
+
+    func recordLook(_ look: Theme.Look) {
+        update { $0.look = look }
     }
 
     func recordZoom(_ percent: Int) {

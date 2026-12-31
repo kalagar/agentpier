@@ -169,7 +169,7 @@ struct ProjectRow: View {
                 if project.isFavorite {
                     Image(systemName: "star.fill")
                         .font(Theme.font(10))
-                        .foregroundStyle(Theme.Palette.warning.opacity(0.8))
+                        .foregroundStyle(Theme.Palette.faded(Theme.Palette.warning, 0.8))
                         .accessibilityLabel("Favorite")
                 }
                 if !compact || project.lastOpened != nil {

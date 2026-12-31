@@ -169,7 +169,9 @@ class OverlayPanel: NSPanel {
         // In the workspace itself, so it has the shape of that window.
         if let frame = window.contentView?.superview {
             scrim.wantsLayer = true
-            scrim.layer?.backgroundColor = NSColor(Theme.Palette.scrim).cgColor
+            NSApp.effectiveAppearance.performAsCurrentDrawingAppearance {
+                scrim.layer?.backgroundColor = NSColor(Theme.Palette.scrim).cgColor
+            }
             scrim.frame = frame.bounds
             scrim.autoresizingMask = [.width, .height]
             frame.addSubview(scrim)

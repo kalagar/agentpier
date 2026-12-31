@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Semantic design tokens. Views never use raw hex values — only these.
-/// Colours are the Dark mode of the Figma file's "Color" variables.
+/// Colours are the Dark and Light modes of the Figma file's "Color" variables.
 /// Sizes are written for 100% and follow the app's zoom.
 enum Theme {
     enum Style: String, CaseIterable, Codable {
@@ -15,6 +15,28 @@ enum Theme {
         }
     }
 
+    /// Light or dark, apart from the style.
+    enum Look: String, CaseIterable, Codable {
+        case system, light, dark
+
+        init(from decoder: Decoder) throws {
+            let value = try decoder.singleValueContainer()
+            self = (try? value.decode(String.self)).flatMap(Self.init(rawValue:)) ?? .dark
+        }
+
+        /// nil: as the Mac is.
+        var appearance: NSAppearance? {
+            switch self {
+            case .system: nil
+            case .light: NSAppearance(named: .aqua)
+            case .dark: NSAppearance(named: .darkAqua)
+            }
+        }
+    }
+
+    /// Posted when the Mac or the user changes between light and dark, for colours that were copied.
+    static let lookDidChange = Notification.Name("AgentPierLookDidChange")
+
     @Observable final class Choice {
         static let shared = Choice()
         var style = PreferencesStore().data.theme ?? .standard {
@@ -22,56 +44,90 @@ enum Theme {
             willSet { if newValue != style { NotificationCenter.default.post(name: Zoom.willChange, object: nil) } }
             didSet { PreferencesStore().recordTheme(style) }
         }
+        var look = PreferencesStore().data.look ?? .dark {
+            didSet {
+                PreferencesStore().recordLook(look)
+                MainActor.assumeIsolated { apply() }
+            }
+        }
+        @ObservationIgnored private var watch: NSKeyValueObservation?
+
+        /// Gives every window the chosen look, also those opened later.
+        @MainActor func apply() {
+            NSApp.appearance = look.appearance
+            if watch == nil {
+                watch = NSApp.observe(\.effectiveAppearance) { _, _ in
+                    NotificationCenter.default.post(name: Theme.lookDidChange, object: nil)
+                }
+            }
+        }
     }
 
     static var isTerminal: Bool { Choice.shared.style == .terminal }
 
     enum Palette {
-        static let windowBackground = Color(hex: 0x15171C)
+        static let windowBackground = dynamic(0x15171C, 0xFBFBFC)
         /// The sidebar, and recessed areas such as code boxes.
-        static let sidebarBackground = Color(hex: 0x111318)
-        static let elevated = Color(hex: 0x1D2027)
+        static let sidebarBackground = dynamic(0x111318, 0xECEEF1)
+        static let elevated = dynamic(0x1D2027, 0xFFFFFF)
         static let composerBackground = elevated
-        static let popoverBackground = Color(hex: 0x232730)
-        static let hover = Color(hex: 0x262A33)
-        static let selection = Color(hex: 0x2D323D)
+        static let popoverBackground = dynamic(0x232730, 0xECEEF1)
+        static let hover = dynamic(0x262A33, 0xE6E9EE)
+        static let selection = dynamic(0x2D323D, 0xDDE1E8)
         /// Highlight for rows drawn on the native (vibrant) popover material.
-        static let rowHighlight = Color.white.opacity(0.08)
+        static let rowHighlight = dynamic(0xFFFFFF, 0x000000, opacity: (0.08, 0.06))
 
-        static let textPrimary = Color(hex: 0xECEEF2)
-        static let textSecondary = Color(hex: 0xA4AAB6)
-        static let textMuted = Color(hex: 0x7F8694)
+        static let textPrimary = dynamic(0xECEEF2, 0x1B1E24)
+        static let textSecondary = dynamic(0xA4AAB6, 0x555C69)
+        static let textMuted = dynamic(0x7F8694, 0x555C69)
         static let textPlaceholder = textMuted
 
-        static let border = Color(hex: 0x2A2E37)
-        static let borderStrong = Color(hex: 0x3A404C)
+        static let border = dynamic(0x2A2E37, 0xDFE2E7)
+        static let borderStrong = dynamic(0x3A404C, 0xCFD4DC)
         static let divider = border
         /// Over the workspace while the search is open.
-        static let scrim = Color.black.opacity(0.6)
+        static let scrim = dynamic(0x000000, 0x000000, opacity: (0.6, 0.25))
 
-        static let success = Color(hex: 0xA6DA95)
-        static let warning = Color(hex: 0xE5C890)
-        static let error = Color(hex: 0xED8796)
+        static let success = dynamic(0xA6DA95, 0x2F7A2B)
+        static let warning = dynamic(0xE5C890, 0x8A5A00)
+        static let error = dynamic(0xED8796, 0xB3263A)
         /// Behind the changed lines of a file.
-        static var addedTint: Color { isTerminal ? Color(hex: 0x1B2B22) : success.opacity(0.08) }
-        static var removedTint: Color { isTerminal ? Color(hex: 0x2D1B22) : error.opacity(0.08) }
+        static var addedTint: Color { isTerminal ? dynamic(0x1B2B22, 0xE8F1E7) : success.opacity(0.08) }
+        static var removedTint: Color { isTerminal ? dynamic(0x2D1B22, 0xF6E7E9) : error.opacity(0.08) }
         /// Links.
-        static let focus = Color(hex: 0x8FB4FF)
+        static let focus = dynamic(0x8FB4FF, 0x1D56B3)
         /// Other colours in code are `success`, `warning` and `focus`.
-        static let codeKeyword = Color(hex: 0xCBA6F7)
+        static let codeKeyword = dynamic(0xCBA6F7, 0x7A4FC0)
 
-        /// Named and ordered by `AccountColour`.
-        static let accountOrange = Color(hex: 0xE88952)
-        static let accountYellow = Color(hex: 0xE0B83F)
-        static let accountGreen = Color(hex: 0x10A37F)
-        static let accountBlue = Color(hex: 0x38BDF8)
-        static let accountPurple = Color(hex: 0x9B7BFF)
-        static let accountPink = Color(hex: 0xF07AB8)
-        static let accountSilver = Color(hex: 0xC3C9D4)
+        /// Named and ordered by `AccountColour`. Figma's light orange is 0xB4532F,
+        /// which has a contrast below 4.5 on the sidebar.
+        static let accountOrange = dynamic(0xE88952, 0xAD4E2C)
+        static let accountYellow = dynamic(0xE0B83F, 0x7D5F00)
+        static let accountGreen = dynamic(0x10A37F, 0x0A7055)
+        static let accountBlue = dynamic(0x38BDF8, 0x0369A1)
+        static let accountPurple = dynamic(0x9B7BFF, 0x7A4FC0)
+        static let accountPink = dynamic(0xF07AB8, 0xB02A72)
+        static let accountSilver = dynamic(0xC3C9D4, 0x555B66)
         /// Text and icons on a fill in an account's colour.
-        static let onAccent = Color(hex: 0x111318)
+        static let onAccent = dynamic(0x111318, 0xFFFFFF)
 
         static let nsWindowBackground = NSColor(windowBackground)
+
+        /// Faded in the dark look only: faded text on a light surface is below 4.5.
+        static func faded(_ colour: Color, _ opacity: Double) -> Color {
+            Color(nsColor: NSColor(name: nil) { appearance in
+                appearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua
+                    ? NSColor(colour) : NSColor(colour).withAlphaComponent(opacity)
+            })
+        }
+
+        /// Follows the appearance of the view that draws it.
+        private static func dynamic(_ dark: UInt32, _ light: UInt32, opacity: (Double, Double) = (1, 1)) -> Color {
+            Color(nsColor: NSColor(name: nil) { appearance in
+                let isLight = appearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua
+                return NSColor(Color(hex: isLight ? light : dark, opacity: isLight ? opacity.1 : opacity.0))
+            })
+        }
     }
 
     /// How strongly the account's colour shows on neutral surfaces.

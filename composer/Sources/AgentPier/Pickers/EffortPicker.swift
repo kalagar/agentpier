@@ -45,7 +45,7 @@ struct EffortPicker: View {
         PickerRowView(title: option?.label ?? "Default",
                       subtitle: option?.detail ?? model.defaultEffortDescription,
                       tag: option?.higherUsage == true ? "Higher usage" : nil,
-                      tagColor: Theme.Palette.warning.opacity(0.8),
+                      tagColor: Theme.Palette.faded(Theme.Palette.warning, 0.8),
                       isSelected: option?.id == model.effort,
                       isHighlighted: index == highlighted) {
             if option?.isSpecialMode == true {

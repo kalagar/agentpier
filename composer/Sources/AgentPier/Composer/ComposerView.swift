@@ -62,7 +62,6 @@ struct ComposerView: View {
         // The launcher has no workspace around it to read the branch.
         .onChange(of: model.folder, initial: true) { readBranch() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in readBranch() }
-        .preferredColorScheme(.dark)
         .zoomedDefaults()
     }
 

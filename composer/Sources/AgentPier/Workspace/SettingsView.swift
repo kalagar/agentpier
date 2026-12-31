@@ -108,6 +108,15 @@ struct SettingsView: View {
                 .pickerStyle(.menu)
                 .fixedSize()
                 .padding(.top, Theme.Space.lg)
+
+                Picker("Look", selection: $theme.look) {
+                    ForEach(Theme.Look.allCases, id: \.self) { look in
+                        Text(look.rawValue.capitalized).tag(look)
+                    }
+                }
+                .pickerStyle(.menu)
+                .fixedSize()
+                .padding(.top, Theme.Space.xs)
             }
             .padding(.horizontal, Theme.Space.xl)
             .padding(.vertical, Theme.Space.lg)
