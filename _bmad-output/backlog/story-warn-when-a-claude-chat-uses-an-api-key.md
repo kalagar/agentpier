@@ -56,5 +56,5 @@ Verify: Start AgentPier with a made-up `ANTHROPIC_API_KEY`, open a Claude chat a
 - Assumption: Claude's start message carries the key source (`apiKeySource`), as Maestro's code reads it. Not tried in AgentPier yet.
 - Assumption: Side chats show the warning too.
 - Checked: AgentPier starts Claude through a login shell, so a key set only in a shell profile also counts. The sign-in check in Settings does not use that shell and could miss it.
-- Open question: Does the warning appear before the first message is sent, or with the first answer? Only the first avoids any charge. Owner: Mansour.
-- Open question: How does the warning look? Figma has no design for it yet. Owner: Mansour.
+- Decision: 2026-12-31 — The warning appears before the first message is sent. Claude's `initialize` reply carries `account.apiKeySource` without a model call, checked with a made-up key on Claude Code 2.1.358. Chosen by Mansour.
+- Decision: 2026-12-31 — One line in the warning colour above the message box, no Figma design first. Chosen by Mansour.

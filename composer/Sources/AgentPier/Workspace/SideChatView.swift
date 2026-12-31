@@ -8,6 +8,7 @@ struct SideChatView: View {
     @Bindable var chat: SideChat
     let agent: AgentID
     let panel: SidePanel
+    var directory: String?
 
     private enum Part { case box, content }
     @FocusState private var focus: Part?
@@ -28,6 +29,9 @@ struct SideChatView: View {
             .focusEffectDisabled()
             .focused($focus, equals: .content)
             .simultaneousGesture(TapGesture().onEnded { focus = .content })
+            if let directory {
+                KeyWarning(agent: agent, directory: directory).padding(.horizontal, 14.zoomed)
+            }
             ask
         }
         // So that ⌘W means this tab.

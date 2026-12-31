@@ -126,6 +126,7 @@ struct ChatView: View {
                                maxHeight: listRoom, link: link, skills: $skills)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
                 VStack(spacing: Theme.Space.xs) {
+                    KeyWarning(agent: agent, directory: directory)
                     inputBar
                     if !Theme.isTerminal, chat.permission != nil || FolderStatus.shared.git[directory] != nil {
                         HStack {
