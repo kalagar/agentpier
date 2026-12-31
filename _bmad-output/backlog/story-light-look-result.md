@@ -1,7 +1,7 @@
 ---
 title: "AgentPier has a light look"
 ticket: 5
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "af3f8a730d2d5631cbbbdba29978880211c4cecc"
@@ -36,3 +36,7 @@ Medium, one independent reviewer. Fixed: faded tags and shortcut hints below 4.5
 - Rejected: diff "+" sign contrast. The edit card is on the raised (white) surface.
 - Left: a change of look reloads an open Changes diff, which goes back to the top.
 - Not covered: contrast of the `pierre-light` syntax colours; a live change of look with terminals and Changes open.
+
+## Done
+
+- 2026-12-31: Mansour marked the story done. The NOT VERIFIED rows above record no hand check by Claude.
