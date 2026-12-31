@@ -20,6 +20,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     private var search: PalettePanel?
     private var usage: OverlayPanel?
     private var restOfPress: Any?
+    private var quitWarning: (panel: NSPanel, timer: Task<Void, Never>)?
     /// Tabs whose agent from the last run could not be ended.
     private var blocked: Set<UUID>
     /// Short, because the composer shows one line.
@@ -125,6 +126,60 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         guard let window, !window.isVisible, !window.isMiniaturized else { return }
         (windowClosed, cardsGivenUp) = (false, false)
         window.makeKeyAndOrderFront(nil)
+    }
+
+    enum QuitPress { case quit, warn, ignore }
+
+    /// A held key is one press, and the mouse needs no second one.
+    static func quitPress(keyboard: Bool, held: Bool, warned: Bool) -> QuitPress {
+        !keyboard ? .quit : held ? .ignore : warned ? .quit : .warn
+    }
+
+    /// "Quit AgentPier" and ⌘Q.
+    @objc private func quit() {
+        let event = NSApp.currentEvent
+        let keyboard = event?.type == .keyDown && event?.modifierFlags.contains(.command) == true
+        let press = Self.quitPress(keyboard: keyboard, held: keyboard && event?.isARepeat == true,
+                                   warned: quitWarning != nil)
+        guard press != .ignore else { return }
+        dropQuitWarning()
+        if press == .quit { return NSApp.terminate(nil) }
+        let panel = Self.quitWarningPanel(over: window?.screen)
+        quitWarning = (panel, Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { self?.dropQuitWarning() }
+        })
+    }
+
+    private func dropQuitWarning() {
+        quitWarning?.timer.cancel()
+        quitWarning?.panel.orderOut(nil)
+        quitWarning = nil
+    }
+
+    /// A window of its own, so it also shows while the workspace is closed.
+    private static func quitWarningPanel(over screen: NSScreen?) -> NSPanel {
+        let text = "Press ⌘Q again to quit"
+        let content = NSHostingView(rootView: Text(text)
+            .font(.title2)
+            .foregroundStyle(Theme.Palette.textPrimary)
+            .padding(.horizontal, 28).padding(.vertical, 18)
+            .background(Theme.Palette.popoverBackground, in: RoundedRectangle(cornerRadius: Theme.Radius.popover)))
+        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: content.fittingSize),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.contentView = content
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.level = .floating
+        panel.ignoresMouseEvents = true
+        panel.isReleasedWhenClosed = false
+        if let visible = (screen ?? NSScreen.main)?.visibleFrame {
+            panel.setFrameOrigin(NSPoint(x: visible.midX - panel.frame.width / 2, y: visible.midY - panel.frame.height / 2))
+        }
+        panel.orderFrontRegardless()
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        return panel
     }
 
     /// True when nothing would be lost, or the user agrees to lose it. Tabs and
@@ -922,7 +977,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             return item
         }
         add("AgentPier", [item("Settings…", #selector(showSettings), ","),
-                          NSMenuItem(title: "Quit AgentPier", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")])
+                          item("Quit AgentPier", #selector(quit), "q")])
         add("Project", [item("Add Project…", #selector(addProject), "o"),
                         item("Remove Project…", #selector(removeSelectedProject), "")])
         add("Tab", [item("New Chat", #selector(newSession), "n"),

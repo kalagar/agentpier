@@ -64,6 +64,12 @@ extension SessionHistory {
         }
         precondition(WorkspaceController.commandText([]) == nil && WorkspaceController.commandText(["npm"]) == "npm is still running and will stop.")
         precondition(WorkspaceController.commandText(["npm", "vim"]) == "2 terminal commands are still running and will stop.")
+        // ⌘Q warns, a second press quits, a held key is one press, the menu quits at once.
+        precondition(WorkspaceController.quitPress(keyboard: true, held: false, warned: false) == .warn)
+        precondition(WorkspaceController.quitPress(keyboard: true, held: false, warned: true) == .quit)
+        precondition(WorkspaceController.quitPress(keyboard: true, held: true, warned: false) == .ignore)
+        precondition(WorkspaceController.quitPress(keyboard: true, held: true, warned: true) == .ignore)
+        precondition(WorkspaceController.quitPress(keyboard: false, held: false, warned: false) == .quit)
 
         // A real shell without the user's profile, so nothing reaches their history.
         let shell = TerminalProcess(executable: "/bin/zsh", args: ["-f", "-i"], directory: NSTemporaryDirectory())
