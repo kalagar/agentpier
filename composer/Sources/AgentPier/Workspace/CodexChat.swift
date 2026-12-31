@@ -44,6 +44,9 @@ protocol AgentChat: AnyObject {
     var onReturned: ((_ drafts: [Draft], _ accepted: Bool) -> Void)? { get set }
     /// Called with a suggested next message, and with nil when it is outdated.
     var onSuggestion: ((String?) -> Void)? { get set }
+    /// Opens a new chat with a first message, after the user allowed it.
+    /// Returns why it did not start, or nil.
+    var onOpenChat: ((String) async -> String?)? { get set }
     /// Messages in `items` that the conversation does not have yet.
     var undelivered: [Draft] { get }
     /// False when the message was not accepted, so the caller keeps the draft.
@@ -69,6 +72,8 @@ extension AgentChat {
     func setPermission(_ mode: PermissionMode) {}
     // Codex makes no suggestions.
     var onSuggestion: ((String?) -> Void)? { get { nil } set {} }
+    // Copilot and Gemini get no tool for new chats.
+    var onOpenChat: ((String) async -> String?)? { get { nil } set {} }
 }
 
 /// Drives one `codex app-server` process, started by the first message. After
@@ -92,6 +97,7 @@ final class CodexChat: AgentChat, McpLine {
     private(set) var contextUsed: Int?
     @ObservationIgnored var onResumeFailed: ((ResumeFailure) -> Void)?
     @ObservationIgnored var onReturned: ((_ drafts: [Draft], _ accepted: Bool) -> Void)?
+    @ObservationIgnored var onOpenChat: ((String) async -> String?)?
 
     @ObservationIgnored private let agent: AgentID
     @ObservationIgnored private let directory: String
@@ -211,6 +217,7 @@ final class CodexChat: AgentChat, McpLine {
     func allow(_ request: ApprovalRequest, always: Bool, answers: [String: String]?) {
         // Not what a changed card showed before.
         guard let ask = asks.first(where: { $0.card.shownID == request.shownID }) else { return }
+        if ask.card.toolName == OpenChat.card { return openChat(ask) }
         guard ask.card.isQuestion else {
             close { $0.card.id == request.id }
             if let number = ask.number {
@@ -228,6 +235,16 @@ final class CodexChat: AgentChat, McpLine {
         if ask.card.isQuestion { return reply(to: ask, Self.noAnswer, skip: true, result: ask.request.deny) }
         close { $0.card.id == request.id }
         if let number = ask.number { respond(number, ask.request.deny) }
+    }
+
+    private func openChat(_ ask: Ask) {
+        close { $0.card.id == ask.card.id }
+        guard let number = ask.number, let message = ask.card.input["message"] as? String else { return }
+        let open = onOpenChat
+        Task {
+            let problem = if let open { await open(message) } else { OpenChat.unavailable as String? }
+            respond(number, CodexRequest.toolResult(problem ?? OpenChat.opened, success: problem == nil))
+        }
     }
 
     /// The answer shows as a message, and is one if the question was inside an answer.
@@ -440,7 +457,8 @@ final class CodexChat: AgentChat, McpLine {
         }
         do {
             try AgentRecords.run(process, tab: tab)
-            request(.initialize, "initialize", ["clientInfo": ["name": "agentpier", "title": "AgentPier", "version": "1.0"]])
+            request(.initialize, "initialize", ["clientInfo": ["name": "agentpier", "title": "AgentPier", "version": "1.0"],
+                                                 "capabilities": ["experimentalApi": true]]) // For `dynamicTools`.
         } catch {
             output.fileHandleForReading.readabilityHandler = nil
             errors.fileHandleForReading.readabilityHandler = nil
@@ -519,7 +537,10 @@ final class CodexChat: AgentChat, McpLine {
     /// `config.toml`. The process already runs there.
     private func startThread() {
         connection?.permission = permission
-        request(.start, "thread/start", permission?.codexStart ?? [:])
+        // The conversation keeps its tools, so a resume does not name them.
+        let tools: [[String: Any]] = [["type": "function", "name": OpenChat.tool,
+                                       "description": OpenChat.description, "inputSchema": OpenChat.schema]]
+        request(.start, "thread/start", (permission?.codexStart ?? [:]).merging(["dynamicTools": tools]) { $1 })
     }
 
     private func openThread() {
@@ -892,6 +913,15 @@ private struct CodexRequest {
         }
 
         switch method {
+        case "item/tool/call":
+            deny = Self.toolResult(OpenChat.declined, success: false)
+            guard params["tool"] as? String == OpenChat.tool, let message = OpenChat.message(params["arguments"]) else {
+                deny = Self.toolResult("Only open_chat with a message is supported.", success: false)
+                refusal = "Refused a tool call from Codex that AgentPier does not support."
+                return
+            }
+            card = OpenChat.request(id: id, message: message)
+
         case "item/commandExecution/requestApproval":
             allow = ["decision": "accept"]
             deny = ["decision": "decline"]
@@ -1006,6 +1036,10 @@ private struct CodexRequest {
         default:
             refusal = "Refused a request from Codex that AgentPier does not support: \(method)"
         }
+    }
+
+    static func toolResult(_ text: String, success: Bool) -> [String: Any] {
+        ["success": success, "contentItems": [["type": "inputText", "text": text]]]
     }
 
     /// A question inside an answer. Nil if the answer has none that can be shown.

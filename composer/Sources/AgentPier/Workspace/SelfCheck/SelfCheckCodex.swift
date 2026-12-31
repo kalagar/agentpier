@@ -19,7 +19,8 @@ extension SessionHistory {
         }
         func parameters(_ method: String) -> [[String: Any]] {
             received().filter { $0["method"] as? String == method }.map {
-                $0["params"] as! [String: Any]
+                // The new-chat tool is on every new conversation; `checkOpenChat` covers it.
+                ($0["params"] as! [String: Any]).filter { $0.key != "dynamicTools" }
             }
         }
         /// `ask` waits for a request, or ends with the input. `message` is the

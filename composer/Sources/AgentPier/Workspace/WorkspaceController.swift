@@ -606,6 +606,33 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         store.add(session)
     }
 
+    /// The agent asked for a new chat and the user allowed it: the same account,
+    /// folder, model and permissions, in front. Returns why it did not start.
+    private func openChat(_ message: String, from old: Session) async -> String? {
+        let choice = LaunchPreference(model: old.saved.model, effort: old.saved.effort)
+        let session = unstartedSession(agent: old.agent, in: old.project,
+                                       folder: old.folder != old.project.path ? old.folder : nil)
+        let level = old.chat.permission.flatMap { $0 == .unknown ? nil : $0 } ?? .manual
+        session.setup?.restore(choice, permission: level, prompt: message, attachments: [])
+        store.add(session)
+        do { try session.chat.start(Draft(text: message)) } catch {
+            session.setup?.errorMessage = error.localizedDescription
+            return error.localizedDescription
+        }
+        session.setup?.prompt = ""
+        // A program that is missing or refuses shows only after a moment.
+        // ponytail: after 20 s a silent start counts as started.
+        for _ in 0..<200 {
+            if session.chat.answered { return nil }
+            // Not busy without an answer: the turn was refused or failed.
+            if !session.chat.started || session.chat.ended || !session.chat.busy || session.chat.items.last?.failedStart == true {
+                return session.chat.items.last?.text ?? "The new chat did not start."
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return nil
+    }
+
     // MARK: Branch and worktree
 
     private func addSwitchers(to session: Session) {
@@ -616,6 +643,10 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             guard let self, let session else { return }
             Task { await self.move(session, to: tree) }
         }, allowsWorktree: { [weak session] in session?.agent.provider.speaksACP == false })
+        session.chat.onOpenChat = { [weak self, weak session] message in
+            guard let self, let session else { return "The first chat is closed." }
+            return await openChat(message, from: session)
+        }
         session.folderActions = actions
         session.setup?.folderActions = actions
         session.setup?.onLeaveWorktree = { [weak self, weak session] in

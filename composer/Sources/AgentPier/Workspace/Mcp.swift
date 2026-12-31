@@ -125,7 +125,8 @@ final class McpList {
 
     static func claudeServers(_ reply: [String: Any]) -> [McpServer] {
         (reply["mcpServers"] as? [[String: Any]] ?? []).compactMap { entry in
-            guard let name = entry["name"] as? String else { return nil }
+            // The app's own tool is not a server to control.
+            guard let name = entry["name"] as? String, name != OpenChat.server else { return nil }
             let state: McpServer.State = switch entry["status"] as? String {
             case "connected": .connected(tools: (entry["tools"] as? [Any])?.count ?? 0)
             case "needs-auth": .signInNeeded
