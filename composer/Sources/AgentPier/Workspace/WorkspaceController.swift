@@ -50,7 +50,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
 
         let window = Self.makeWindow()
         window.contentView = NSHostingView(rootView: WorkspaceView(
-            store: store, panel: panel, past: past,
+            store: store, panel: panel, past: past, auth: auth,
             onAddProject: { [weak self] in self?.addProject() },
             onRemoveProject: { [weak self] in self?.remove($0) },
             onNewSession: { [weak self] in self?.newSession() },

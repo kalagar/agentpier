@@ -4,6 +4,7 @@ struct WorkspaceView: View {
     @Bindable var store: SessionStore
     @Bindable var panel: SidePanel
     let past: PastConversations
+    let auth: AuthModel
     let onAddProject: () -> Void
     let onRemoveProject: (Project) -> Void
     let onNewSession: () -> Void
@@ -65,10 +66,12 @@ struct WorkspaceView: View {
         NavigationSplitView(columnVisibility: $columns) {
             VStack(spacing: 0) {
                 // Terminal opens a chat with the "+" after the tabs.
-                if !Theme.isTerminal { newChatButton }
+                if !Theme.isTerminal, !store.projects.isEmpty { newChatButton }
                 if Theme.isTerminal { terminalSearch } else { searchButton }
                 if !Theme.isTerminal { projectsHeader }
-                if Theme.isTerminal, store.projects.isEmpty { terminalNoProjects }
+                if store.projects.isEmpty {
+                    if Theme.isTerminal { terminalNoProjects } else { noProjectsYet }
+                }
                 List(selection: Binding(get: { store.selectedPath },
                                         set: { if let path = $0 { store.select(path: path) } })) {
                     ForEach(store.projects) { project in
@@ -103,6 +106,7 @@ struct WorkspaceView: View {
                 if Theme.isTerminal { terminalSettings } else { settingsButton }
             }
             .modifier(PaneFrame(title: "projects"))
+            .modifier(FirstFolderDrop(store: store))
             .zoomedDefaults()
             .background(Theme.Palette.sidebarBackground)
             .toolbar(removing: .sidebarToggle)
@@ -124,6 +128,7 @@ struct WorkspaceView: View {
             }
             .ignoresSafeArea(.container, edges: .top)
             .background(Theme.Palette.windowBackground)
+            .modifier(FirstFolderDrop(store: store))
             // Here, or the chat would be in front of it.
             .overlay(alignment: .topTrailing) { openInMenu.ignoresSafeArea(.container, edges: .top) }
             .onChange(of: [store.selectedPath, store.selected?.id.uuidString]) { openInShown = false }
@@ -184,6 +189,15 @@ struct WorkspaceView: View {
         .font(Theme.Typeface.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Theme.Space.sm)
+    }
+
+    private var noProjectsYet: some View {
+        Text("No projects yet")
+            .font(Theme.Typeface.control)
+            .foregroundStyle(Theme.Palette.textMuted)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Theme.Space.md)
+            .padding(.top, 14.zoomed)
     }
 
     /// Terminal's "/ search" row.
@@ -254,7 +268,8 @@ struct WorkspaceView: View {
                 .help("Open the project in another app")
                 .accessibilityLabel("Open In")
             }
-            if !panel.shown {
+            // First Run has nothing to show beside it.
+            if !panel.shown, Theme.isTerminal || !store.projects.isEmpty {
                 Button("Side Panel", systemImage: "sidebar.right") { panel.toggle(beside: store.selected) }
                     .labelStyle(.iconOnly)
                     .buttonStyle(IconButtonStyle(tint: Theme.Palette.textSecondary))
@@ -264,7 +279,7 @@ struct WorkspaceView: View {
         }
         // Without the sidebar, the window's buttons are here.
         .padding(.leading, columns == .detailOnly ? WindowHeader.buttonsWidth : 0)
-        .modifier(WindowHeader())
+        .modifier(WindowHeader(line: Theme.isTerminal || !store.projects.isEmpty))
     }
 
     /// None where there is no folder to open.
@@ -407,10 +422,7 @@ struct WorkspaceView: View {
         } else if Theme.isTerminal {
             NoProjectsPrompt(onAddProject: onAddProject)
         } else {
-            EmptyState(title: "No projects", icon: "folder",
-                       text: "Add a project folder to work in it with Claude or Codex.") {
-                PushButton(title: "Add Project (⌘O)", action: onAddProject).buttonStyle(.borderedProminent)
-            }
+            FirstRunView(auth: auth, onAddProject: onAddProject, onSignIn: onSignIn)
         }
     }
 }
