@@ -369,6 +369,67 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
                     commands, Self.cardText([session])].compactMap { $0 }
         guard lost.isEmpty || Self.confirm("Close this chat?", lost.joined(separator: " "), action: "Close Chat",
                                            cancelFirst: commands != nil) else { return }
+        guard GitRepo.owns(session.folder), session.place.exists else { return finishClosing(session) }
+        Task { await closeWorktreeChat(session) }
+    }
+
+    /// Offers to remove the chat's worktree, if AgentPier created it, no other
+    /// open chat uses it and nothing in it would be lost.
+    private func closeWorktreeChat(_ session: Session) async {
+        let worktrees = await GitRepo.worktrees(session.folder)
+        let folder = PastReader.canonical(session.folder)
+        func inside(_ path: String, _ root: String) -> Bool {
+            let (path, root) = (PastReader.canonical(path), PastReader.canonical(root))
+            return path == root || path.hasPrefix(root + "/")
+        }
+        guard let tree = worktrees.first(where: { $0.linked && inside(folder, $0.root) }), GitRepo.owns(tree.root),
+              !store.sessions.contains(where: { $0 !== session && inside($0.folder, tree.root) })
+        else { return finishClosing(session) }
+        let unsaved = await GitRepo.unsaved(tree.root)
+        // Closed while git was working.
+        guard store.sessions.contains(where: { $0 === session }) else { return }
+        guard unsaved == [] else {
+            let found = unsaved.map { "It has \($0.joined(separator: " and ")). " } ?? "Git cannot check it. "
+            if Self.confirmKept(tree.name, found) { finishClosing(session) }
+            return
+        }
+        guard let remove = Self.offerRemoval(tree.name) else { return }
+        finishClosing(session)
+        // Checked again: the agent may have written while the question was open.
+        guard remove else { return }
+        if await GitRepo.unsaved(tree.root) != [] {
+            return Self.explain("The worktree \"\(tree.name)\" stays", "Something in it changed.")
+        }
+        if let why = await GitRepo.removeWorktree(tree.root, of: session.project.path) {
+            Self.explain("The worktree \"\(tree.name)\" stays", why)
+        }
+    }
+
+    private static func confirmKept(_ name: String, _ found: String) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "The worktree \"\(name)\" stays"
+        alert.informativeText = found + "You can continue this chat from Earlier."
+        alert.addButton(withTitle: "Close Chat")
+        alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
+    /// Nil: the chat stays open. Return keeps the worktree, so it never removes anything.
+    private static func offerRemoval(_ name: String) -> Bool? {
+        let alert = NSAlert()
+        alert.messageText = "Remove the worktree \"\(name)\"?"
+        alert.informativeText = "It has no unsaved work. The chat stays under Earlier, but you can only read it once the worktree is removed."
+        alert.addButton(withTitle: "Keep Worktree")
+        alert.addButton(withTitle: "Remove Worktree").hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
+        switch alert.runModal() {
+        case .alertFirstButtonReturn: return false
+        case .alertSecondButtonReturn: return true
+        default: return nil
+        }
+    }
+
+    private func finishClosing(_ session: Session) {
         store.close(session)
         if session.chat.sessionID != nil || !session.sideTabs.isEmpty { refreshPast(session.project) }
     }
@@ -506,6 +567,10 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             guard let self, let session, !session.hasMessages else { return }
             rebuild(session, in: nil)
         }
+        session.setup?.onNewWorktree = { [weak self, weak session] in
+            guard let self, let session else { return }
+            Task { await self.startInNewWorktree(session) }
+        }
     }
 
     private static func explain(_ title: String, _ detail: String) {
@@ -561,8 +626,31 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         rebuild(session, in: folder)
     }
 
+    /// The first message of a chat with the Worktree switch on.
+    private func startInNewWorktree(_ session: Session) async {
+        guard let setup = session.setup else { return }
+        func stay(_ why: String?) { (setup.isLaunching, setup.errorMessage) = (false, why) }
+        // Its terminals restart in the worktree.
+        if let running = Self.commandText(Self.commands(in: [session])),
+           !Self.confirm("Start in a new worktree?", running, action: "Start", cancelFirst: true) { return stay(nil) }
+        let (tree, why) = await GitRepo.addWorktree(session.project.path)
+        guard let tree else { return stay("Could not create the worktree: \(why)") }
+        // Listed under the project also once it is removed.
+        store.remember(worktrees: [PastReader.canonical(tree.folder)], of: session.project.path)
+        // Closed, or changed to Copilot, while git was working.
+        guard store.sessions.contains(where: { $0 === session }), session.agent.provider != .copilot else {
+            _ = await GitRepo.removeWorktree(tree.root, of: session.project.path)
+            return stay(nil)
+        }
+        if !setup.skills.isEmpty {
+            _ = await SuggestionCatalog.load(agent: session.agent, directory: tree.folder, inLauncher: false, force: true)
+        }
+        rebuild(session, in: tree.folder).setup?.start()
+    }
+
     /// Nil: in the project folder.
-    private func rebuild(_ session: Session, in folder: String?) {
+    @discardableResult
+    private func rebuild(_ session: Session, in folder: String?) -> Session {
         let project = session.project
         var tab = session.saved
         tab.id = UUID()
@@ -572,6 +660,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
                                skills: session.unsentSkills)
         store.replace(session, with: new)
         loadConversation(of: new)
+        return new
     }
 
     private static func startChat(_ agent: AgentID, _ project: Project, _ preference: LaunchPreference,

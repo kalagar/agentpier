@@ -200,6 +200,33 @@ extension SessionHistory {
             precondition(refused?.contains("side") == true)
             let main = await GitState.read(app)
             precondition(main?.worktree == nil && main?.branch == "main")
+
+            // New worktrees: created from the folder's branch, removed only without work.
+            let made = await GitRepo.addWorktree(app, into: root.appendingPathComponent("made"))
+            precondition(made.tree?.branch?.hasPrefix("worktree-") == true, made.why)
+            let new = made.tree!.root
+            var unsaved = await GitRepo.unsaved(new)
+            precondition(unsaved == [])
+            try! Data().write(to: URL(fileURLWithPath: new).appendingPathComponent("work"))
+            unsaved = await GitRepo.unsaved(new)
+            precondition(unsaved == ["1 uncommitted file"])
+            var kept = await GitRepo.removeWorktree(new, of: app)
+            precondition(kept != nil && FileManager.default.fileExists(atPath: new))
+            await git("add", "work", in: new)
+            await git("commit", "-q", "-m", "c", in: new)
+            unsaved = await GitRepo.unsaved(new)
+            precondition(unsaved == ["1 commit of its own"])
+            await git("reset", "-q", "--hard", "HEAD~1", in: new)
+            kept = await GitRepo.removeWorktree(new, of: app)
+            precondition(kept == nil && !FileManager.default.fileExists(atPath: new))
+            let left = await GitRepo.branches(app)
+            precondition(left == ["main", "side"])
+            precondition(!GitRepo.owns(app) && GitRepo.owns(GitRepo.home.appending(path: "x").path))
+
+            // No commit: git's reason, and nothing is made.
+            await git("init", "-q", root.path + "/empty", in: root.path)
+            let none = await GitRepo.addWorktree(root.path + "/empty", into: root.appendingPathComponent("made"))
+            precondition(none.tree == nil && !none.why.isEmpty)
             done.signal()
         }
         precondition(done.wait(timeout: .now() + 30) == .success, "timed out")

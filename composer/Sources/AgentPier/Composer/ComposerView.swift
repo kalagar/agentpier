@@ -25,8 +25,16 @@ struct ComposerView: View {
                                 }
                                 Spacer(minLength: Theme.Space.md)
                                 BranchLabel(folder: model.folder ?? "", actions: model.folderActions)
+                                WorktreeSwitch(model: model)
                             }
                             .padding(.top, Theme.Space.xs)
+                        }
+                        if model.startsInNewWorktree, let branch = FolderStatus.shared.git[model.folder ?? ""]?.branch {
+                            Text("Works in its own copy, from \(branch).")
+                                .font(Theme.Typeface.secondary)
+                                .foregroundStyle(Theme.Palette.textMuted)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                                .padding(.top, Theme.Space.xs)
                         }
                         StatusLine(model: model)
                         past
@@ -67,6 +75,25 @@ struct ComposerView: View {
 
     private func readBranch() {
         if let path = model.folder { FolderStatus.shared.readGit(path) }
+    }
+}
+
+/// In a new chat of a tab, in a Git repository. Not for Copilot.
+private struct WorktreeSwitch: View {
+    @Bindable var model: ComposerModel
+
+    var body: some View {
+        if model.folderActions != nil, model.agent.provider != .copilot, FolderStatus.shared.git[model.folder ?? ""] != nil {
+            Toggle("Worktree", isOn: Binding(get: { model.startsInNewWorktree }, set: { model.newWorktree = $0 }))
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .tint(model.agent.accent)
+                .font(Theme.Typeface.secondary)
+                .foregroundStyle(Theme.Palette.textSecondary)
+                .fixedSize()
+                .disabled(model.pickedWorktree || model.isLaunching)
+                .help(model.pickedWorktree ? "This chat runs in the picked worktree." : "Run this chat in a new worktree")
+        }
     }
 }
 
@@ -327,6 +354,7 @@ private struct ComposerToolbar: View {
                     .frame(height: 24.zoomed)
                     .background(Theme.Palette.borderStrong)
                 TerminalBranch(folder: model.folder ?? project.path, actions: model.folderActions)
+                WorktreeSwitch(model: model)
             }
             if model.hasFixedProject, model.agent.provider != .copilot { AttachButton(model: model) }
             if !model.hasFixedProject {
