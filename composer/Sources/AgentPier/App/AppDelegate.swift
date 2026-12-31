@@ -12,7 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     static var standalone: Bool { requestedAgent() == nil && Terminal.current == nil }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.appearance = NSAppearance(named: .darkAqua)
+        Theme.Choice.shared.apply()
         Zoom.watchKeys()
         if Self.standalone {
             workspace = WorkspaceController()

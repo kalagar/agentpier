@@ -50,7 +50,7 @@ struct FirstRunView: View {
         Button(action: onAddProject) {
             HStack(spacing: 6.zoomed) {
                 Text("Add Project").font(Theme.Typeface.secondary.weight(.medium))
-                Text("⌘O").font(Theme.Typeface.caption).opacity(0.75).accessibilityHidden(true)
+                Text("⌘O").font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.faded(Theme.Palette.onAccent, 0.75)).accessibilityHidden(true)
             }
             .foregroundStyle(Theme.Palette.onAccent)
             .padding(.horizontal, Theme.Space.sm)

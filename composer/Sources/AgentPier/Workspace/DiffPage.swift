@@ -30,18 +30,25 @@ final class DiffPage: NSObject, WKNavigationDelegate {
     }()
 
     private static var page: String {
+        var page = ""
+        NSApp.effectiveAppearance.performAsCurrentDrawingAppearance { page = pageInCurrentLook }
+        return page
+    }
+
+    private static var pageInCurrentLook: String {
         func css(_ colour: Color, _ opacity: Double = 1) -> String {
             let colour = NSColor(colour).usingColorSpace(.sRGB) ?? .black
             let parts = [colour.redComponent, colour.greenComponent, colour.blueComponent].map { String(Int(($0 * 255).rounded())) }
             return "rgb(\(parts.joined(separator: " ")) / \(colour.alphaComponent * opacity))"
         }
         typealias Palette = Theme.Palette
+        let scheme = NSAppearance.currentDrawing().bestMatch(from: [.aqua, .darkAqua]) == .aqua ? "light" : "dark"
         // The policy leaves out every address, so text from a file cannot load anything.
         return """
         <!doctype html><html lang="en"><head><meta charset="utf-8">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
         <style>
-        :root { color-scheme: dark;
+        :root { color-scheme: \(scheme);
           --app-background: \(css(Palette.windowBackground)); --diffs-bg-context-override: \(css(Palette.windowBackground));
           --diffs-bg-separator-override: \(css(Palette.elevated)); --diffs-fg-number-override: \(css(Palette.textMuted));
           --diffs-addition-color-override: \(css(Palette.success)); --diffs-deletion-color-override: \(css(Palette.error));
@@ -68,6 +75,7 @@ final class DiffPage: NSObject, WKNavigationDelegate {
         }
         let view = WKWebView(frame: .zero, configuration: options)
         view.navigationDelegate = self
+        NotificationCenter.default.addObserver(self, selector: #selector(lookChanged), name: Theme.lookDidChange, object: nil)
         view.allowsMagnification = false
         view.loadHTMLString(Self.page, baseURL: nil)
         return view
@@ -103,7 +111,11 @@ final class DiffPage: NSObject, WKNavigationDelegate {
         action.navigationType == .other && action.request.url?.absoluteString == "about:blank" ? .allow : .cancel
     }
 
-    func webViewWebContentProcessDidTerminate(_ view: WKWebView) {
+    func webViewWebContentProcessDidTerminate(_ view: WKWebView) { reload() }
+
+    @objc private func lookChanged() { reload() }
+
+    private func reload() {
         (ready, shown) = (false, false)
         view.loadHTMLString(Self.page, baseURL: nil)
     }

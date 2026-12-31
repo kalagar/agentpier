@@ -397,7 +397,6 @@ struct PopoverSurface<Content: View>: View {
             .strokeBorder(border, lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.popover, style: .continuous))
         .shadow(color: .black.opacity(0.45), radius: 24, y: 12)
-        .environment(\.colorScheme, .dark)
     }
 }
 

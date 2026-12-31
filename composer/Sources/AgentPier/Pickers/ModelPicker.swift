@@ -76,7 +76,7 @@ struct ModelPicker: View {
         }()
         return PickerRowView(title: title, subtitle: subtitle,
                              tag: option?.isProviderDefault == true ? "Recommended" : nil,
-                             tagColor: Theme.Palette.success.opacity(0.85),
+                             tagColor: Theme.Palette.faded(Theme.Palette.success, 0.85),
                              isSelected: option?.id == selectedID,
                              isHighlighted: index == highlighted) {
             if index < 9 {

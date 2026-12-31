@@ -3,8 +3,9 @@ import { CodeView, parsePatchFiles } from '@pierre/diffs';
 
 const root = document.getElementById('root');
 const viewer = new CodeView({
-  theme: 'pierre-dark',
-  themeType: 'dark',
+  // The page's `color-scheme` picks one.
+  theme: { dark: 'pierre-dark', light: 'pierre-light' },
+  themeType: 'system',
   diffStyle: 'unified',
   diffIndicators: 'classic',
   hunkSeparators: 'simple',

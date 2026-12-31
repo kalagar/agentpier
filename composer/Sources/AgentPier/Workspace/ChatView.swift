@@ -696,7 +696,7 @@ struct AccountButtonStyle: ButtonStyle {
             if Theme.isTerminal { Text("[").accessibilityHidden(true) }
             configuration.label.font(font)
             if let shortcut {
-                Text(shortcut).font(Theme.Typeface.caption).opacity(0.75).accessibilityHidden(true)
+                Text(shortcut).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.faded(secondary ? Palette.textPrimary : agent.onAccent, 0.75)).accessibilityHidden(true)
             }
             if Theme.isTerminal { Text("]").accessibilityHidden(true) }
         }

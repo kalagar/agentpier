@@ -19,11 +19,20 @@ final class TerminalProcess: NSObject, LocalProcessTerminalViewDelegate {
         super.init()
         view.processDelegate = self
         useThemeColours()
+        NotificationCenter.default.addObserver(self, selector: #selector(lookChanged), name: Theme.lookDidChange, object: nil)
         followZoom()
         view.startProcess(executable: executable, args: args, currentDirectory: directory)
     }
 
+    @objc private func lookChanged() { useThemeColours() }
+
+    /// The terminal keeps copies, so they are read in the look that is on.
     private func useThemeColours() {
+        NSApp.effectiveAppearance.performAsCurrentDrawingAppearance { copyThemeColours() }
+        view.needsDisplay = true
+    }
+
+    private func copyThemeColours() {
         typealias Palette = Theme.Palette
         view.nativeBackgroundColor = NSColor(Palette.windowBackground)
         view.nativeForegroundColor = NSColor(Palette.textPrimary)
