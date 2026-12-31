@@ -127,6 +127,8 @@ struct Hairline: View {
 
 /// Figma's "Header": a row at the top edge of the window, which also moves it.
 struct WindowHeader: ViewModifier {
+    /// Not on First Run, where Figma has no line.
+    var line = true
     static var height: CGFloat { 40.zoomed }
     /// The room that the window's buttons take without the sidebar.
     static let buttonsWidth: CGFloat = 72
@@ -136,7 +138,7 @@ struct WindowHeader: ViewModifier {
             .frame(maxWidth: .infinity)
             .frame(height: Self.height)
             .background { (Theme.isTerminal ? Theme.Palette.sidebarBackground : Theme.Palette.windowBackground).gesture(WindowDragGesture()) }
-            .overlay(alignment: .bottom) { Hairline(.horizontal) }
+            .overlay(alignment: .bottom) { if line { Hairline(.horizontal) } }
     }
 }
 

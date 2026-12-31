@@ -143,23 +143,29 @@ final class AuthModel {
         for agent in AgentID.accountRows where !signingOut.contains(agent) { check(agent) }
     }
 
+    /// Only who is signed in, for First Run, which shows no usage.
+    func checkSignIns() {
+        for agent in AgentID.accountRows where !signingOut.contains(agent) { check(agent, readUsage: false) }
+    }
+
     @discardableResult
-    private func check(_ agent: AgentID) -> Task<Void, Never> {
+    private func check(_ agent: AgentID, readUsage: Bool = true) -> Task<Void, Never> {
         newest[agent, default: 0] += 1
         let number = newest[agent]
         running += 1
         return Task {
             let status = await AuthChecker.check(agent)
             running -= 1
-            if newest[agent] == number { show(status, of: agent) }
+            if newest[agent] == number { show(status, of: agent, readUsage: readUsage) }
         }
     }
 
-    private func show(_ status: AuthStatus, of agent: AgentID) {
+    private func show(_ status: AuthStatus, of agent: AgentID, readUsage: Bool) {
         // Another person's usage must not stay. Codex names no person, so a switch
         // outside the app shows only after Refresh.
         if !status.loggedIn || statuses[agent].map({ $0 != status }) == true { usage[agent] = nil }
         statuses[agent] = status
+        guard readUsage else { return }
         let wanted = usageWanted.remove(agent) != nil
         guard status.loggedIn, agent.provider != .copilot, wanted || usage[agent]?.isOlder(than: usageAge) != false else { return }
         let model = usage[agent] ?? UsageModel(agent: agent, load: loadUsage)

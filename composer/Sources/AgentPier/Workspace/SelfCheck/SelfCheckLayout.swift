@@ -22,7 +22,7 @@ extension SessionHistory {
         store.onSelect = { panel.maximized = false }
         store.onLeave = { window.makeFirstResponder(nil) }
         window.contentView = NSHostingView(rootView: WorkspaceView(
-            store: store, panel: panel, past: PastConversations(), onAddProject: {}, onRemoveProject: { _ in }, onNewSession: {},
+            store: store, panel: panel, past: PastConversations(), auth: AuthModel(), onAddProject: {}, onRemoveProject: { _ in }, onNewSession: {},
             onNewSideTab: { _ in }, onClose: { _ in }, onCloseSide: { _, _ in }, onNewChat: { _ in }, onOpenPast: { _, _ in }, onSearch: { _ in }, onSettings: {}))
         window.setFrameOrigin(NSPoint(x: -5000, y: -5000))
         window.setContentSize(NSSize(width: 1800, height: 780))
