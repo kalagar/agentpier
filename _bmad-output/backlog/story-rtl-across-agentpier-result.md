@@ -1,7 +1,7 @@
 ---
 title: "Read and write Persian right to left across AgentPier"
 ticket: "20"
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "44eec9871ecfb24b28c546151869f433b5652e5e"
@@ -40,3 +40,7 @@ the launcher, the Terminal theme.
 Medium, one independent reviewer. Fixed: direction of Persian with many English names, table
 cells with inline code, lost selection, prefilled fields, baseline, colour and bold of Persian
 text, right alignment of question and approval cards, several labels, empty message box.
+
+## Closing
+
+Marked done by Mansour on 2026-12-31. The hand checks listed as NOT VERIFIED have no record.
