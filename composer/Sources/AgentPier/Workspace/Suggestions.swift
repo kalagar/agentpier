@@ -497,7 +497,7 @@ struct SuggestionMenu: View {
                     .lineLimit(1)
                     .frame(minWidth: 172.zoomed, alignment: .leading)
                     .layoutPriority(1)
-                Text(item.detail).font(Theme.Typeface.secondary)
+                Text(item.detail.directed).font(Theme.Typeface.secondary)
                     .foregroundStyle(selected ? Theme.Palette.textSecondary : Theme.Palette.textMuted)
                     .multilineTextAlignment(.leading)
                     .lineLimit(selected ? nil : 1)
@@ -529,7 +529,7 @@ struct SuggestionMenu: View {
                 Text(item.name).font(Theme.Typeface.path)
                     .foregroundStyle(Theme.Palette.textPrimary)
                     .layoutPriority(1)
-                Text(item.detail).font(Theme.Typeface.secondary)
+                Text(item.detail.directed).font(Theme.Typeface.secondary)
                     .foregroundStyle(Theme.Palette.textSecondary)
                 Spacer(minLength: 0)
             }

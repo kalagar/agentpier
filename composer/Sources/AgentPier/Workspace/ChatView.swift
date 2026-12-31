@@ -259,7 +259,9 @@ struct ChatView: View {
         switch item.kind {
         case .user:
             MessageBubble {
-                if !item.text.isEmpty { Text(item.text).textSelection(.enabled) }
+                if !item.text.isEmpty {
+                    DirectedText(text: item.text, font: Theme.Typeface.text(14, Theme.isTerminal ? .bold : .regular), hugs: true).textSelection(.enabled)
+                }
                 if !item.attachments.isEmpty {
                     ForEach(Array(item.attachments.enumerated()), id: \.offset) { _, name in AttachmentChip(label: name) }
                 }
@@ -280,7 +282,7 @@ struct ChatView: View {
                                 .trimmingCharacters(in: .whitespacesAndNewlines),
                              notSent: item.notSent, onSignIn: onSignIn, onNewChat: chat.ended ? onNewChat : nil)
         case .notice:
-            Text(item.text)
+            DirectedText(text: item.text, font: Theme.Typeface.text(12), color: Palette.warning)
                 .font(Theme.Typeface.secondary)
                 .foregroundStyle(Palette.warning)
                 .textSelection(.enabled)
@@ -640,7 +642,7 @@ private struct SuggestionHint: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.xs) {
-            Text(text).font(Theme.Typeface.body).truncationMode(.tail)
+            Text(text.directed).font(Theme.Typeface.body).truncationMode(.tail)
             HStack(spacing: 6.zoomed) {
                 Text("tab")
                     .font(Theme.Typeface.key)
@@ -667,7 +669,7 @@ struct NoticeBox<Action: View>: View {
     var body: some View {
         HStack(spacing: 10.zoomed) {
             Image(systemName: "info.circle").font(Theme.font(14)).frame(width: 16.zoomed, height: 16.zoomed)
-            Text(text)
+            DirectedText(text: text, font: Theme.Typeface.text(12), color: Palette.textSecondary)
                 .font(Theme.Typeface.secondary)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -761,7 +763,7 @@ private struct CodeBox: View {
 
     var body: some View {
         // ponytail: long output is cut; the full text is in Claude's transcript.
-        Text(text.count > 4000 ? text.prefix(4000) + "\n…" : text[...])
+        DirectedText(text: String(text.count > 4000 ? text.prefix(4000) + "\n…" : text[...]), font: Theme.Typeface.code(12), color: color, code: true)
             .font(Theme.Typeface.path)
             .foregroundStyle(color)
             .textSelection(.enabled)
@@ -816,7 +818,7 @@ struct ToolCard: View {
                         .font(Theme.Typeface.caption)
                 }
                 Text(item.toolName).font(Theme.Typeface.controlMedium)
-                Text(ApprovalRequest.summary(item.input))
+                Text(ApprovalRequest.summary(item.input).directed)
                     .font(Theme.Typeface.path)
                     .foregroundStyle(Palette.textSecondary)
                     .lineLimit(1)
@@ -842,8 +844,9 @@ private struct ApprovalCard: View {
                     .font(Theme.font(14))
                     .foregroundStyle(Palette.warning)
                     .frame(width: 16.zoomed, height: 16.zoomed)
-                Text(request.title.showingHidden).font(Theme.Typeface.controlMedium).foregroundStyle(Palette.textPrimary)
+                Text(request.title.showingHidden.directed).font(Theme.Typeface.controlMedium).foregroundStyle(Palette.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: request.title.directedAlignment)
             }
             if !request.reason.isEmpty || !request.blocks.isEmpty {
                 ScrollView {
@@ -883,7 +886,7 @@ private struct ApprovalCard: View {
     }
 
     private func quiet(_ text: String, font: Font) -> some View {
-        Text(text.showingHidden)
+        DirectedText(text: text.showingHidden, font: Theme.Typeface.text(12), color: Palette.textSecondary)
             .font(font)
             .foregroundStyle(Palette.textSecondary)
             .textSelection(.enabled)
@@ -899,7 +902,7 @@ private struct ApprovalCard: View {
                     MarkdownText(text: block.text)
                 } else {
                     ForEach(Array(block.text.showingHidden.inParts.enumerated()), id: \.offset) { _, part in
-                        Text(part)
+                        DirectedText(text: part, font: Theme.Typeface.code(12), color: block.color, code: true)
                             .font(Theme.Typeface.path)
                             .foregroundStyle(block.color)
                             .textSelection(.enabled)
@@ -1076,10 +1079,12 @@ private struct QuestionCard: View {
         let options = question["options"] as? [[String: Any]] ?? []
         let chosen = answers.chosen[key] ?? []
 
-        Text(title)
+        Text(title.directed)
             .font(Theme.Typeface.heading)
             .foregroundStyle(Palette.textPrimary)
             .fixedSize(horizontal: false, vertical: true)
+            .multilineTextAlignment(title.directedAlignment == .trailing ? .trailing : .leading)
+            .frame(maxWidth: .infinity, alignment: title.directedAlignment)
         if !options.isEmpty {
             VStack(spacing: Theme.Space.xs) {
                 ForEach(Array(options.enumerated()), id: \.offset) { _, option in
@@ -1127,15 +1132,15 @@ private struct OptionRow: View {
                     .foregroundStyle(selected ? accent : Palette.borderStrong)
                     .frame(width: 16.zoomed, height: 16.zoomed)
                     .padding(.vertical, 2.zoomed)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(title).font(Theme.Typeface.controlMedium).foregroundStyle(Palette.textPrimary)
+                VStack(alignment: title.directedAlignment == .trailing ? .trailing : .leading, spacing: 0) {
+                    Text(title.directed).font(Theme.Typeface.controlMedium).foregroundStyle(Palette.textPrimary)
                     if !description.isEmpty {
-                        Text(description).font(Theme.Typeface.secondary).foregroundStyle(Palette.textMuted)
+                        Text(description.directed).font(Theme.Typeface.secondary).foregroundStyle(Palette.textMuted)
                     }
                 }
-                .multilineTextAlignment(.leading)
+                .multilineTextAlignment(title.directedAlignment == .trailing ? .trailing : .leading)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: title.directedAlignment)
             }
             .padding(.horizontal, Theme.Space.sm)
             .padding(.vertical, 10.zoomed)

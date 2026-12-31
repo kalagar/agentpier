@@ -132,11 +132,11 @@ private struct PastRow: View {
                     .accessibilityHidden(true)
             }
             BrandGlyph(mark: conversation.agent.mark, color: conversation.agent.accent, size: compact ? 12 : 16)
-            Text(conversation.title)
+            Text(conversation.title.directed)
                 .font(compact ? Theme.Typeface.secondary : Theme.Typeface.control)
                 .foregroundStyle(hovering || !compact ? Theme.Palette.textPrimary : Theme.Palette.textSecondary)
                 .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: conversation.title.directedAlignment)
             Text(age)
                 .font(compact ? Theme.Typeface.caption : Theme.Typeface.secondary)
                 .foregroundStyle(Theme.Palette.textMuted)

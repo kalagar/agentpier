@@ -197,7 +197,9 @@ private struct DiffLine: View {
                 .foregroundStyle(line.kind == .added ? Palette.success : Palette.error)
                 .frame(width: 16.zoomed, alignment: .leading)
                 .accessibilityLabel(line.kind == .added ? "Added" : line.kind == .removed ? "Removed" : "")
-            Text(text)
+            // ponytail: a line with Persian has no code colours.
+            DirectedText(text: line.text.count > Self.longest ? line.text.prefix(Self.longest) + "…" : line.text, shown: Text(text),
+                         font: Theme.Typeface.code(12), color: line.kind == .added ? Palette.textPrimary : line.kind == .removed ? Palette.error : Palette.textSecondary, code: true)
                 .lineSpacing(4.zoomed)
                 .foregroundStyle(line.kind == .added ? Palette.textPrimary : line.kind == .removed ? Palette.error : Palette.textSecondary)
                 .textSelection(.enabled)
@@ -273,7 +275,7 @@ private struct CommandCard: View {
                     // One very high text would be slow.
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(String(tail.text).trimmingCharacters(in: .newlines).inParts.enumerated()), id: \.offset) { _, part in
-                            Text(part)
+                            DirectedText(text: part, font: Theme.Typeface.code(12), color: state == .failed ? Palette.error : Palette.textSecondary, code: true)
                                 .font(Typeface.path)
                                 .lineSpacing(3.zoomed)
                                 .foregroundStyle(state == .failed ? Palette.error : Palette.textSecondary)

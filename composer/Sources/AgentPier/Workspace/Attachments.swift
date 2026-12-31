@@ -315,7 +315,7 @@ struct AttachmentChip: View {
                 .foregroundStyle(missing ? Theme.Palette.warning : Theme.Palette.textSecondary)
                 .frame(width: 16.zoomed, height: 16.zoomed)
                 .accessibilityLabel(missing ? "Missing" : "File")
-            Text(label)
+            Text(label.directed)
                 .font(Theme.Typeface.path)
                 .foregroundStyle(Theme.Palette.textSecondary)
                 .lineLimit(1)

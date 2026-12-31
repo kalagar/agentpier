@@ -494,7 +494,7 @@ private struct ShortName: View {
 
     var body: some View {
         let weight: Font.Weight = bold ? .bold : Theme.isTerminal ? .regular : .medium
-        let name = Text(text).font(Theme.Typeface.secondary.weight(weight)).lineLimit(1)
+        let name = Text(text.directed).font(Theme.Typeface.secondary.weight(weight)).lineLimit(1)
         ViewThatFits(in: .horizontal) {
             name.fixedSize()
             name

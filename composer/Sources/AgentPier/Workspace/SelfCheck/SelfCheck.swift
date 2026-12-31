@@ -25,6 +25,7 @@ extension SessionHistory {
         // The other checks see the dark look, whatever the Mac has.
         NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
         checkLook()
+        checkTextDirection()
         // Controls move to a new line before one is cut; the last stays at the right edge.
         let controls = [
             CGSize(width: 100, height: 34), CGSize(width: 80, height: 34),
@@ -144,6 +145,20 @@ extension SessionHistory {
     }
 
     /// The branch and count from `git status`: a rename is one file, a detached HEAD shows its commit.
+    static func checkTextDirection() {
+        let sample = "Codex نسخه ۲ را در فایل `src/main.swift` بررسی کن.\nOpen the file and run the tests.\n۱۲ تست (از ۱۵ تست) موفق بود."
+        let text = NSMutableAttributedString(string: sample)
+        TextDirection.apply(to: text)
+        var found: [NSWritingDirection] = [], location = 0
+        while location < text.length {
+            found.append((text.attribute(.paragraphStyle, at: location, effectiveRange: nil) as! NSParagraphStyle).baseWritingDirection)
+            location = (sample as NSString).paragraphRange(for: NSRange(location: location, length: 0)).upperBound
+        }
+        precondition(found == [.rightToLeft, .leftToRight, .rightToLeft] && text.string == sample, "paragraph directions")
+        precondition(TextDirection.of("12 / 3 …") == .natural && TextDirection.of("Say سلام to them") == .leftToRight, "direction of odd lines")
+        precondition(TextDirection.of("Codex و Claude Code را با GitHub Actions") == .rightToLeft, "Persian with English names")
+    }
+
     static func checkGitState() {
         func state(_ lines: String...) -> GitState? { GitState(status: lines.map { $0 + "\0" }.joined()) }
         let changed = state("# branch.oid 1234567890", "# branch.head main", "1 .M a", "2 R. b", "1 old name", "? c")
