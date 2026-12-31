@@ -132,6 +132,8 @@ final class ClaudeChat: AgentChat, McpLine {
     @ObservationIgnored var onSuggestion: ((String?) -> Void)?
     @ObservationIgnored var onOpenChat: ((String) async -> String?)?
     @ObservationIgnored var onBrowser: ((AgentBrowser.Action) async -> AgentBrowser.Answer)?
+    /// The element of the agent's tab with that number, for the card.
+    @ObservationIgnored var browserElement: ((Int) -> String?)?
     /// The JSON-RPC ids of the open cards for a new chat, by request.
     @ObservationIgnored private var openCalls: [String: Any] = [:]
 
@@ -657,7 +659,9 @@ final class ClaudeChat: AgentChat, McpLine {
             if (request["mcp_server"] as? [String: Any])?["source"] as? String == "sdk",
                let question = AgentBrowser.question(card.toolName) {
                 card.title = question
-                if let url = card.input["url"] as? String { (card.blocks, card.reason) = ([.init(text: url)], "") }
+                if let detail = AgentBrowser.detail(card.input, element: { browserElement?($0) }) {
+                    (card.blocks, card.reason) = ([.init(text: detail)], "")
+                }
             }
             approvals.append(card)
 

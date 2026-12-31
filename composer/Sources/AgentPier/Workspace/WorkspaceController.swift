@@ -662,6 +662,9 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             guard let self, let session else { return AgentBrowser.unavailable }
             return await useBrowser(action, for: session)
         }
+        session.chat.browserElement = { [weak session] number in
+            session?.sideTabs.first { $0.forAgent }?.page?.elements[number]
+        }
         session.folderActions = actions
         session.setup?.folderActions = actions
         session.setup?.onLeaveWorktree = { [weak self, weak session] in

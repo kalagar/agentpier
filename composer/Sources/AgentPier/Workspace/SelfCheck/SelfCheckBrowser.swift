@@ -186,6 +186,69 @@ extension SessionHistory {
         restored.add(SideTab(id: tab.id, .browser, in: project, address: tab.saved.address, forAgent: true))
         precondition(use(.read, restored).text.contains("Orders today"))
 
+        // It clicks and types, by the numbers of the last read.
+        server.pages["/form"] = """
+            <title>Form</title><p id=out>none</p><button onclick="out.textContent = ++count">Count</button>
+            <label>Name <input id=name oninput="typed = this.value"></label>
+            <button onclick="out.textContent = 'Saved ' + typed + (confirm('Sure?') ? ' yes' : ' no')">Send</button>
+            <button disabled>Off</button><input readonly placeholder=Fixed><input type=number placeholder=Age>
+            <label>Word <input type=password></label><div contenteditable aria-label=Note>old <a href="#x">Help</a></div>
+            <select aria-label=Size onchange="chosen.textContent = this.value"><option>S</option><option value=l>Large</option></select><p id=chosen></p>
+            <script>var count = 0, typed = ''</script>
+            """
+        _ = use(.open("\(base)/form"), first)
+        let form = use(.read, first).text
+        func number(_ name: String) -> Int {
+            let line = form.split(separator: "\n").first { $0.contains("\"\(name)\"") }
+            return Int(line?.prefix { $0.isNumber } ?? "")!
+        }
+        let clicked = use(.click(number("Count")), first)
+        precondition(!clicked.answer.failed && clicked.text.contains(#"Clicked button "Count"."#), clicked.text)
+        precondition(use(.read, first).text.contains("Visible text:\n1\n"))
+        precondition(!use(.type(number("Name"), "Ada"), first).answer.failed)
+        precondition(use(.type(number("Help"), "x"), first).text.contains("not a text field"))
+        precondition(!use(.type(number("Note"), "a note"), first).answer.failed)
+        precondition(use(.click(number("Size")), first).text.contains("does not open a list"))
+        precondition(use(.type(number("Size"), "Huge"), first).text.contains("no such option"))
+        precondition(!use(.type(number("Size"), "Large"), first).answer.failed)
+        precondition(!use(.type(number("Word"), "hunter4"), first).answer.failed)
+        let sent = use(.click(number("Send")), first)
+        precondition(sent.text.contains("“Sure?”. AgentPier cancelled that dialog."), sent.text)
+        let after = use(.read, first).text
+        precondition(after.contains("\nl") && after.contains("Saved Ada no") && after.contains("a note") && !after.contains("hunter4"), after)
+        for (action, problem) in [
+            (AgentBrowser.Action.click(number("Off")), "disabled or read-only"),
+            (.type(number("Fixed"), "x"), "disabled or read-only"),
+            (.type(number("Count"), "x"), "not a text field"),
+            (.type(number("Age"), "ten"), "does not accept"),
+            (.type(number("Name"), nil), "A text is needed"),
+            (.click(0), "no longer on the page"),
+        ] {
+            let refused = use(action, first)
+            precondition(refused.answer.failed && refused.text.contains(problem), "\(action): \(refused.text)")
+        }
+        // The card names the element as the last read did.
+        let lookup = { (n: Int) in first.sideTabs.first { $0.forAgent }?.page?.elements[n] }
+        precondition(
+            AgentBrowser.detail(["element": number("Name"), "text": "Ada"], element: lookup)
+                == "input[text] \"Name\"\nText: Ada")
+        precondition(AgentBrowser.detail(["element": number("Name"), "url": "http://other"], element: lookup) == "input[text] \"Name\"")
+        // A dialog that comes with a page does not hold up the call.
+        server.pages["/alert"] = "<title>A</title><script>alert('Hello')</script>"
+        let alerted = use(.open("\(base)/alert"), first)
+        precondition(alerted.text.contains("“Hello”. AgentPier cancelled"), alerted.text)
+        _ = use(.open("\(base)/form"), first)
+        _ = use(.read, first)
+        for bad: Any in ["1", 1.5, true] { precondition(AgentBrowser.number(["element": bad]) == 0, "\(bad)") }
+        // After a reload the old numbers find nothing, and nothing changes.
+        first.sideTabs.last!.page!.reload()
+        let reread = use(.read, first).text
+        let gone = use(.click(number("Count")), first)
+        precondition(gone.answer.failed && gone.text.contains("no longer on the page"), gone.text)
+        precondition(reread.contains("Visible text:\nnone\n") && use(.read, first).text.contains("Visible text:\nnone\n"))
+        // By hand, a dialog is not cancelled for the user.
+        precondition(first.sideTabs.last!.page!.cancelled == nil)
+
         first.close(tab)
         precondition(use(.read, first).answer.failed)
         _ = use(.open("\(base)/"), first)
