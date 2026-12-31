@@ -47,6 +47,8 @@ protocol AgentChat: AnyObject {
     /// Opens a new chat with a first message, after the user allowed it.
     /// Returns why it did not start, or nil.
     var onOpenChat: ((String) async -> String?)? { get set }
+    /// Looks at a page in the chat's own browser tab.
+    var onBrowser: ((AgentBrowser.Action) async -> AgentBrowser.Answer)? { get set }
     /// Messages in `items` that the conversation does not have yet.
     var undelivered: [Draft] { get }
     /// False when the message was not accepted, so the caller keeps the draft.
@@ -74,6 +76,8 @@ extension AgentChat {
     var onSuggestion: ((String?) -> Void)? { get { nil } set {} }
     // Copilot and Gemini get no tool for new chats.
     var onOpenChat: ((String) async -> String?)? { get { nil } set {} }
+    // Only Claude has the browser tools so far.
+    var onBrowser: ((AgentBrowser.Action) async -> AgentBrowser.Answer)? { get { nil } set {} }
 }
 
 /// Drives one `codex app-server` process, started by the first message. After

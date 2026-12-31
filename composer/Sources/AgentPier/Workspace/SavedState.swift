@@ -109,6 +109,8 @@ struct SavedSideTab: Codable, Equatable {
     var type = SideTab.Kind.terminal.rawValue
     /// The last one of a browser tab.
     var address: String?
+    /// The browser tab of the chat's agent.
+    var agent: Bool?
 }
 
 /// A tab with its unsent text and attachments.

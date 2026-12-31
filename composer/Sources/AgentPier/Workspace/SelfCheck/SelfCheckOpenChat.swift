@@ -19,6 +19,8 @@ extension SessionHistory {
               ask p '{"subtype":"can_use_tool","tool_name":"mcp__agentpier__open_chat","mcp_server":{"name":"agentpier","source":"sdk"},"input":{"message":"one"}}'
               call a 1 one;;
             *'"again"'*) call b 2 two;;
+            *'"look"'*) ask q '{"subtype":"can_use_tool","tool_name":"mcp__agentpier__browser_open","mcp_server":{"name":"agentpier","source":"sdk"},"input":{"url":"localhost:1"}}';;
+            *'"allowed"'*) ask c '{"subtype":"mcp_message","server_name":"agentpier","message":{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"browser_open","arguments":{"url":"localhost:1"}}}}';;
           esac
         done
         """#)
@@ -37,6 +39,19 @@ extension SessionHistory {
         claude.deny(claude.approvals[0])
         wait { logged().contains(OpenChat.declined) }
         precondition(asked == ["one"])
+        // A browser tool runs when Claude calls it; its card is an ordinary one.
+        var looked: [AgentBrowser.Action] = []
+        claude.onBrowser = { looked.append($0); return .text("page says hi") }
+        _ = claude.send("look")
+        wait { claude.approvals.count == 1 }
+        precondition(claude.approvals[0].title == AgentBrowser.question("mcp__agentpier__browser_open") && looked.isEmpty)
+        precondition(claude.approvals[0].blocks.map(\.text) == ["localhost:1"] && claude.approvals[0].reason == "")
+        claude.deny(claude.approvals[0])
+        wait { logged().contains("The user denied this action.") }
+        precondition(looked.isEmpty)
+        _ = claude.send("allowed")
+        wait { logged().contains("page says hi") }
+        precondition(looked == [.open("localhost:1")])
         claude.stop()
         wait { claude.ended }
 
