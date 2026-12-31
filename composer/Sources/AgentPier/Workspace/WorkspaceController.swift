@@ -5,7 +5,7 @@ import SwiftUI
 /// a row of chats per project, each with its own tabs in the side panel.
 @MainActor
 final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidation {
-    private let store: SessionStore
+    let store: SessionStore
     private let panel = SidePanel(width: PreferencesStore().data.sidePanelWidth)
     private let past: PastConversations
     private var window: NSWindow?
@@ -65,7 +65,9 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             onUsage: { [weak self] in self?.showUsage(of: $0) },
             onSignIn: { [weak self] in self?.signIn($0) },
             onMcp: { [weak self] in self?.showMcp() },
-            onTasks: { [weak self] in self?.showTasks() }))
+            onTasks: { [weak self] in self?.showTasks() },
+            onSplit: { [weak self] in self?.split($0, $1) },
+            onIncoming: { [weak self] in self?.answerIncoming($0, start: $1) }))
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.setFrameAutosaveName("Workspace")
@@ -426,6 +428,10 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
                     commands, Self.cardText([session])].compactMap { $0 }
         guard lost.isEmpty || Self.confirm("Close this chat?", lost.joined(separator: " "), action: "Close Chat",
                                            cancelFirst: commands != nil) else { return }
+        if let waiting = session.incoming {
+            session.incoming = nil
+            tell(waiting.from, .failure, "\(session.agent.label) · other chat", "That chat was closed.", from: nil)
+        }
         guard GitRepo.owns(session.folder), session.place.exists else { return finishClosing(session) }
         Task { await closeWorktreeChat(session) }
     }
@@ -608,6 +614,14 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         store.add(session)
     }
 
+    /// A new chat of `agent` in the folder of the chat it goes beside.
+    func newChat(_ agent: AgentID, beside other: Session) -> Session {
+        let session = unstartedSession(agent: agent, in: other.project,
+                                       folder: other.folder != other.project.path && other.place.exists ? other.folder : nil)
+        store.add(session)
+        return session
+    }
+
     /// The agent asked for a new chat and the user allowed it: the same account,
     /// folder, model and permissions, in front. Returns why it did not start.
     private func openChat(_ message: String, from old: Session) async -> String? {
@@ -657,6 +671,10 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         session.chat.onOpenChat = { [weak self, weak session] message in
             guard let self, let session else { return "The first chat is closed." }
             return await openChat(message, from: session)
+        }
+        session.chat.onSendToOther = { [weak self, weak session] message in
+            guard let self, let session else { return SendToOther.unavailable }
+            return send(message, from: session)
         }
         session.chat.onBrowser = { [weak self, weak session] action in
             guard let self, let session else { return AgentBrowser.unavailable }
@@ -870,6 +888,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             store.add(session(for: tab, in: listed(tab.project), text: unsent[tab.id]?.text ?? "", attachments: unsent[tab.id]?.attachments ?? [],
                               skills: unsent[tab.id]?.restoredSkills ?? []))
         }
+        store.restore(pairs: saved.pairs ?? [])
         for front in saved.projects?.compactMap(\.front) ?? [] {
             if let tab = store.sessions.first(where: { $0.id == front }) { store.select(tab) }
         }

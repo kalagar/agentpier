@@ -47,6 +47,8 @@ protocol AgentChat: AnyObject {
     /// Opens a new chat with a first message, after the user allowed it.
     /// Returns why it did not start, or nil.
     var onOpenChat: ((String) async -> String?)? { get set }
+    /// Puts a prompt into the chat beside this one. Returns why it did not, or nil.
+    var onSendToOther: ((String) -> String?)? { get set }
     /// Looks at a page in the chat's own browser tab.
     var onBrowser: ((AgentBrowser.Action) async -> AgentBrowser.Answer)? { get set }
     /// The element of that tab with a number, for the card.
@@ -78,6 +80,8 @@ extension AgentChat {
     var onSuggestion: ((String?) -> Void)? { get { nil } set {} }
     // Copilot and Gemini get no tool for new chats.
     var onOpenChat: ((String) async -> String?)? { get { nil } set {} }
+    // Gemini cannot send to the other chat.
+    var onSendToOther: ((String) -> String?)? { get { nil } set {} }
     // Gemini has no browser tools.
     var onBrowser: ((AgentBrowser.Action) async -> AgentBrowser.Answer)? { get { nil } set {} }
     var browserElement: ((Int) -> String?)? { get { nil } set {} }
@@ -105,6 +109,7 @@ final class CodexChat: AgentChat, McpLine {
     @ObservationIgnored var onResumeFailed: ((ResumeFailure) -> Void)?
     @ObservationIgnored var onReturned: ((_ drafts: [Draft], _ accepted: Bool) -> Void)?
     @ObservationIgnored var onOpenChat: ((String) async -> String?)?
+    @ObservationIgnored var onSendToOther: ((String) -> String?)?
     @ObservationIgnored var onBrowser: ((AgentBrowser.Action) async -> AgentBrowser.Answer)?
     @ObservationIgnored var browserElement: ((Int) -> String?)?
 
@@ -566,6 +571,7 @@ final class CodexChat: AgentChat, McpLine {
         let tools: [[String: Any]] = [["type": "function", "name": OpenChat.tool,
                                        "description": OpenChat.description, "inputSchema": OpenChat.schema]]
             + (onBrowser == nil ? [] : AgentBrowser.dynamicTools)
+            + [["type": "function", "name": SendToOther.tool, "description": SendToOther.description, "inputSchema": SendToOther.schema]]
         request(.start, "thread/start", (permission?.codexStart ?? [:]).merging(["dynamicTools": tools]) { $1 })
     }
 
@@ -658,6 +664,13 @@ final class CodexChat: AgentChat, McpLine {
         let request = CodexRequest(method, params, changes: connection.fileChanges[CodexRequest.itemKey(params)])
         // After Stop, nothing more may run.
         if connection.stopping { return respond(number, request.deny) }
+        // No card: the prompt waits in the other chat for the user.
+        if method == "item/tool/call", params["tool"] as? String == SendToOther.tool {
+            let message = OpenChat.message(params["arguments"])
+            let problem = message.map { onSendToOther?($0) ?? (onSendToOther == nil ? SendToOther.unavailable : nil) }
+                ?? "A message is needed."
+            return respond(number, CodexRequest.toolResult(problem ?? SendToOther.sent, success: problem == nil))
+        }
         var card = request.card
         if let action = request.browserAction {
             // The level of the running turn, not one picked for the next message.

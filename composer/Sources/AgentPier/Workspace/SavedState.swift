@@ -39,6 +39,8 @@ struct SavedSessions: Codable, Equatable {
     var accounts: [AccountConfig]?
     /// Pinned chats without a tab.
     var pins: [Pin]?
+    /// Tabs that show side by side.
+    var pairs: [[UUID]]?
 
     /// The tabs to reopen. After an older version wrote the file, tabs with
     /// unsent text come back from the drafts.

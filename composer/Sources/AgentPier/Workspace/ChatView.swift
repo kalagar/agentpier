@@ -24,6 +24,10 @@ struct ChatView: View {
     var onMcp: () -> Void = {}
     var onTasks: () -> Void = {}
     var onSignIn: () -> Void = {}
+    /// A prompt from the chat beside this one.
+    var incoming: IncomingPrompt?
+    var onIncoming: (_ start: Bool) -> Void = { _ in }
+    @Environment(\.paneFocused) private var focused
     /// Raised to put the cursor in the message box.
     @State private var focusToken = 0
     @State private var draftHeight: CGFloat = 17
@@ -122,6 +126,9 @@ struct ChatView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .id(request.shownID)
                 }
+                if let incoming, chat.approvals.isEmpty {
+                    IncomingCard(incoming: incoming, agent: agent, busy: chat.busy, answer: onIncoming)
+                }
                 SuggestionMenu(text: $draft, agent: agent, directory: directory, focused: active && !chat.ended && !recalled,
                                maxHeight: listRoom, link: link, skills: $skills)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
@@ -158,6 +165,7 @@ struct ChatView: View {
         .overlayPreferenceValue(PopoverAnchorKey.self, permissionMenu)
         .onAppear(perform: takeFocus)
         .onChange(of: active, takeFocus)
+        .onChange(of: focused, takeFocus)
         .onChange(of: chat.approvals.first?.id, focusAfterCard)
         // Not for a new card: a Return meant for the menu would then allow it.
         .onChange(of: active, closePermissionMenu)
@@ -208,7 +216,7 @@ struct ChatView: View {
     }
 
     private func takeFocus() {
-        if active { focusToken += 1 }
+        if active, focused { focusToken += 1 }
     }
 
     /// A click anywhere in the chat is for typing. The permission menu, the
@@ -258,6 +266,8 @@ struct ChatView: View {
     private func row(_ row: ChatRow) -> some View {
         let item = row.items[0]
         switch item.kind {
+        case .user where PeerMessage(item.text) != nil:
+            PeerBlock(message: PeerMessage(item.text)!)
         case .user:
             MessageBubble {
                 if !item.text.isEmpty {
@@ -467,7 +477,7 @@ struct ChatView: View {
     }
 
     private func pressReturn() {
-        if !answerCard(allow: true) { send() }
+        if !answerCard(allow: true), !answerIncoming(start: true) { send() }
     }
 
     /// Return allows and Esc denies, but only from the empty message box. A held
@@ -481,6 +491,15 @@ struct ChatView: View {
         } else {
             chat.deny(request)
         }
+        return true
+    }
+
+    /// Return starts and Esc discards a waiting prompt, as for a card.
+    private func answerIncoming(start: Bool) -> Bool {
+        guard active, focused, empty, incoming != nil, chat.approvals.isEmpty,
+              let key = NSApp.currentEvent, key.type == .keyDown, !key.isARepeat, [36, 53].contains(key.keyCode),
+              key.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift]) else { return false }
+        onIncoming(start)
         return true
     }
 

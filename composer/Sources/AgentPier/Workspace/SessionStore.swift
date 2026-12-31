@@ -46,6 +46,8 @@ final class Session: Identifiable {
     var seen = 0
     /// A small tab at the left end, which ⌘W leaves open.
     var pinned = false
+    /// From the chat beside this one, until the user starts or discards it.
+    var incoming: IncomingPrompt?
 
     var agent: AgentID { setup?.agent ?? fixedAgent ?? .fallback }
     /// The options can still change, so the tab goes by its account.
@@ -248,6 +250,8 @@ final class SessionStore {
     @ObservationIgnored private(set) var worktrees: [String: [String]] = [:]
     /// Pinned chats without a tab. A chat with one has `Session.pinned` instead.
     private(set) var pins: [SavedSessions.Pin] = []
+    /// Tabs that show side by side, left and right.
+    private(set) var pairs: [[UUID]] = []
     /// The tab in front in each project, by project path.
     private var selectedTabs: [String: UUID] = [:]
     /// Folder checks read the disk, which nothing observes; bump to check again.
@@ -288,7 +292,37 @@ final class SessionStore {
         return tabs.filter(\.pinned) + tabs.filter { !$0.pinned }
     }
 
-    func state(of session: Session) -> TabState { session.state(front: session.id == selected?.id) }
+    func state(of session: Session) -> TabState { session.state(front: shown.contains { $0 === session }) }
+
+    // MARK: Side by side
+
+    /// Left and right. A pinned tab stands alone.
+    func pair(of session: Session) -> [Session]? {
+        guard let ids = pairs.first(where: { $0.contains(session.id) }) else { return nil }
+        let both = ids.compactMap { id in sessions.first { $0.id == id && !$0.pinned } }
+        return both.count == 2 ? both : nil
+    }
+    func partner(of session: Session) -> Session? { pair(of: session)?.first { $0 !== session } }
+    func isRight(_ session: Session) -> Bool { pair(of: session)?.last === session }
+    /// The chats in view.
+    var shown: [Session] { selected.map { pair(of: $0) ?? [$0] } ?? [] }
+
+    /// Puts `right` beside `left`, in place of what was beside either of them.
+    func pair(_ left: Session, _ right: Session) {
+        guard left !== right, left.project.path == right.project.path else { return }
+        (left.pinned, right.pinned) = (false, false)
+        pairs.removeAll { $0.contains(left.id) || $0.contains(right.id) }
+        sessions.removeAll { $0 === right }
+        let index = sessions.firstIndex { $0 === left }.map { $0 + 1 } ?? sessions.endIndex
+        sessions.insert(right, at: index)
+        pairs.append([left.id, right.id])
+        select(right)
+    }
+
+    /// The last run's, once its tabs are added.
+    func restore(pairs saved: [[UUID]]) {
+        pairs = saved.filter { $0.count == 2 && $0.allSatisfy { id in sessions.contains { $0.id == id } } }
+    }
 
     /// The most urgent state among the project's tabs, if any needs attention.
     func urgentState(of project: Project) -> TabState? {
@@ -318,7 +352,8 @@ final class SessionStore {
                 return .init(id: id, agent: agent, project: tab.project, model: tab.model, effort: tab.effort)
             },
             projects: projects.map { .init(path: $0.path, front: selectedTabs[$0.path], worktrees: worktrees[$0.path]) },
-            selectedProject: selectedPath, tabs: saved, accounts: accounts, pins: pins.isEmpty ? nil : pins)
+            selectedProject: selectedPath, tabs: saved, accounts: accounts, pins: pins.isEmpty ? nil : pins,
+            pairs: pairs.isEmpty ? nil : pairs)
     }
 
     private func saveDrafts() {
@@ -453,7 +488,7 @@ final class SessionStore {
     /// Every change of the tab in front goes through here.
     private func change(_ body: () -> Void) {
         let old = selected
-        old?.seen = old?.chat.turn.finished ?? 0
+        for tab in shown { tab.seen = tab.chat.turn.finished }
         body()
         guard let new = selected else { onLeave?(); return }
         guard new.id != old?.id else { return }
@@ -499,6 +534,7 @@ final class SessionStore {
         guard let index = sessions.firstIndex(where: { $0.id == old.id }) else { return add(session) }
         old.stop()
         takePin(session)
+        pairs = pairs.map { $0.map { $0 == old.id ? session.id : $0 } }
         sessions[index] = session
         select(session)
     }
@@ -517,10 +553,12 @@ final class SessionStore {
         }
         closed.append(SavedDraft(tab: tab, text: session.unsent, attachments: session.unsentAttachments, skills: session.unsentSkills))
         session.stop()
+        let partner = partner(of: session)
         change {
             sessions.removeAll { $0.id == session.id }
+            pairs.removeAll { $0.contains(session.id) }
             if selectedTabs[path] == session.id {
-                selectedTabs[path] = (tabs.dropFirst(index + 1).first ?? tabs.prefix(index).last)?.id
+                selectedTabs[path] = partner?.id ?? (tabs.dropFirst(index + 1).first ?? tabs.prefix(index).last)?.id
             }
         }
     }
@@ -543,6 +581,7 @@ final class SessionStore {
         tabs(of: project).forEach { $0.stop() }
         closed.removeAll { $0.tab.project == project.path }
         pins.removeAll { $0.project == project.path }
+        pairs.removeAll { ids in tabs(of: project).contains { ids.contains($0.id) } }
         change {
             sessions.removeAll { $0.project.path == project.path }
             selectedTabs[project.path] = nil
@@ -599,6 +638,7 @@ final class DeferredChat: AgentChat {
     @ObservationIgnored var onReturned: ((_ drafts: [Draft], _ accepted: Bool) -> Void)?
     @ObservationIgnored var onSuggestion: ((String?) -> Void)?
     @ObservationIgnored var onOpenChat: ((String) async -> String?)?
+    @ObservationIgnored var onSendToOther: ((String) -> String?)?
     @ObservationIgnored var onBrowser: ((AgentBrowser.Action) async -> AgentBrowser.Answer)?
     @ObservationIgnored var browserElement: ((Int) -> String?)?
     /// Why a message must stay in the message box.
@@ -740,6 +780,10 @@ final class DeferredChat: AgentChat {
         chat.onOpenChat = { [weak self] message in
             guard let open = self?.onOpenChat else { return OpenChat.unavailable }
             return await open(message)
+        }
+        chat.onSendToOther = { [weak self] message in
+            guard let send = self?.onSendToOther else { return SendToOther.unavailable }
+            return send(message)
         }
         chat.onBrowser = { [weak self] action in
             guard let use = self?.onBrowser else { return AgentBrowser.unavailable }

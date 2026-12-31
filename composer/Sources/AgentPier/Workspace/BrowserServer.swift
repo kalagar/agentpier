@@ -1,8 +1,8 @@
 import Foundation
 import Network
 
-/// The browser tools as an MCP server for one Copilot chat: HTTP on this computer
-/// only, and nothing without the chat's own token.
+/// AgentPier's tools as an MCP server for one Copilot chat, the browser and the
+/// chat beside it: HTTP on this computer only, and nothing without the chat's own token.
 @MainActor
 final class BrowserServer {
     typealias Use = (_ action: AgentBrowser.Action, _ tool: String, _ input: [String: Any], _ call: String?,
@@ -12,11 +12,13 @@ final class BrowserServer {
     var onCancel: ((String) -> Void)?
     private let token = UUID().uuidString
     private let use: Use
+    private let sendToOther: (String) -> String?
     private let listener: NWListener
     private var connections: [NWConnection] = []
 
-    init(use: @escaping Use) throws {
+    init(sendToOther: @escaping (String) -> String? = { _ in SendToOther.unavailable }, use: @escaping Use) throws {
         self.use = use
+        self.sendToOther = sendToOther
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
         listener = try NWListener(using: parameters)
@@ -116,11 +118,17 @@ final class BrowserServer {
             result = ["protocolVersion": params["protocolVersion"] ?? "2025-06-18", "capabilities": ["tools": [String: Any]()],
                       "serverInfo": ["name": OpenChat.server, "version": "1.0"]]
         case "tools/list":
-            result = ["tools": AgentBrowser.tools]
+            result = ["tools": AgentBrowser.tools
+                + [["name": SendToOther.tool, "description": SendToOther.description, "inputSchema": SendToOther.schema]]]
         case "tools/call":
             let name = params["name"] as? String ?? ""
             let input = params["arguments"] as? [String: Any] ?? [:]
             let call = (params["_meta"] as? [String: Any])?["com.github.copilot/toolCallId"] as? String
+            if name == SendToOther.tool {
+                let problem = if let message = OpenChat.message(input) { sendToOther(message) } else { "A message is needed." as String? }
+                result = ["content": [["type": "text", "text": problem ?? SendToOther.sent]], "isError": problem != nil]
+                break
+            }
             let found = if let action = AgentBrowser.Action(tool: name, arguments: input) {
                 await use(action, name, input, call, "\(id)")
             } else {
