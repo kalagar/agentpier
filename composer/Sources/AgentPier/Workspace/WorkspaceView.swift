@@ -544,7 +544,7 @@ private struct ProjectItem: View {
                 .font(Theme.Typeface.standard)
                 .foregroundStyle(Theme.Palette.textSecondary)
             VStack(alignment: .leading, spacing: 1.zoomed) {
-                Text(project.name).font(Theme.Typeface.standard).lineLimit(1).foregroundStyle(Theme.Palette.textPrimary)
+                Text(project.name.directed).font(Theme.Typeface.standard).lineLimit(1).foregroundStyle(Theme.Palette.textPrimary)
                 Group {
                     if missing { Text("Folder not found").foregroundStyle(Theme.Palette.warning) }
                     if let state { StateLabel(state: state) }
@@ -657,7 +657,7 @@ struct TabBox: View {
                     Text("\(number) \(session.agent.provider == .codex ? "❯" : "✱")")
                     if !session.pinned {
                         Text(" ")
-                        Text(session.title).lineLimit(1).truncationMode(.tail).frame(maxWidth: 180.zoomed).fixedSize(horizontal: true, vertical: false)
+                        Text(session.title.directed).lineLimit(1).truncationMode(.tail).frame(maxWidth: 180.zoomed).fixedSize(horizontal: true, vertical: false)
                     }
                     if state != .idle { Text(" "); mark }
                 }
@@ -755,7 +755,7 @@ struct TabBox: View {
     }
 
     private var title: some View {
-        Text(session.title)
+        Text(session.title.directed)
             .font(state == .needsYou ? Theme.Typeface.controlSemibold : Theme.Typeface.control)
             .lineLimit(1)
             .foregroundStyle(dimmed ? Theme.Palette.textMuted : Theme.Palette.textPrimary)

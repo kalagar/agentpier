@@ -215,7 +215,7 @@ struct StatusBar: View {
     private func row(meter: Bool, branch: Bool) -> some View {
         HStack(spacing: Theme.Space.md) {
             if let project {
-                Text(project.name)
+                Text(project.name.directed)
                     .fontWeight(.bold)
                     .foregroundStyle(Palette.textPrimary)
                     .padding(.horizontal, Theme.Space.xs)

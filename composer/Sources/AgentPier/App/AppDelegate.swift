@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         Theme.Choice.shared.apply()
         Zoom.watchKeys()
+        followTextDirectionInFields()
         if Self.standalone {
             workspace = WorkspaceController()
             workspace?.start()

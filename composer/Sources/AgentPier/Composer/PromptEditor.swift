@@ -198,6 +198,12 @@ struct PromptEditor: NSViewRepresentable {
         func recalculateHeight() {
             guard let textView, let container = textView.textContainer,
                   let layout = textView.layoutManager else { return }
+            // Every change of the text comes through here.
+            if !textView.hasMarkedText(), let storage = textView.textStorage {
+                TextDirection.apply(to: storage)
+                // An empty box does not keep the direction of the text that was in it.
+                if storage.length == 0, let style = textView.defaultParagraphStyle { textView.typingAttributes[.paragraphStyle] = style }
+            }
             layout.ensureLayout(for: container)
             let used = layout.usedRect(for: container).height
             let lineHeight = layout.defaultLineHeight(for: parent.font) + parent.lineSpacing

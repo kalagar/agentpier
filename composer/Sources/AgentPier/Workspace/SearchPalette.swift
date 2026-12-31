@@ -487,10 +487,11 @@ private struct PaletteRow: View {
     private var name: Text {
         // A title can be a whole first message, of which one line shows.
         let shown = String(entry.name.prefix(300))
-        guard let match = palette.match(in: shown) else { return Text(shown) }
+        guard let match = palette.match(in: shown) else { return Text(shown.directed) }
         var found = Text(shown[match]).fontWeight(.semibold)
         if Theme.isTerminal { found = found.foregroundStyle(Theme.Palette.accountOrange) }
-        return Text("\(Text(shown[..<match.lowerBound]))\(found)\(Text(shown[match.upperBound...]))")
+        let mark = String(shown.directed.dropLast(shown.count))
+        return Text("\(mark)\(Text(shown[..<match.lowerBound]))\(found)\(Text(shown[match.upperBound...]))")
     }
 
     /// A long title gives way to the name of its project, but not to a path.

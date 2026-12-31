@@ -79,13 +79,13 @@ private struct CodeBlock: View {
 
 // MARK: Text views
 
-private extension NSAttributedString.Key {
+extension NSAttributedString.Key {
     /// On inline code: the colour of the chip behind it.
     static let chip = NSAttributedString.Key("AgentPierChip")
     /// On the sign of a step, whether it is done: an icon in its place.
-    static let step = NSAttributedString.Key("AgentPierStep")
+    fileprivate static let step = NSAttributedString.Key("AgentPierStep")
     /// What this character is on the clipboard.
-    static let copied = NSAttributedString.Key("AgentPierCopied")
+    fileprivate static let copied = NSAttributedString.Key("AgentPierCopied")
 }
 
 /// Text to read, select and copy. SwiftUI's `Text` has no hanging indents or
@@ -188,7 +188,7 @@ private final class ReadingLayoutManager: NSLayoutManager {
             textStorage.enumerateAttribute(.step, in: characters) { value, range, _ in
                 guard let done = value as? Bool, let icon = Self.icon(done) else { return }
                 eachLine(of: glyphRange(forCharacterRange: range, actualCharacterRange: nil), in: container) { rect, baseline in
-                    let middle = NSPoint(x: rect.minX + 8.zoomed + origin.x, y: baseline - 5.zoomed + origin.y)
+                    let middle = NSPoint(x: (self.isRightToLeft(range.location) ? rect.maxX - 8.zoomed : rect.minX + 8.zoomed) + origin.x, y: baseline - 5.zoomed + origin.y)
                     icon.draw(in: NSRect(x: middle.x - icon.size.width / 2, y: middle.y - icon.size.height / 2, width: icon.size.width, height: icon.size.height),
                               from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
                 }
@@ -201,12 +201,22 @@ private final class ReadingLayoutManager: NSLayoutManager {
         enumerateLineFragments(forGlyphRange: glyphs) { line, _, _, lineGlyphs, _ in
             let part = NSIntersectionRange(glyphs, lineGlyphs)
             guard part.length > 0 else { return }
-            var rect = self.boundingRect(forGlyphRange: part, in: container)
+            // `boundingRect` is too wide for English inside right-to-left text.
+            var rect = NSRect.null
+            self.enumerateEnclosingRects(forGlyphRange: part, withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0), in: container) { piece, _ in
+                rect = rect.union(piece)
+            }
             // The space after a chip is not a part of it.
             let last = self.characterIndexForGlyph(at: part.upperBound - 1)
-            if let kern = self.textStorage?.attribute(.kern, at: last, effectiveRange: nil) as? CGFloat { rect.size.width -= kern }
+            if let kern = self.textStorage?.attribute(.kern, at: last, effectiveRange: nil) as? CGFloat {
+                rect.size.width -= kern
+            }
             body(rect, line.minY + self.location(forGlyphAt: part.location).y)
         }
+    }
+
+    private func isRightToLeft(_ character: Int) -> Bool {
+        (textStorage?.attribute(.paragraphStyle, at: character, effectiveRange: nil) as? NSParagraphStyle)?.baseWritingDirection == .rightToLeft
     }
 
     private static func icon(_ done: Bool) -> NSImage? {
@@ -291,7 +301,7 @@ enum MarkdownStyle {
         let base: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor(color)]
         let muted = base.merging([.foregroundColor: NSColor(Palette.textMuted)]) { $1 }
         if let marker = paragraph.marker {
-            style.tabStops = [NSTextTab(textAlignment: .left, location: text)]
+            style.tabStops = [NSTextTab(textAlignment: .natural, location: text)]
             style.firstLineHeadIndent = start + (paragraph.done != nil ? 4 : marker == .bullet ? 6 : 2).zoomed
             if let done = paragraph.done {
                 result.append(NSAttributedString(string: done ? "✓" : "○", attributes: base.merging([.step: done, .foregroundColor: NSColor.clear]) { $1 }))
@@ -307,6 +317,7 @@ enum MarkdownStyle {
             }
         }
         result.append(inline(paragraph.spans, font: font, color: color))
+        style.baseWritingDirection = TextDirection.of(paragraph.spans.filter { !$0.code }.map(\.text).joined())
         result.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: result.length))
         if let previous {
             let tight = paragraph.isItem && previous.isItem
@@ -318,6 +329,7 @@ enum MarkdownStyle {
     static func code(_ text: String) -> NSAttributedString {
         let font = Typeface.code(12), style = NSMutableParagraphStyle()
         style.lineSpacing = spacing(font, 19)
+        style.baseWritingDirection = .leftToRight
         return NSAttributedString(string: text, attributes: [.font: font, .paragraphStyle: style, .foregroundColor: NSColor(Palette.textPrimary)])
     }
 
@@ -590,6 +602,7 @@ enum TableStyle {
                 let text = NSMutableAttributedString(attributedString: cell)
                 text.append(NSAttributedString(string: "\n", attributes: [.font: Typeface.text(13), .copied: column < line.count - 1 ? "\t" : "\n"]))
                 text.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: text.length))
+                TextDirection.apply(to: text)
                 result.append(text)
             }
         }

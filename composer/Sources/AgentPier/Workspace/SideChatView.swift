@@ -45,7 +45,7 @@ struct SideChatView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14.zoomed) {
                 ForEach(chat.exchanges) { exchange in
-                    MessageBubble { Text(exchange.question).textSelection(.enabled) }
+                    MessageBubble { DirectedText(text: exchange.question, font: Theme.Typeface.text(14, Theme.isTerminal ? .bold : .regular), hugs: true).textSelection(.enabled) }
                     if let answer = exchange.answer {
                         MarkdownText(text: answer)
                     } else if let failure = exchange.failure {
