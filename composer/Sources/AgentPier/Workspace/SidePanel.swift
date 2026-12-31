@@ -117,6 +117,8 @@ final class SideTab: Identifiable {
     let id: UUID
     let kind: Kind
     let project: Project
+    /// The browser tab that was opened for the chat's agent. It uses no other.
+    let forAgent: Bool
     /// In a changes tab. Never saved.
     var selectedFile: String?
     /// Nil in other tabs, and while the project folder is missing.
@@ -138,10 +140,11 @@ final class SideTab: Identifiable {
         ((ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh") as NSString).lastPathComponent
 
     init(id: UUID = UUID(), _ kind: Kind = .terminal, in project: Project, address: String? = nil,
-         sideChat: (chat: SideChat, number: Int)? = nil) {
+         sideChat: (chat: SideChat, number: Int)? = nil, forAgent: Bool = false) {
         self.id = id
         self.kind = kind
         self.project = project
+        self.forAgent = forAgent
         page = kind == .browser ? BrowserPage(address: address) : nil
         diffPage = kind == .changes ? DiffPage() : nil
         self.sideChat = sideChat?.chat
@@ -162,7 +165,7 @@ final class SideTab: Identifiable {
     }
     /// With the type, unless that is the name.
     var spokenName: String { name == kind.title || kind == .sideChat ? name : "\(kind.title), \(name)" }
-    var saved: SavedSideTab { SavedSideTab(id: id, type: kind.rawValue, address: page?.savedAddress) }
+    var saved: SavedSideTab { SavedSideTab(id: id, type: kind.rawValue, address: page?.savedAddress, agent: forAgent ? true : nil) }
     /// Takes the keyboard without SwiftUI knowing.
     var contentView: NSView? { shell?.view ?? (page?.opened == true ? page?.view : nil) ?? (diffPage?.shown == true ? diffPage?.view : nil) }
     /// False for a terminal without a folder.

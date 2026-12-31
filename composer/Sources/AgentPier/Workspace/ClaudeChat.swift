@@ -131,6 +131,7 @@ final class ClaudeChat: AgentChat, McpLine {
     @ObservationIgnored var onReturned: ((_ drafts: [Draft], _ accepted: Bool) -> Void)?
     @ObservationIgnored var onSuggestion: ((String?) -> Void)?
     @ObservationIgnored var onOpenChat: ((String) async -> String?)?
+    @ObservationIgnored var onBrowser: ((AgentBrowser.Action) async -> AgentBrowser.Answer)?
     /// The JSON-RPC ids of the open cards for a new chat, by request.
     @ObservationIgnored private var openCalls: [String: Any] = [:]
 
@@ -414,8 +415,17 @@ final class ClaudeChat: AgentChat, McpLine {
         case "tools/list":
             // Loaded at once, so that Claude need not search for it first.
             mcpReply(id, call, ["tools": [["name": OpenChat.tool, "description": OpenChat.description,
-                                           "inputSchema": OpenChat.schema, "_meta": ["anthropic/alwaysLoad": true]]]])
+                                           "inputSchema": OpenChat.schema, "_meta": ["anthropic/alwaysLoad": true]]] + AgentBrowser.tools])
         case "tools/call":
+            // Claude Code asked before this call, if the chat's permission choice says so.
+            if let action = AgentBrowser.Action(tool: params["name"] as? String ?? "", arguments: params["arguments"]) {
+                let use = onBrowser
+                Task {
+                    let found = if let use { await use(action) } else { AgentBrowser.unavailable }
+                    mcpReply(id, call, ["content": found.content, "isError": found.failed])
+                }
+                return
+            }
             guard params["name"] as? String == OpenChat.tool, let text = OpenChat.message(params["arguments"]) else {
                 return toolReply(id, call, "A message is needed.", failed: true)
             }
@@ -640,10 +650,16 @@ final class ClaudeChat: AgentChat, McpLine {
                (request["mcp_server"] as? [String: Any])?["source"] as? String == "sdk" {
                 return answer(id, ["behavior": "allow", "updatedInput": request["input"] ?? [String: Any]()])
             }
-            approvals.append(ApprovalRequest(id: id,
-                                             toolName: request["tool_name"] as? String ?? "Tool",
-                                             input: request["input"] as? [String: Any] ?? [:],
-                                             suggestions: request["permission_suggestions"] as? [Any] ?? []))
+            var card = ApprovalRequest(id: id,
+                                       toolName: request["tool_name"] as? String ?? "Tool",
+                                       input: request["input"] as? [String: Any] ?? [:],
+                                       suggestions: request["permission_suggestions"] as? [Any] ?? [])
+            if (request["mcp_server"] as? [String: Any])?["source"] as? String == "sdk",
+               let question = AgentBrowser.question(card.toolName) {
+                card.title = question
+                if let url = card.input["url"] as? String { (card.blocks, card.reason) = ([.init(text: url)], "") }
+            }
+            approvals.append(card)
 
         case "control_response":
             guard let reply = message["response"] as? [String: Any] else { return }

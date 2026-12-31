@@ -599,6 +599,7 @@ final class DeferredChat: AgentChat {
     @ObservationIgnored var onReturned: ((_ drafts: [Draft], _ accepted: Bool) -> Void)?
     @ObservationIgnored var onSuggestion: ((String?) -> Void)?
     @ObservationIgnored var onOpenChat: ((String) async -> String?)?
+    @ObservationIgnored var onBrowser: ((AgentBrowser.Action) async -> AgentBrowser.Answer)?
     /// Why a message must stay in the message box.
     @ObservationIgnored var holds: ((Draft) -> String?)?
     private let project: Project
@@ -738,6 +739,10 @@ final class DeferredChat: AgentChat {
         chat.onOpenChat = { [weak self] message in
             guard let open = self?.onOpenChat else { return OpenChat.unavailable }
             return await open(message)
+        }
+        chat.onBrowser = { [weak self] action in
+            guard let use = self?.onBrowser else { return AgentBrowser.unavailable }
+            return await use(action)
         }
         inner = chat
         firstMessage = draft

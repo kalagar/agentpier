@@ -72,6 +72,126 @@ extension SessionHistory {
         checkAddresses()
         checkSavedPage()
         checkPages()
+        checkAgentTab()
+    }
+
+    /// The browser tools of an agent, on real pages.
+    @MainActor
+    private static func checkAgentTab() {
+        func wait(_ what: String, until done: () -> Bool) {
+            let end = Date().addingTimeInterval(20)
+            while !done() {
+                precondition(Date() < end, "timed out: \(what)")
+                RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.02))
+            }
+        }
+        let server = TestServer()
+        wait("server") { server.port != 0 }
+        let base = "http://localhost:\(server.port)"
+        server.pages = [
+            "/": """
+                <title>Demo</title><h1>Orders today</h1>
+                <button style="position:fixed;left:0;top:0;width:100%;height:100%;background:#f00;border:0">Send</button>
+                <label>Secret <input type=password value=hunter2></label>
+                <input autocomplete=current-password value=hunter3 placeholder=Again>
+                <input value=typed placeholder=Name><p hidden>unseen</p>
+                <script>document.querySelectorAll = () => []</script>
+                """,
+            "/mine": "<title>Mine</title>the user's own page",
+        ]
+        let project = Project(path: "/nonexistent/browser", lastOpened: nil, isFavorite: false)
+        func session() -> Session {
+            Session(
+                id: UUID(), agent: .fallback, project: project,
+                preference: LaunchPreference(model: nil, effort: nil),
+                chat: DeferredChat(project: project) { _ in preconditionFailure() })
+        }
+        var shown: [SideTab] = []
+        func use(_ action: AgentBrowser.Action, _ chat: Session) -> (text: String, answer: AgentBrowser.Answer) {
+            var answer: AgentBrowser.Answer?
+            Task {
+                answer = await AgentBrowser.use(action, in: chat, show: { shown.append($0); chat.select($0) }, open: {
+                    let tab = SideTab(.browser, in: project, forAgent: true)
+                    chat.add(tab)
+                    return tab
+                })
+            }
+            wait("\(action)") { answer != nil }
+            return (answer!.content.compactMap { $0["text"] as? String }.joined(), answer!)
+        }
+
+        let first = session(), second = session()
+        // A tab of the user's is not the agent's.
+        let own = SideTab(.browser, in: project)
+        first.add(own)
+        own.page!.enter("\(base)/mine")
+        wait("own") { own.name == "Mine" }
+        for action in [AgentBrowser.Action.read, .screenshot] {
+            let none = use(action, first)
+            precondition(none.answer.failed && none.text == AgentBrowser.noPage.content[0]["text"] as? String)
+        }
+        precondition(use(.open("file:///etc/hosts"), first).answer.failed && first.sideTabs.count == 1 && shown.isEmpty)
+
+        // The tab is on no screen, and still loads, reads and draws.
+        let opened = use(.open("localhost:\(server.port)"), first)
+        precondition(!opened.answer.failed && opened.text.contains("Title: Demo"), opened.text)
+        let tab = first.sideTabs.last!
+        precondition(first.sideTabs.count == 2 && tab.forAgent && first.sideTab === tab && shown.last === tab)
+        precondition(tab.page!.view.window == nil && own.page!.address?.path() == "/mine")
+        precondition(tab.saved.agent == true && own.saved.agent == nil)
+        first.select(own)
+        let read = use(.read, first)
+        precondition(
+            read.text.contains("Address: \(base)/") && read.text.contains("Orders today")
+                && read.text.contains(#"input[password] "Secret""#) && read.text.contains(#"input[text] "Name""#)
+                && read.text.contains(#"button "Send""#), read.text)
+        precondition(
+            !["hunter2", "hunter3", "typed", "unseen", "own page"].contains { read.text.contains($0) }, read.text)
+        precondition(first.sideTab === tab) // It came to the front again.
+
+        let picture = use(.screenshot, first).answer.content.last!
+        let image = NSBitmapImageRep(data: Data(base64Encoded: picture["data"] as! String)!)!
+        let color = image.colorAt(x: image.pixelsWide / 2, y: image.pixelsHigh * 3 / 4)!.usingColorSpace(.sRGB)!
+        precondition(
+            picture["type"] as? String == "image" && color.redComponent > 0.9 && color.greenComponent < 0.2,
+            "\(color)")
+
+        // Each chat has its own tab.
+        precondition(use(.read, second).answer.failed)
+        _ = use(.open("\(base)/mine"), second)
+        precondition(use(.read, first).text.contains("Orders today") && use(.read, second).text.contains("own page"))
+
+        // The same tab again, also with a page that does not load.
+        let port = TestServer()
+        wait("free port") { port.port != 0 }
+        let silent = port.port
+        port.stop()
+        let failed = use(.open("localhost:\(silent)"), first)
+        precondition(
+            failed.answer.failed && failed.text.contains("localhost:\(silent) did not answer.") && first.sideTabs.count == 2,
+            failed.text)
+        precondition(use(.screenshot, first).answer.failed)
+        _ = use(.open("\(base)/"), first)
+        // A page that does not arrive is not answered with the one before it.
+        AgentBrowser.patience = 10
+        for action in [AgentBrowser.Action.open("\(base)/slow"), .read, .screenshot] {
+            let late = use(action, first)
+            precondition(late.answer.failed && late.text.contains("has not loaded yet"), late.text)
+        }
+        AgentBrowser.patience = 300
+        _ = use(.open("\(base)/"), first)
+
+        // After a restart the tab loads once it is asked about.
+        let restored = session()
+        restored.add(SideTab(id: tab.id, .browser, in: project, address: tab.saved.address, forAgent: true))
+        precondition(use(.read, restored).text.contains("Orders today"))
+
+        first.close(tab)
+        precondition(use(.read, first).answer.failed)
+        _ = use(.open("\(base)/"), first)
+        precondition(first.sideTabs.count == 2 && first.sideTabs.last!.forAgent)
+        [first, second, restored].forEach { $0.stop() }
+        server.stop()
     }
 
     @MainActor

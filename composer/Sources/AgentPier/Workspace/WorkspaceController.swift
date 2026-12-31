@@ -392,8 +392,10 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     }
 
     @discardableResult
-    private func addSideTab(_ kind: SideTab.Kind, id: UUID = UUID(), address: String? = nil, beside chat: Session) -> SideTab {
-        let tab = SideTab(id: id, kind, in: chat.place, address: address, sideChat: kind == .sideChat ? chat.newSideChat() : nil)
+    private func addSideTab(_ kind: SideTab.Kind, id: UUID = UUID(), address: String? = nil, forAgent: Bool = false,
+                            beside chat: Session) -> SideTab {
+        let tab = SideTab(id: id, kind, in: chat.place, address: address,
+                          sideChat: kind == .sideChat ? chat.newSideChat() : nil, forAgent: forAgent)
         tab.onEnd = { [weak self, weak chat, weak tab] in
             if let chat, let tab { self?.drop(tab, beside: chat) }
         }
@@ -633,6 +635,15 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         return nil
     }
 
+    /// The agent's tab comes to the front of its chat. The panel opens only for
+    /// the chat on screen, so that another chat is not disturbed.
+    private func useBrowser(_ action: AgentBrowser.Action, for session: Session) async -> AgentBrowser.Answer {
+        await AgentBrowser.use(action, in: session, show: { tab in
+            session.select(tab)
+            if session === store.selected { panel.shown = true }
+        }, open: { addSideTab(.browser, forAgent: true, beside: session) })
+    }
+
     // MARK: Branch and worktree
 
     private func addSwitchers(to session: Session) {
@@ -646,6 +657,10 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         session.chat.onOpenChat = { [weak self, weak session] message in
             guard let self, let session else { return "The first chat is closed." }
             return await openChat(message, from: session)
+        }
+        session.chat.onBrowser = { [weak self, weak session] action in
+            guard let self, let session else { return AgentBrowser.unavailable }
+            return await useBrowser(action, for: session)
         }
         session.folderActions = actions
         session.setup?.folderActions = actions
@@ -772,7 +787,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         let session = chat(for: tab, in: project, text: text, attachments: attachments, skills: skills)
         session.pinned = tab.pinned ?? false
         for side in tab.side ?? [] {
-            if let kind = SideTab.Kind(rawValue: side.type) { addSideTab(kind, id: side.id, address: side.address, beside: session) }
+            if let kind = SideTab.Kind(rawValue: side.type) { addSideTab(kind, id: side.id, address: side.address, forAgent: side.agent == true, beside: session) }
         }
         if let front = session.sideTabs.first(where: { $0.id == tab.sideFront }) { session.select(front) }
         return session

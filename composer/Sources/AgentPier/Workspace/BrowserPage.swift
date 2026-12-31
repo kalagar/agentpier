@@ -31,6 +31,11 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     @ObservationIgnored private var changes: [NSKeyValueObservation] = []
     /// An older one that ends later says nothing about the page.
     @ObservationIgnored private var navigation: WKNavigation?
+    /// It has not ended yet.
+    var navigating: Bool { navigation != nil }
+    /// Another document is on its way, and the one before it is still there.
+    /// A change within a page never sets it.
+    @ObservationIgnored private(set) var uncommitted = false
     /// Of the page in the web view, seen or not. `view.url` can already be the next one.
     @ObservationIgnored private var pageURL: URL?
 
@@ -192,19 +197,26 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 
     private func fail(_ reason: String) {
+        uncommitted = false
         shown = false
         failure = reason
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         self.navigation = navigation
+        uncommitted = true
         failure = nil
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        uncommitted = false
         if asksAnew { (hasAsked, isSilenced, asksAnew) = (false, false, false) }
         show(Self.web(webView.url))
         update()
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        if navigation === self.navigation { self.navigation = nil }
     }
 
     func webView(
@@ -221,6 +233,7 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     private func failed(_ navigation: WKNavigation?, _ error: NSError) {
         guard let navigation, navigation === self.navigation else { return }
         self.navigation = nil
+        uncommitted = false
         update()
         // Stopped by the user, or by `decidePolicyFor`. The last page stays.
         let stopped =
@@ -284,6 +297,7 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
             return decisionHandler(.allow)
         }
         decisionHandler(.cancel)
+        uncommitted = false
         // A file that the page made itself: the page stays.
         guard let url = Self.web(response.response.url) else { return }
         navigation = nil
