@@ -79,7 +79,7 @@ final class FolderStatus {
 
     /// Asks the account's CLI, so not more than once a minute.
     func readUsage(_ agent: AgentID) {
-        guard agent.provider != .copilot, usage[agent]?.isOlder(than: 60) != false else { return }
+        guard !agent.provider.speaksACP, usage[agent]?.isOlder(than: 60) != false else { return }
         let model = usage[agent] ?? UsageModel(agent: agent)
         usage[agent] = model
         Task { await model.refresh() }

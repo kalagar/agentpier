@@ -83,7 +83,7 @@ private struct WorktreeSwitch: View {
     @Bindable var model: ComposerModel
 
     var body: some View {
-        if model.folderActions != nil, model.agent.provider != .copilot, FolderStatus.shared.git[model.folder ?? ""] != nil {
+        if model.folderActions != nil, !model.agent.provider.speaksACP, FolderStatus.shared.git[model.folder ?? ""] != nil {
             Toggle("Worktree", isOn: Binding(get: { model.startsInNewWorktree }, set: { model.newWorktree = $0 }))
                 .toggleStyle(.switch)
                 .controlSize(.mini)
@@ -291,7 +291,7 @@ private struct ComposerCard: View {
                              focusToken: model.promptFocusToken,
                              onSubmit: { model.start() },
                              onCancel: { model.cancel() },
-                             files: model.hasFixedProject && model.agent.provider != .copilot ? .init(add: model.attach, targeted: $filesTargeted, link: link) : nil)
+                             files: model.hasFixedProject && !model.agent.provider.speaksACP ? .init(add: model.attach, targeted: $filesTargeted, link: link) : nil)
                     .frame(height: min(max(editorHeight, (Theme.isTerminal ? 32 : minEditorHeight).zoomed), maxEditorHeight.zoomed))
               }
               if Theme.isTerminal { SendButton(model: model) }
@@ -301,7 +301,7 @@ private struct ComposerCard: View {
 
             SuggestionMenu(text: $model.prompt, agent: model.agent,
                            directory: model.folder, focused: focused,
-                           link: model.hasFixedProject && model.agent.provider != .copilot ? link : nil, skills: model.hasFixedProject ? $model.skills : nil)
+                           link: model.hasFixedProject && !model.agent.provider.speaksACP ? link : nil, skills: model.hasFixedProject ? $model.skills : nil)
                 .padding(.horizontal, 10.zoomed)
                 .padding(.top, 8.zoomed)
 
@@ -328,7 +328,7 @@ private struct ComposerCard: View {
                 DropHint(text: "Drop files to attach them", icon: "paperclip", accent: model.agent.accent)
             }
         }
-        .dropsFiles(model.hasFixedProject && model.agent.provider != .copilot, targeted: $filesTargeted, model.attach)
+        .dropsFiles(model.hasFixedProject && !model.agent.provider.speaksACP, targeted: $filesTargeted, model.attach)
         .motion(Theme.Motion.standard, value: focused)
         .motion(Theme.Motion.quick, value: dropTargeted)
         .motion(Theme.Motion.quick, value: editorHeight)
@@ -356,7 +356,7 @@ private struct ComposerToolbar: View {
                 TerminalBranch(folder: model.folder ?? project.path, actions: model.folderActions)
                 WorktreeSwitch(model: model)
             }
-            if model.hasFixedProject, model.agent.provider != .copilot { AttachButton(model: model) }
+            if model.hasFixedProject, !model.agent.provider.speaksACP { AttachButton(model: model) }
             if !model.hasFixedProject {
                 chip(.project, model.project?.name ?? "Select folder", missing: model.project == nil)
                     .help(model.project?.abbreviatedPath ?? "Choose the project folder (⌘F)")

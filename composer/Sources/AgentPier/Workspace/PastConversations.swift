@@ -63,7 +63,7 @@ final class PastConversations {
 
     /// The accounts that could not be read, each once and with the reason.
     func failures(in projects: [Project]) -> [String] {
-        AgentID.accountRows.compactMap { agent in
+        AgentID.historyRows.compactMap { agent in
             projects.lazy.compactMap { self.lists[$0.path]?.failures[agent] }.first
                 .map { "Can't read the conversations of \(agent.label). \($0)" }
         }
@@ -79,7 +79,7 @@ final class PastConversations {
     /// Reads one project after the other, so each account has one process.
     /// Copilot's projects share one, so they are read together.
     func refresh(all projects: [Project]) {
-        for agent in AgentID.accountRows {
+        for agent in AgentID.historyRows {
             queues[agent] = projects + (queues[agent] ?? []).filter { !projects.contains($0) }
             guard sweeping.insert(agent).inserted else { continue }
             Task {
@@ -98,7 +98,7 @@ final class PastConversations {
     /// Reads all accounts in the background. The old list stays until then.
     func refresh(_ project: Project?) {
         guard let path = project?.path else { return }
-        for agent in AgentID.accountRows { start(Key(path: path, agent: agent)) }
+        for agent in AgentID.historyRows { start(Key(path: path, agent: agent)) }
     }
 
     /// If it runs already, it runs once more.
@@ -229,7 +229,7 @@ enum PastReader {
     /// Asks Copilot. It leaves out empty conversations and those on GitHub's servers.
     static func copilot(executable: String? = ExecutableLocator.find("copilot")) throws -> [CopilotConversation] {
         guard executable != nil else { throw ProcessError.failed("Copilot is not installed.") }
-        return try CopilotACP.run(timeout: copilotTimeout) { call, _ in
+        return try ACP.run(timeout: copilotTimeout) { call, _ in
             var found: [String: CopilotConversation] = [:]
             var cursor: String?, seen: Set<String> = []
             repeat {

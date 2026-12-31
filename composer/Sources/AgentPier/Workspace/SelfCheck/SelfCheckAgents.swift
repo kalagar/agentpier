@@ -157,11 +157,14 @@ extension SessionHistory {
         checkClaudeImages(in: folder, stub: { stub("claude", $0) }, wait: wait)
         checkPermissions(in: folder, stub: { stub("claude", $0) }, wait: wait)
         stub("copilot", "exit 1")  // The accounts in Settings ask it too.
+        stub("agy", "exit 1")
         checkSignOut(in: folder, stub: { stub("claude", $0) }, wait: wait)
         checkSideChats(in: folder, stub: stub, wait: wait, running: { !recorded().isEmpty })
         checkCodex(
             in: folder, stub: { stub("codex", $0) }, wait: wait, running: { !recorded().isEmpty })
         checkCopilot(in: folder, stub: { stub("copilot", $0) }, wait: wait)
+        wait { recorded().isEmpty }
+        checkGemini(in: folder, stub: { stub("agy", $0) }, wait: wait)
         wait { recorded().isEmpty }
         checkSkills(
             in: folder, stub: { stub("codex", $0) }, wait: wait, running: { !recorded().isEmpty })

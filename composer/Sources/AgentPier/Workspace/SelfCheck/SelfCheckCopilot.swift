@@ -22,8 +22,8 @@ extension SessionHistory {
             """#
         }
         let choices = takes("model", "auto") + takes("allow_all", "off")
-        func start(_ resume: String? = nil) -> CopilotChat {
-            CopilotChat(directory: folder.path, model: nil, effort: nil, prompt: "next", tab: UUID(), resuming: resume)
+        func start(_ resume: String? = nil) -> ACPChat {
+            ACPChat(directory: folder.path, model: nil, effort: nil, prompt: "next", tab: UUID(), resuming: resume)
         }
         stub(initialize + "\n" + #"""
             echo '{"jsonrpc":"2.0","id":2,"result":{"sessionId":"fixture"}}'
@@ -99,7 +99,7 @@ extension SessionHistory {
             echo '{"jsonrpc":"2.0","id":4,"result":{"stopReason":"end_turn"}}'
             while read -r line; do :; done
             """#)
-        let chosen = CopilotChat(directory: folder.path, model: "deep", effort: "high", permission: .assisted,
+        let chosen = ACPChat(directory: folder.path, model: "deep", effort: "high", permission: .assisted,
                                  prompt: "next", tab: UUID(), resuming: nil)
         wait { chosen.sessionID != nil }
         RunLoop.main.run(until: .now + 0.5)
@@ -115,7 +115,7 @@ extension SessionHistory {
             echo '{"jsonrpc":"2.0","id":3,"error":{"code":-32602,"message":"Invalid modelId"}}'
             while read -r line; do case "$line" in *session*prompt*) touch sent;; esac; done
             """#)
-        let gone = CopilotChat(directory: folder.path, model: "gone", effort: nil, prompt: "next", tab: UUID(), resuming: nil)
+        let gone = ACPChat(directory: folder.path, model: "gone", effort: nil, prompt: "next", tab: UUID(), resuming: nil)
         var kept: [Draft] = []
         gone.onReturned = { drafts, _ in kept += drafts }
         wait { !gone.busy }
@@ -230,5 +230,54 @@ extension SessionHistory {
             _ = try PastReader.copilot(executable: nil)
             preconditionFailure()
         } catch { precondition(error.localizedDescription == "Copilot is not installed.") }
+    }
+
+    @MainActor
+    static func checkGemini(in folder: URL, stub: (String) -> Void, wait: (() -> Bool) -> Void) {
+        let environment = GeminiProvider.environment([
+            "PATH": "/bin", "GEMINI_API_KEY": "unused", "GOOGLE_API_KEY": "unused",
+            "GOOGLE_APPLICATION_CREDENTIALS": "unused", "GOOGLE_GENAI_USE_VERTEXAI": "1",
+        ])
+        precondition(environment == ["PATH": "/bin"])
+        precondition(PermissionMode.offered(for: .gemini).map { $0.acpValue(for: .gemini) } == ["default", "accept-edits", "plan", "auto"])
+        // The model, the thinking level and the mode of the tab, then the message. A refusal keeps the text.
+        func takes(_ option: String, _ value: String) -> String {
+            #"""
+            read -r choice
+            case "$choice" in *'"configId":"\#(option)"'*) ;; *) exit 1;; esac
+            case "$choice" in *'"value":"\#(value)"'*) ;; *) exit 1;; esac
+            echo '{"jsonrpc":"2.0","id":3,"result":{}}'
+
+            """#
+        }
+        stub(#"""
+            [ "$1" = acp ] || exit 1
+            read -r line; echo '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1}}'; read -r line
+            echo '{"jsonrpc":"2.0","id":2,"result":{"sessionId":"fixture"}}'
+
+            """# + takes("thought_level", "low") + takes("mode", "accept-edits") + #"""
+            read -r line
+            echo '{"jsonrpc":"2.0","id":4,"error":{"code":-32603,"message":"Quota reached"}}'
+            while read -r line; do :; done
+            """#)
+        // Without a model of its own, none is sent.
+        let chat = ACPChat(kind: .gemini, directory: folder.path, model: nil, effort: "low", permission: .acceptEdits,
+                           prompt: "next", tab: UUID(), resuming: nil)
+        var kept: [Draft] = []
+        chat.onReturned = { drafts, _ in kept += drafts }
+        wait { !chat.busy }
+        precondition(kept == ["next"] && chat.items.last?.text == "Quota reached", "\(chat.items.map(\.text))")
+        chat.stop()
+
+        // The sign-in state is how `agy login --status` ends.
+        for (code, expected) in [(0, AuthStatus(loggedIn: true, detail: "")),
+                                 (1, AuthStatus(loggedIn: false, detail: "Not signed in")),
+                                 (2, AuthStatus(loggedIn: false, detail: "Could not check"))] {
+            stub("exit \(code)")
+            let box = OSAllocatedUnfairLock<AuthStatus?>(initialState: nil)
+            Task.detached { let value = await AuthChecker.check(.gemini); box.withLock { $0 = value } }
+            wait { box.withLock { $0 != nil } }
+            precondition(box.withLock { $0 } == expected)
+        }
     }
 }

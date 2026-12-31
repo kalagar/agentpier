@@ -29,7 +29,7 @@ final class ComposerModel {
     var newWorktree = false
     /// A picked worktree wins over the switch.
     var pickedWorktree: Bool { worktree != nil }
-    var startsInNewWorktree: Bool { newWorktree && !pickedWorktree && agent.provider != .copilot }
+    var startsInNewWorktree: Bool { newWorktree && !pickedWorktree && !agent.provider.speaksACP }
     /// Creates the worktree and starts the chat there.
     @ObservationIgnored var onNewWorktree: (() -> Void)?
     private(set) var model: String?
@@ -85,7 +85,7 @@ final class ComposerModel {
         hasFixedProject = fixed != nil
         let lastHere = fixed.flatMap { [store] in store.data.projectAgents?[$0.path] }
         let preferred = agent ?? AgentID.configured(lastHere) ?? AgentID.configured(store.data.lastAgent) ?? .fallback
-        self.agent = fixed == nil && preferred == .copilot ? .fallback : preferred
+        self.agent = fixed == nil && preferred.provider.speaksACP ? .fallback : preferred
         if let fixed {
             project = fixed
         } else if let last = store.data.lastProjectPath {
@@ -158,10 +158,11 @@ final class ComposerModel {
 
     var defaultModelDescription: String {
         guard let id = defaults.modelID else {
+            if agent.provider == .gemini { return "Gemini's default model" }
             return agent.provider == .claude ? "The account's own model setting" : "Codex's default model"
         }
         let name = catalog?.model(id)?.displayName ?? id
-        if agent.provider == .copilot { return name }
+        if agent.provider.speaksACP { return name }
         if !defaults.isConfigured { return "\(name), the account's default" }
         return "\(name), from your \(agent.provider == .claude ? "settings" : "config.toml")"
     }
@@ -191,9 +192,9 @@ final class ComposerModel {
     /// Non-nil when the current combination cannot be launched.
     var blockingIssue: String? {
         guard let project else { return "Select a project folder" }
-        if agent.provider == .copilot {
-            if ExecutableLocator.find("copilot") == nil { return "Install the GitHub Copilot CLI to start a chat." }
-            if !attachments.isEmpty { return "Copilot chats support text messages." }
+        if agent.provider.speaksACP {
+            if ExecutableLocator.find(agent.provider.cli) == nil { return agent.provider.installText }
+            if !attachments.isEmpty { return "\(agent.provider.name) chats support text messages." }
         }
         if !agent.isConfigured { return "\(agent.missingText). Choose an account." }
         // A fixed project is checked in `start()`: nothing re-renders this when the folder comes back.
@@ -203,8 +204,8 @@ final class ComposerModel {
             return "\(model) is not in the current Codex model list"
         }
         // The built-in list only has Auto, so it cannot tell.
-        if let model, let catalog, catalog.source != .documented, agent.provider == .copilot, catalog.model(model) == nil {
-            return "\(model) is not in the current Copilot model list"
+        if let model, let catalog, catalog.source != .documented, agent.provider.speaksACP, catalog.model(model) == nil {
+            return "\(model) is not in the current \(agent.provider.name) model list"
         }
         if let effort, catalog != nil, !availableEfforts.isEmpty, !availableEfforts.contains(where: { $0.id == effort }) {
             return "\(modelLabel) does not support \(EffortCopy.option(effort).label) effort"
@@ -217,8 +218,8 @@ final class ComposerModel {
     /// A tab needs a first message; the launcher also starts without one.
     var needsMessage: Bool { hasFixedProject && attachments.isEmpty && prompt.allSatisfy(\.isWhitespace) }
 
-    /// Copilot is available in workspace tabs.
-    var agentChoices: [AgentID] { AgentID.allCases + (hasFixedProject ? [.copilot] : []) }
+    /// Copilot and Gemini are available in workspace tabs.
+    var agentChoices: [AgentID] { AgentID.allCases + (hasFixedProject ? AgentID.builtInACP : []) }
 
     // MARK: Projects
 
@@ -279,7 +280,7 @@ final class ComposerModel {
         applyPreferences()
         applyPermission()
         if catalogs[agent] == nil { loadCatalog(agent) }
-        if agent == .copilot, worktree != nil { onLeaveWorktree?() }
+        if agent.provider.speaksACP, worktree != nil { onLeaveWorktree?() }
     }
 
     func selectModel(_ id: String?) {
@@ -327,7 +328,7 @@ final class ComposerModel {
             picked = true
             return
         }
-        permission = agent.provider == .copilot ? .manual : .accountSetting(for: agent, in: folder)
+        permission = agent.provider.speaksACP ? .manual : .accountSetting(for: agent, in: folder)
         guard permission != nil, agent.provider == .codex else { return }
         // The last answer may be outdated, so ask again. A pick made meanwhile stays.
         let shown = permission
@@ -348,7 +349,7 @@ final class ComposerModel {
     func loadCatalog(_ agent: AgentID) {
         if catalogs[agent] == nil {
             // The preview of Copilot saved its built-in list, with an effort that does not exist.
-            if let cached = CatalogCache.load(agent), agent.provider != .copilot || cached.source != .documented {
+            if let cached = CatalogCache.load(agent), !agent.provider.speaksACP || cached.source != .documented {
                 catalogs[agent] = cached
                 if agent == self.agent { dropLeftoverEffort() }
             } else if let fallback = Providers.provider(for: agent.provider).fallbackCatalog(for: agent) {
@@ -385,11 +386,11 @@ final class ComposerModel {
     // MARK: Actions
 
     func start() {
-        if let onUsage, Usage.isCommand(prompt), attachments.isEmpty, agent.isConfigured, agent.provider != .copilot {
+        if let onUsage, Usage.isCommand(prompt), attachments.isEmpty, agent.isConfigured, !agent.provider.speaksACP {
             (prompt, skills) = ("", [])
             return onUsage(agent)
         }
-        if let onMcp, SuggestionCatalog.isMcpCommand(prompt), attachments.isEmpty, agent.isConfigured, agent.provider != .copilot {
+        if let onMcp, SuggestionCatalog.isMcpCommand(prompt), attachments.isEmpty, agent.isConfigured, !agent.provider.speaksACP {
             (prompt, skills) = ("", [])
             return onMcp()
         }

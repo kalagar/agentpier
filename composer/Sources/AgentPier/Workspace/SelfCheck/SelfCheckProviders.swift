@@ -98,7 +98,7 @@ extension SessionHistory {
         precondition(
             shows(copilot, .copilot, "#9B7BFF") && copilot.isConfigured
                 && AgentID(argument: "copilot") == nil)
-        for mark in [BrandMark.claude, .codex, .copilot] {
+        for mark in [BrandMark.claude, .codex, .copilot, .gemini] {
             precondition(mark.image.isValid && mark.image.size.width > 0)
         }
 
@@ -184,7 +184,7 @@ extension SessionHistory {
         precondition(shows(tabs[2].agent, .copilot, "#9B7BFF"))
         precondition(setup.canStart == (ExecutableLocator.find("copilot") != nil))
         precondition(!tabs[2].locked && setup.prompt == "text of one")
-        precondition(setup.agentChoices == [one, two, three, copilot])
+        precondition(setup.agentChoices == [one, two, three, copilot, .gemini])
         precondition(!ComposerModel(agent: copilot).agentChoices.contains(copilot))
         // Default runs Auto, which has no effort levels.
         setup.selectEffort("high")

@@ -94,7 +94,7 @@ struct SettingsView: View {
                 .padding(.top, Theme.Space.md)
                 HStack(spacing: 6.zoomed) {
                     Image(systemName: "lock").accessibilityHidden(true)
-                    Text("AgentPier never reads your passwords or tokens. Sign-in runs through Claude Code, Codex and Copilot.")
+                    Text("AgentPier never reads your passwords or tokens. Sign-in runs through Claude Code, Codex, Copilot and Antigravity.")
                 }
                 .font(Theme.Typeface.secondary)
                 .foregroundStyle(Theme.Palette.textMuted)
@@ -188,7 +188,7 @@ struct SettingsView: View {
                     }
                 }
                 field("colour") { colourButton(agent) }
-                if status?.loggedIn == true, agent.provider != .copilot {
+                if status?.loggedIn == true, !agent.provider.speaksACP {
                     AccountUsage(state: auth.usage[agent]?.state ?? .loading, accent: agent.accent)
                 }
             }
@@ -213,8 +213,8 @@ struct SettingsView: View {
         return VStack(spacing: 0) {
             ForEach(AgentID.accountRows) { agent in
                 if agent != AgentID.allCases.first { Theme.Palette.border.frame(height: 1) }
-                // Copilot reports no usage.
-                let signedIn = auth.statuses[agent]?.loggedIn == true && agent.provider != .copilot
+                // Copilot and Gemini report no usage.
+                let signedIn = auth.statuses[agent]?.loggedIn == true && !agent.provider.speaksACP
                 VStack(alignment: .leading, spacing: signedIn ? 14.zoomed : 0) {
                     // The controls move below the name where one line would be cut.
                     ViewThatFits(in: .horizontal) {
