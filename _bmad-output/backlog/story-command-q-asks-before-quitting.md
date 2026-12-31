@@ -53,6 +53,6 @@ Verify: Press Command-Q once and see that AgentPier stays open, then press it tw
 - Source: Mansour, by voice, 2026-12-28: Command-Q should ask first, like Google Chrome, and a double press should really quit.
 - Decision: 2026-12-28 — Backlog only, for later. Stated by Mansour.
 - Assumption: This covers the workspace only. The launcher closes on one Command-Q, as today.
-- Open question: Is the warning a short message that disappears by itself, or a dialog with buttons? If it disappears, after how long? Owner: Mansour.
-- Open question: When an agent is working or a card is open, does the second Command-Q quit, or does today's question about lost work still follow? Owner: Mansour.
-- Open question: Does "Quit AgentPier" chosen with the mouse in the menu also warn? Owner: Mansour.
+- Decision: 2026-12-31 — The warning is a short message that disappears after 2 seconds. Stated by Mansour.
+- Decision: 2026-12-31 — With work that would be lost, today's question still follows the second Command-Q. Stated by Mansour.
+- Decision: 2026-12-31 — "Quit AgentPier" chosen with the mouse quits without the warning. Stated by Mansour.
