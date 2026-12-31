@@ -1,7 +1,7 @@
 ---
 title: "A Claude chat clicks and types on the page"
 ticket: 2
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "90afddda7135d15dd868694ff4fc470a591c3507"
@@ -59,3 +59,7 @@ Medium: one fresh two-pass reviewer. Five findings, all fixed:
 - Typing replaces the field's text. There is no Enter key; the agent clicks the button.
 - `browser_read` still gives no field values. Cost if wrong: add values for fields that are not passwords.
 - Frames and shadow roots are not covered, as in story 1.
+
+## Closing
+
+Marked done by Mansour on 2026-12-31. The hand checks listed as not verified have no record.
