@@ -39,6 +39,12 @@ final class BrowserPage: NSObject, WKNavigationDelegate, WKUIDelegate {
     /// Of the page in the web view, seen or not. `view.url` can already be the next one.
     @ObservationIgnored private var pageURL: URL?
 
+    /// The elements that the agent's last read numbered, and the next free number.
+    @ObservationIgnored var elements: [Int: String] = [:]
+    @ObservationIgnored var nextElement = 1
+    /// While the agent clicks or types: the dialogs that were cancelled. Nil asks the user.
+    @ObservationIgnored var cancelled: [String]?
+
     /// For `ask`: the page showed a dialog, and the user wants no more of them.
     @ObservationIgnored var hasAsked = false
     @ObservationIgnored var isSilenced = false

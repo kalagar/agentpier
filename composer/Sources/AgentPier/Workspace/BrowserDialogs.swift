@@ -36,7 +36,7 @@ extension BrowserPage {
         initiatedByFrame frame: WKFrameInfo,
         completionHandler: @escaping @MainActor @Sendable ([URL]?) -> Void
     ) {
-        guard let window = windowForSheet else { return completionHandler(nil) }
+        guard cancelled == nil, let window = windowForSheet else { return completionHandler(nil) }
         let panel = NSOpenPanel()
         panel.message =
             "\(Self.site(of: frame)) asks for a \(parameters.allowsDirectories ? "folder" : "file")."
@@ -76,6 +76,10 @@ extension BrowserPage {
         _ message: String, from frame: WKFrameInfo, cancel: Bool = true, field: NSTextField? = nil,
         then answer: @escaping (Bool) -> Void
     ) {
+        if cancelled != nil {
+            cancelled?.append(Self.shortened(message))
+            return answer(false)
+        }
         guard !isSilenced, let window = windowForSheet else { return answer(false) }
         let alert = NSAlert()
         alert.messageText = "\(Self.site(of: frame)) says"

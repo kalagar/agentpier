@@ -49,6 +49,8 @@ protocol AgentChat: AnyObject {
     var onOpenChat: ((String) async -> String?)? { get set }
     /// Looks at a page in the chat's own browser tab.
     var onBrowser: ((AgentBrowser.Action) async -> AgentBrowser.Answer)? { get set }
+    /// The element of that tab with a number, for the card.
+    var browserElement: ((Int) -> String?)? { get set }
     /// Messages in `items` that the conversation does not have yet.
     var undelivered: [Draft] { get }
     /// False when the message was not accepted, so the caller keeps the draft.
@@ -78,6 +80,7 @@ extension AgentChat {
     var onOpenChat: ((String) async -> String?)? { get { nil } set {} }
     // Only Claude has the browser tools so far.
     var onBrowser: ((AgentBrowser.Action) async -> AgentBrowser.Answer)? { get { nil } set {} }
+    var browserElement: ((Int) -> String?)? { get { nil } set {} }
 }
 
 /// Drives one `codex app-server` process, started by the first message. After
