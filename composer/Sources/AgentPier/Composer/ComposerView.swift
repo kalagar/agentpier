@@ -618,7 +618,7 @@ private struct KeyboardHints: View {
             KeyHint(keys: AgentID.shortcutRange, label: "Account", boxed: true)
             KeyHint(keys: "esc", label: "Close", boxed: true)
         } else {
-            KeyHint(keys: "⌘ ↩", label: "Start")
+            KeyHint(keys: "↩", label: "Start")
             KeyHint(keys: "⌘ + / ⌘ −", label: "Zoom")
             KeyHint(keys: "esc", label: "Close")
         }

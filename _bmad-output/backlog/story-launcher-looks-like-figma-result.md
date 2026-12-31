@@ -33,4 +33,4 @@ Medium, one fresh reviewer.
 
 - Fixed: the larger gap above the recent list also applied to the Terminal look.
 - Rejected: Start hint should read `⌘⏎` - story 22 makes Return the send key.
-- Separate, not fixed: in the launcher, Command-Return still starts the session (`AppDelegate.swift:182`), against story 22 REQ-03 and REQ-04.
+- Fixed after the review, on Mansour's request (story 22 REQ-03, REQ-04, REQ-06): Command-Return still started the session in the launcher and on the New chat screen, and the New chat hint named it. A new self-check in `SelfCheckRecall` failed on both screens before the fix and passes now. Checked inline, no second reviewer.

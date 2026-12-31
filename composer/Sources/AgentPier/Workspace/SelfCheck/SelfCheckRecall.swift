@@ -271,6 +271,31 @@ extension SessionHistory {
         press(36, "\r", .shift)
         precondition(text.value == "x\nx" && text.starts == 2)
         window.close()
+
+        // The launcher's window and a new chat tab have shortcuts of their own,
+        // which must leave Command-Return to the message box.
+        for newChat in [false, true] {
+            let model = ComposerModel(agent: nil)
+            let launcher = ComposerWindow(model: model)
+            let window: NSWindow = newChat
+                ? NSWindow(contentRect: launcher.frame, styleMask: .titled, backing: .buffered, defer: false)
+                : launcher
+            window.isReleasedWhenClosed = false
+            window.contentView = newChat
+                ? NSHostingView(rootView: NewSessionView(setup: model))
+                : NSHostingView(rootView: ComposerView(model: model))
+            defer { window.close() }
+            for _ in 0..<100 where !(window.firstResponder is PromptTextView) { settle() }
+            let field = window.firstResponder as! PromptTextView
+            field.insertText("x", replacementRange: field.selectedRange())
+            settle()
+            precondition(window.performKeyEquivalent(with: NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: "\r",
+                charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!))
+            settle()
+            precondition(model.prompt == "x\n", "Command-Return, \(newChat ? "new chat" : "launcher"): \(model.prompt.debugDescription)")
+        }
     }
 
 }

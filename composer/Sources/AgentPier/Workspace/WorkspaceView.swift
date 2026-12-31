@@ -857,15 +857,14 @@ struct StateLabel: View {
 }
 
 /// The composer in a tab, with the shortcuts its hint bar shows.
-private struct NewSessionView: View {
+struct NewSessionView: View {
     @Bindable var setup: ComposerModel
-    let past: PastList
+    var past: PastList?
 
     var body: some View {
         ComposerView(model: setup, past: past)
             .background {
                 Group {
-                    Button("Start") { setup.start() }.keyboardShortcut(.return, modifiers: .command)
                     Button("Model") { setup.toggle(.model) }.keyboardShortcut("m", modifiers: [.command, .shift])
                     Button("Effort") { setup.toggle(.effort) }.keyboardShortcut("e", modifiers: [.command, .shift])
                     ForEach(Array(setup.agentChoices.prefix(9).enumerated()), id: \.offset) { index, agent in

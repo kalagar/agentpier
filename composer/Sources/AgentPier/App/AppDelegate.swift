@@ -179,7 +179,6 @@ final class ComposerWindow: NSWindow {
         let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
         if flags == .command {
             switch key {
-            case "\r": model.start(); return true
             case "o": model.browse(); return true
             case "f": model.popover = .project; return true
             case "1", "2", "3", "4", "5", "6", "7", "8", "9":
