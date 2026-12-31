@@ -258,7 +258,7 @@ struct SidePanelView: View {
                 Group {
                     switch tab.kind {
                     case .sideChat:
-                        if let sideChat = tab.sideChat { SideChatView(tab: tab, chat: sideChat, agent: chat.agent, panel: panel) }
+                        if let sideChat = tab.sideChat { SideChatView(tab: tab, chat: sideChat, agent: chat.agent, panel: panel, directory: chat.folder) }
                     case .terminal:
                         SideTerminal(tab: tab, panel: panel, missing: store.isMissing(tab.project)) {
                             store.folderChecks += 1

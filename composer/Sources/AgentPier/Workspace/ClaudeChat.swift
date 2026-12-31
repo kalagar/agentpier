@@ -662,6 +662,7 @@ final class ClaudeChat: AgentChat, McpLine {
                 contextUsed = (details?["percentage"] as? NSNumber).map { min(100, max(0, $0.intValue)) }
                 return
             }
+            if let details { KeySources.shared.note(details, agent: agent, directory: directory) }
             if let mode = details?["current_permission_mode"] as? String { // Of `initialize`.
                 permission = PermissionMode(reported: mode)
             }

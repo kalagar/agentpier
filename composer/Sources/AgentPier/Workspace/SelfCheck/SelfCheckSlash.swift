@@ -22,9 +22,10 @@ extension SessionHistory {
         let log = folder.appendingPathComponent("log")
 
         /// A stub that lists a project command and a plugin command, and answers each message with the lines.
-        func answer(_ lines: [String]) {
+        func answer(_ lines: [String], account: String = #"{}"#) {
             try? FileManager.default.removeItem(at: log)
             let list = #"{"type":"control_response","response":{"subtype":"success","request_id":"ID","response":{"commands":[{"name":"team:review","description":"Review"},{"name":"status","description":"Mine (project)"}]}}}"#
+                .replacingOccurrences(of: #""response":{"commands""#, with: #""response":{"account":\#(account),"commands""#)
             stub("""
                 while IFS= read -r line; do printf '%s\\n' "$line" >> '\(log.path)'; case $line in
                 *'"subtype":"initialize"'*) id=$(printf '%s' "$line" | sed 's/.*"request_id":"\\([^"]*\\)".*/\\1/'); echo '\(list)' | sed "s/\\"ID\\"/\\"$id\\"/";;
@@ -56,6 +57,14 @@ extension SessionHistory {
         wait { list != nil }
         precondition(SuggestionCatalog.matches("/", in: list!).map(\.name) == ["/team:review", "/status"])
         precondition(ClaudeChat.unsendable("/status", agent: agent, directory: folder.path) == nil)
+
+        // The key's source, by name. An account without one takes the warning away.
+        for (account, source) in [(#"{"apiKeySource":"ANTHROPIC_API_KEY"}"#, "ANTHROPIC_API_KEY"), (#"{}"#, nil)] as [(String, String?)] {
+            answer([], account: account)
+            var read = false
+            Task { _ = await SuggestionCatalog.load(agent: agent, directory: folder.path, inLauncher: false, force: true); read = true }
+            wait { read && KeySources.shared.source(agent, folder.path) == source }
+        }
 
         // One message with all the arguments, and one reply, local or streamed.
         let streamed = [

@@ -131,6 +131,7 @@ enum SuggestionCatalog {
     /// Claude accepts in this project. No model call is made.
     private nonisolated static func claude(_ agent: AgentID, directory: String) -> [Suggestion]? {
         let reply = ClaudeHandshake.run(agent, directory: directory, timeout: 30)
+        if let reply { DispatchQueue.main.async { MainActor.assumeIsolated { KeySources.shared.note(reply, agent: agent, directory: directory) } } }
         return (reply?["commands"] as? [[String: Any]])?.compactMap { entry in
             (entry["name"] as? String).map {
                 Suggestion(name: "/" + $0, detail: entry["description"] as? String ?? "")
