@@ -1,7 +1,7 @@
 ---
 title: "The launcher looks like Figma"
 ticket: 6
-status: built
+status: done
 interactive: true
 review: medium
 baseline_revision: "7118d053f6aa2602e4977259c484f789276df482"
