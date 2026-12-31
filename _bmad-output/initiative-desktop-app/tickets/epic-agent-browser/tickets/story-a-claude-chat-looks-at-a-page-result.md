@@ -1,7 +1,7 @@
 ---
 title: "A Claude chat looks at a page"
 ticket: 1
-status: built
+status: done
 interactive: false
 review: "medium"
 baseline_revision: "91657d6a525e6d94df2055a2928ce0d8fda7867b"
@@ -69,3 +69,7 @@ minimised, were not tried.
 - A page that shows its password as plain text ("show password") is visible to a screenshot.
 - The agent's tab stays the agent's after the user types another address in it.
 - The read covers the main frame only, not iframes or shadow roots.
+
+## Closing
+
+Marked done by Mansour on 2026-12-31. The hand checks listed as not verified have no record.
