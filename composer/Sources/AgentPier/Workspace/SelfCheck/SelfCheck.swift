@@ -34,6 +34,12 @@ extension SessionHistory {
             """)
         precondition(recognized == "سلام، Swift خوب است.")
         precondition((try? TinyASR.transcript(#"[{"start":0.1,"end":0.5}]"#)) == nil)
+        var heard = LiveTranscript()
+        func hear(_ line: String) -> String { heard.read(Data(line.utf8)) }
+        precondition(hear(#"[{"type":"partial","open":[{"text":"Hello"}],"tail":[{"text":"I"}]}]"#) == "Hello I")
+        precondition(hear(#"[{"type":"eou","at":3.1,"p":0.9},{"type":"commit","words":[{"text":"Hello."}]},{"type":"partial","open":[],"tail":[]}]"#) == "Hello.")
+        precondition(hear(#"[{"type":"partial","open":[{"text":"Bye"}],"tail":[]}]"#) == "Hello. Bye")
+        precondition(hear("not JSON") == "Hello. Bye")
         // Controls move to a new line before one is cut; the last stays at the right edge.
         let controls = [
             CGSize(width: 100, height: 34), CGSize(width: 80, height: 34),

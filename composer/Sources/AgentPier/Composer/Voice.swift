@@ -65,6 +65,10 @@ final class Voice: NSObject, AVAudioRecorderDelegate {
     /// Return was pressed while at work: send the prompt once the text is in.
     @ObservationIgnored private var sends = false
     @ObservationIgnored private var returnKey: Any?
+    /// TinyASR's words while recording, and why they stopped, if they failed.
+    @ObservationIgnored private var live: LiveDictation?
+    @ObservationIgnored private var liveFailure: String?
+    private var editor: PromptEditor.Coordinator? { target?.delegate as? PromptEditor.Coordinator }
 
     private static let base = URL.applicationSupportDirectory.appending(path: "AgentPier/Whisper")
     private static let repo = base.appending(path: "models/argmaxinc/whisperkit-coreml")
@@ -243,11 +247,38 @@ final class Voice: NSObject, AVAudioRecorderDelegate {
                 watchReturn()
                 // Loads while the user talks.
                 warm()
+                listen(with: model)
             } catch {
                 try? FileManager.default.removeItem(at: file)
                 fail("Could not record: \(error.localizedDescription)")
             }
         }
+    }
+
+    /// For a Send while `draft` still shows live words: the final text is sent
+    /// instead, as with Return.
+    func holdSend(_ draft: String) -> Bool {
+        guard let editor, editor.isDictating, editor.markdown == draft else { return false }
+        sends = true
+        if case .recording = state { finish() }
+        return true
+    }
+
+    /// Without the preview, the recording still gives its text at the end.
+    private func listen(with model: VoiceModel) {
+        liveFailure = nil
+        guard let tinyASR = model.tinyASR, let editor else { return }
+        editor.beginDictation()
+        do {
+            live = try tinyASR.listen { [weak editor] in editor?.showDictation($0) }
+        } catch {
+            liveFailure = error.localizedDescription
+        }
+    }
+
+    private func stopListening() {
+        if let failure = live?.stop() { liveFailure = failure }
+        live = nil
     }
 
     private func fail(_ message: String) {
@@ -287,6 +318,8 @@ final class Voice: NSObject, AVAudioRecorderDelegate {
         }
         state = model.tinyASR != nil || loaded?.id == model.id ? .transcribing : .preparing
         recorder.stop()
+        // The live words stay until the final text takes their place.
+        stopListening()
     }
 
     private func transcribe(_ recorder: AVAudioRecorder, with model: VoiceModel) {
@@ -302,8 +335,7 @@ final class Voice: NSObject, AVAudioRecorderDelegate {
                 if let tinyASR = model.tinyASR {
                     text = try await tinyASR.text(of: recorder.url)
                     guard !text.isEmpty else { throw ProcessError.failed("No speech was detected.") }
-                    guard let editor = target?.delegate as? PromptEditor.Coordinator,
-                          editor.insertDictation(text, send: sends) else {
+                    guard let editor, editor.insertDictation(text, send: sends) else {
                         throw ProcessError.failed("The message box is no longer ready for dictation.")
                     }
                 } else {
@@ -314,7 +346,10 @@ final class Voice: NSObject, AVAudioRecorderDelegate {
                     // Through the text view's delegate, as a typed Return would go.
                     if sends { target?.doCommand(by: #selector(NSResponder.insertNewline(_:))) }
                 }
+                if let liveFailure { fail("Live words did not work: \(liveFailure)") }
             } catch {
+                // The draft goes back to how it was before.
+                editor?.endDictation()
                 fail("Could not transcribe: \(error.localizedDescription)")
             }
         }
@@ -348,6 +383,8 @@ final class Voice: NSObject, AVAudioRecorderDelegate {
         recorder.stop()
         recorder.deleteRecording()
         unwatchReturn()
+        stopListening()
+        editor?.endDictation()
         state = .idle
         fail("Could not record: \(reason)")
     }

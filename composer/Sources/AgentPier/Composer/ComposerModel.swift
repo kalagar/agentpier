@@ -386,6 +386,7 @@ final class ComposerModel {
     // MARK: Actions
 
     func start() {
+        if Voice.shared.holdSend(prompt) { return }
         if let onUsage, Usage.isCommand(prompt), attachments.isEmpty, agent.isConfigured, !agent.provider.speaksACP {
             (prompt, skills) = ("", [])
             return onUsage(agent)

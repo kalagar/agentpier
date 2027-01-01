@@ -59,9 +59,32 @@ static int transcribe(tinyasr_file *file, const char *path) {
     return drain(file) && fflush(stdout) == 0;
 }
 
+/* Words while the user speaks: float samples at 16 kHz on stdin, one JSON array of events per line. */
+static int listen_live(const tinyasr_models *model, const char *language) {
+    char error[1024] = {0};
+    tinyasr_session *session = tinyasr_session_new(model, language, NULL, 0, 0, error, sizeof(error));
+    if (!session) {
+        fprintf(stderr, "%s\n", error);
+        return 0;
+    }
+    float samples[1600];
+    size_t frames;
+    int ok = 1;
+    while (ok && (frames = fread(samples, sizeof(samples[0]), 1600, stdin)) > 0) {
+        const char *json = tinyasr_session_push(session, samples, frames);
+        if (json && strcmp(json, "[]") != 0) ok = puts(json) != EOF && fflush(stdout) == 0;
+    }
+    if (ok) {
+        const char *json = tinyasr_session_finish(session);
+        ok = !json || (puts(json) != EOF && fflush(stdout) == 0);
+    }
+    tinyasr_session_free(session);
+    return ok;
+}
+
 int main(int argc, char **argv) {
     if (argc != 5) {
-        fputs("Usage: tinyasr-transcribe MODEL VAD LANGUAGE RECORDING\n", stderr);
+        fputs("Usage: tinyasr-transcribe MODEL VAD LANGUAGE RECORDING|-\n", stderr);
         return EXIT_FAILURE;
     }
     char error[1024] = {0};
@@ -71,6 +94,11 @@ int main(int argc, char **argv) {
         return EXIT_FAILURE;
     }
     tinyasr_set_threads(model, 4);
+    if (strcmp(argv[4], "-") == 0) {
+        int heard = listen_live(model, argv[3]);
+        tinyasr_free(model);
+        return heard ? EXIT_SUCCESS : EXIT_FAILURE;
+    }
     tinyasr_file *file = tinyasr_file_new(model, argv[3], 0, error, sizeof(error));
     if (!file) fprintf(stderr, "%s\n", error);
     int ok = file && transcribe(file, argv[4]);

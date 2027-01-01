@@ -84,13 +84,25 @@ struct TinyASR {
         }
     }
 
-    func text(of recording: URL) async throws -> String {
+    private static func helper() throws -> URL {
         guard let helper = Bundle.main.url(forAuxiliaryExecutable: "tinyasr-transcribe") else {
             throw ProcessError.notFound("tinyasr-transcribe")
         }
-        let result = try await ProcessRunner.run(helper.path, [
-            folder.appending(path: pack).path, folder.appending(path: Self.vad).path, language, recording.path,
-        ], timeout: 300)
+        return helper
+    }
+
+    /// `recording` is a file, or "-" for live audio.
+    private func arguments(_ recording: String) -> [String] {
+        [folder.appending(path: pack).path, folder.appending(path: Self.vad).path, language, recording]
+    }
+
+    /// The words while the user speaks.
+    func listen(_ onText: @escaping @MainActor @Sendable (String) -> Void) throws -> LiveDictation {
+        try LiveDictation(helper: Self.helper(), arguments: arguments("-"), onText: onText)
+    }
+
+    func text(of recording: URL) async throws -> String {
+        let result = try await ProcessRunner.run(Self.helper().path, arguments(recording.path), timeout: 300)
         guard result.status == 0 else {
             let reason = result.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
             throw ProcessError.failed(reason.isEmpty ? "The TinyASR process stopped." : reason)

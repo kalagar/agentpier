@@ -1,6 +1,8 @@
 # TinyASR runtime
 
 The bundled `tinyasr-transcribe` is a macOS 15+ executable for arm64 and x86_64.
+With `-` as the recording it reads 16 kHz mono float samples on stdin and prints
+the words while they are spoken.
 AgentPier bundles the executable as-is, so regular builds and installs need no Rust.
 To rebuild it, check out [TinyASR](https://github.com/dkaraush/tinyasr) at
 `82df8aaa266baacd80f54f80459028dd24e55b31` and run the following from the AgentPier checkout.

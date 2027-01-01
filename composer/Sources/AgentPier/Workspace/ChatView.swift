@@ -517,6 +517,7 @@ struct ChatView: View {
     }
 
     private func send() {
+        if Voice.shared.holdSend(draft) { return }
         if Usage.isCommand(draft), attachments.isEmpty, !agent.provider.speaksACP {
             (draft, skills) = ("", [])
             return onUsage()

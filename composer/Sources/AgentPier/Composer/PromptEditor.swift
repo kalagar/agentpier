@@ -170,6 +170,10 @@ struct PromptEditor: NSViewRepresentable {
         /// What the box shows, as `text` holds it.
         private(set) var markdown = ""
 
+        /// Where a dictation started: what was selected then, and the live words after it.
+        private var dictation: (selected: NSRange, words: NSRange)?
+        private var writingDictation = false
+
         init(_ parent: PromptEditor) {
             self.parent = parent
             self.lastFocusToken = parent.focusToken
@@ -194,7 +198,11 @@ struct PromptEditor: NSViewRepresentable {
         /// Shows a draft, with its links as links.
         func load(_ text: String, into textView: NSTextView) {
             markdown = text
+            let heard = dictation.map { (textView.string as NSString).substring(with: $0.words) } ?? ""
             textView.textStorage?.setAttributedString(MessageLinks.attributedString(text, attributes: textView.typingAttributes))
+            // A draft rewritten from outside can still hold the live words.
+            let found = (textView.string as NSString).range(of: heard, options: .backwards)
+            if found.length > 0 { dictation = (NSRange(location: found.location, length: 0), found) }
         }
 
         /// Without what a link adds.
@@ -232,10 +240,88 @@ struct PromptEditor: NSViewRepresentable {
             recalculateHeight()
         }
 
+        var isDictating: Bool { dictation != nil }
+
+        func beginDictation() {
+            guard let textView, let storage = textView.textStorage else { return }
+            endDictation()
+            let selected = textView.selectedRange()
+            dictation = (selected, NSRange(location: selected.upperBound, length: 0))
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(textWasEdited), name: NSTextStorage.willProcessEditingNotification, object: storage)
+        }
+
+        /// Puts the words heard so far in place of the ones before. No Undo step,
+        /// and the ones from before no longer fit the text.
+        func showDictation(_ text: String) {
+            guard var current = dictation, let textView, let storage = textView.textStorage,
+                  !textView.hasMarkedText(), current.words.upperBound <= storage.length,
+                  (storage.string as NSString).substring(with: current.words) != text else { return }
+            let old = current.words, cursor = textView.selectedRange()
+            let new = NSRange(location: old.location, length: text.utf16.count)
+            let delta = new.length - old.length
+            undoManager(for: textView)?.removeAllActions()
+            writingDictation = true
+            storage.replaceCharacters(in: old, with: NSAttributedString(string: text, attributes: plain(textView.typingAttributes)))
+            current.words = new
+            dictation = current
+            // A cursor at the end of the words moves with them; another stays by its text.
+            textView.setSelectedRange(cursor.length == 0 && cursor.location == old.upperBound
+                ? NSRange(location: new.upperBound, length: 0)
+                : Self.range(cursor, afterEditing: new, by: delta))
+            textView.didChangeText()
+            writingDictation = false
+        }
+
+        /// Takes the live words out. Returns what was selected when it started.
+        @discardableResult
+        func endDictation() -> NSRange? {
+            guard dictation != nil else { return nil }
+            textView?.unmarkText()
+            showDictation("")
+            defer { dictation = nil }
+            NotificationCenter.default.removeObserver(self, name: NSTextStorage.willProcessEditingNotification, object: nil)
+            return dictation?.selected
+        }
+
+        /// Typing elsewhere in the box moves the place of the dictation.
+        @objc private func textWasEdited(_ notification: Notification) {
+            guard !writingDictation, let current = dictation, let storage = notification.object as? NSTextStorage,
+                  storage.editedMask.contains(.editedCharacters) else { return }
+            let edited = storage.editedRange, delta = storage.changeInLength
+            dictation = (Self.range(current.selected, afterEditing: edited, by: delta),
+                         Self.range(current.words, afterEditing: edited, by: delta))
+        }
+
+        /// Where `range` is after an edit that left `edited` and added `delta` characters.
+        static func range(_ range: NSRange, afterEditing edited: NSRange, by delta: Int) -> NSRange {
+            let old = NSRange(location: edited.location, length: edited.length - delta)
+            if old.upperBound <= range.location { return NSRange(location: range.location + delta, length: range.length) }
+            if old.location >= range.upperBound { return range }
+            // All of it was replaced, as when the draft is loaded again.
+            if old.location <= range.location, old.upperBound >= range.upperBound {
+                return NSRange(location: edited.upperBound, length: 0)
+            }
+            return NSRange(location: min(range.location, edited.location), length: max(0, range.length + delta))
+        }
+
         func insertDictation(_ text: String, send: Bool) -> Bool {
-            guard let textView, !textView.hasMarkedText() else { return false }
+            guard let textView, !textView.hasMarkedText(),
+                  textView.window == nil || textView.isEditable else { return false }
+            // The text goes where the dictation started. A cursor the user moved stays.
+            let followed = dictation.map { textView.selectedRange() == NSRange(location: $0.words.upperBound, length: 0) } ?? true
+            let place = endDictation()
+            let cursor = textView.selectedRange()
+            if let place, place.upperBound <= textView.string.utf16.count { textView.setSelectedRange(place) }
+            let replaced = textView.selectedRange()
+            defer {
+                if !followed {
+                    let new = NSRange(location: replaced.location, length: text.utf16.count)
+                    let kept = Self.range(cursor, afterEditing: new, by: new.length - replaced.length)
+                    if kept.upperBound <= textView.string.utf16.count { textView.setSelectedRange(kept) }
+                }
+            }
             if textView.window != nil {
-                guard textView.isEditable else { return false }
                 textView.insertText(text, replacementRange: textView.selectedRange())
             } else {
                 // Open tabs keep their editor off-window when another tab is shown.

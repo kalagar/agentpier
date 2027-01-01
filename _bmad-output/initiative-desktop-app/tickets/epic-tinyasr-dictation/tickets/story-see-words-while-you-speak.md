@@ -46,6 +46,6 @@ Verify: in the scratch app, type "Note:", dictate two sentences, and see "Note:"
 
 ## Notes
 
-- Open question: What happens to the live words if the user types, moves the cursor or switches chat while recording?
+- Decision: 2027-01-01 — If the user types, moves the cursor or switches chat while recording, the live words stay where recording started, in that chat's message box, and what the user typed elsewhere in it is kept. Approved by Mansour.
 - Decision: 2027-01-01 — Live words go straight into the message box, not into a separate preview. Approved by Mansour.
 - Decision: 2027-01-01 — A failure removes the live words and keeps only the earlier draft. Approved by Mansour.

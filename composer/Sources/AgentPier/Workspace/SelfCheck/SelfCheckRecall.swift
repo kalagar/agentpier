@@ -281,6 +281,35 @@ extension SessionHistory {
             dictated.setSelectedRange(NSRange(location: 1, length: 0))
             precondition(editor.insertDictation("سلام", send: true))
             precondition(text.value == "xسلام\nx" && text.starts == 3)
+            // Live words change in place, around what the user types meanwhile.
+            text.value = "Note: "
+            editor.load(text.value, into: dictated)
+            dictated.setSelectedRange(NSRange(location: 6, length: 0))
+            editor.beginDictation()
+            editor.showDictation("hel")
+            editor.showDictation("hello wor")
+            precondition(text.value == "Note: hello wor" && dictated.selectedRange().location == 15)
+            dictated.textStorage!.replaceCharacters(in: NSRange(location: 0, length: 0), with: "A ")
+            dictated.textStorage!.replaceCharacters(in: NSRange(location: 17, length: 0), with: " end")
+            dictated.setSelectedRange(NSRange(location: 2, length: 0))
+            editor.showDictation("hello world")
+            precondition(text.value == "A Note: hello world end")
+            precondition(editor.insertDictation("Hello, world.", send: false))
+            precondition(text.value == "A Note: Hello, world. end" && dictated.selectedRange().location == 2)
+            // A failure leaves the earlier draft.
+            editor.beginDictation()
+            editor.showDictation("gone")
+            editor.endDictation()
+            precondition(text.value == "A Note: Hello, world. end" && text.starts == 3)
+            // A draft rewritten from outside keeps the live words in their place.
+            text.value = ""
+            editor.load(text.value, into: dictated)
+            editor.beginDictation()
+            editor.showDictation("سلام 👋")
+            editor.load("Returned\n\nسلام 👋", into: dictated)
+            editor.showDictation("سلام 👋 Swift")
+            precondition(editor.insertDictation("سلام، Swift.", send: false))
+            precondition(text.value == "Returned\n\nسلام، Swift.")
         }
         window.close()
 

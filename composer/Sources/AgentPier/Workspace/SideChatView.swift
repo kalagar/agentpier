@@ -111,6 +111,7 @@ struct SideChatView: View {
     }
 
     private func send() {
+        if Voice.shared.holdSend(chat.draft) { return }
         if chat.send(chat.draft) { chat.draft = "" } else if !chat.draft.allSatisfy(\.isWhitespace) { NSSound.beep() }
         boxRequests += 1
     }
