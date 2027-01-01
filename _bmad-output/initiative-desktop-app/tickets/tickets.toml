@@ -88,3 +88,12 @@ description = "Choose Terminal for a compact desktop and return to the current D
 covers = ["CAP-10"]
 okrs = ["OKR-1", "OKR-2"]
 after = []
+
+[[epic]]
+id = 11
+slug = "epic-tinyasr-dictation"
+title = "TinyASR dictation"
+description = "TinyASR is a choice for dictation in English, German and Persian, with words shown while you speak."
+covers = ["CAP-11"]
+okrs = ["OKR-1"]
+after = []

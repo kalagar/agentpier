@@ -38,6 +38,7 @@ Mansour does all daily Claude and Codex work in AgentPier and loses nothing when
 | CAP-8 | Ask, check edits and view pages beside a chat | E07 | OKR-1, OKR-2 |
 | CAP-9 | Let the agent use the built-in browser | E08 | None yet |
 | CAP-10 | Choose a native theme without losing work | E10 | OKR-1, OKR-2 |
+| CAP-11 | Dictate a message with a speech engine of your choice, including TinyASR | E11 | OKR-1 |
 
 ## Invariants
 
@@ -77,4 +78,5 @@ Mansour does all daily Claude and Codex work in AgentPier and loses nothing when
 - Decision: 2026-12-27 — Past conversations of worktree chats show under their main project (backlog story "See the branch and turn worktrees on or off"). Stated by Mansour.
 - Decision: 2026-12-28 — `claude -p` counts against the normal subscription limits when signed in with a plan (Anthropic help centre, https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan). Check again if Anthropic resumes the paused billing change. Approved by Mansour.
 - Decision: 2026-12-28 — This initiative and all tickets in `_bmad-output/backlog/` are version 1, open ones included. Tag `v1.0` marks the code finished by this date. Version 2 is the terminal app (`_bmad-output/initiative-terminal-app/`) and version 3 an Electron app. This Mac app is kept until version 3. Stated by Mansour.
+- Decision: 2027-01-01 — TinyASR is added as a dictation choice (E11). Stated by Mansour.
 - Open question: How are Codex suggestions triggered? Likely answer: the experimental request `thread/prediction/request`, sent after each turn. Not tried yet; the first story of E04 tests it.
