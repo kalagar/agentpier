@@ -117,8 +117,12 @@ final class Session: Identifiable {
                  side: savedSideTabs.isEmpty ? nil : savedSideTabs, sideFront: frontSideTab,
                  pinned: pinned ? true : nil,
                  folder: folder == project.path ? nil : folder,
-                 fork: chat.resumableID == nil ? chat.fork : nil)
+                 fork: chat.resumableID == nil ? chat.fork : nil,
+                 forkedFrom: forkedFrom)
     }
+
+    /// The key of the conversation this one was forked from.
+    var forkedFrom: String?
 
     /// A tab whose conversation exists already.
     init(id: UUID, agent: AgentID, project: Project, preference: LaunchPreference, chat: DeferredChat) {
@@ -251,6 +255,8 @@ final class SessionStore {
     @ObservationIgnored private(set) var worktrees: [String: [String]] = [:]
     /// Pinned chats without a tab. A chat with one has `Session.pinned` instead.
     private(set) var pins: [SavedSessions.Pin] = []
+    /// Forks without an open tab; `links` has all.
+    private var forks: [String: String] = [:]
     /// Tabs that show side by side, left and right.
     private(set) var pairs: [[UUID]] = []
     /// The tab in front in each project, by project path.
@@ -354,6 +360,7 @@ final class SessionStore {
             },
             projects: projects.map { .init(path: $0.path, front: selectedTabs[$0.path], worktrees: worktrees[$0.path]) },
             selectedProject: selectedPath, tabs: saved, accounts: accounts, pins: pins.isEmpty ? nil : pins,
+            forks: links.isEmpty ? nil : links,
             pairs: pairs.isEmpty ? nil : pairs)
     }
 
@@ -460,8 +467,16 @@ final class SessionStore {
         if pinned { pins.append(.init(id: conversation.id, agent: conversation.agent, project: project.path)) }
     }
 
+    /// Each fork's conversation key, to its original's.
+    var links: [String: String] {
+        sessions.reduce(into: forks) { links, tab in
+            if let from = tab.forkedFrom, let id = tab.chat.sessionID { links[PastConversation.key(tab.agent, id)] = from }
+        }
+    }
+
+    /// A fork that has no conversation yet goes by its tab's id.
     func tab(of conversation: PastConversation) -> Session? {
-        sessions.first { $0.agent == conversation.agent && $0.chat.sessionID == conversation.id }
+        sessions.first { $0.agent == conversation.agent && ($0.chat.sessionID == conversation.id || $0.id.uuidString == conversation.id) }
     }
 
     /// Keeps those seen earlier, which may be removed by now.
@@ -474,7 +489,7 @@ final class SessionStore {
     }
 
     /// The last run's, before its tabs are added.
-    func restore(pins: [SavedSessions.Pin]) { self.pins = pins }
+    func restore(pins: [SavedSessions.Pin], forks: [String: String] = [:]) { (self.pins, self.forks) = (pins, forks) }
 
     /// A tab that takes a pinned chat takes its pin.
     private func takePin(_ session: Session) {
@@ -544,6 +559,7 @@ final class SessionStore {
         let path = session.project.path
         let tabs = tabs(of: session.project)
         guard let index = tabs.firstIndex(where: { $0.id == session.id }) else { return }
+        forks = links
         var tab = session.saved
         // The user ended this turn, not the app.
         if session.busy { tab.stopped = nil }

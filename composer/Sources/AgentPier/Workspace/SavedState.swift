@@ -39,6 +39,8 @@ struct SavedSessions: Codable, Equatable {
     var accounts: [AccountConfig]?
     /// Pinned chats without a tab.
     var pins: [Pin]?
+    /// Fork's conversation key to its original's, for the sidebar's indent.
+    var forks: [String: String]?
     /// Tabs that show side by side.
     var pairs: [[UUID]]?
 
@@ -103,6 +105,8 @@ struct SavedTab: Codable, Equatable {
     var folder: String?
     /// A fork that has no conversation of its own yet.
     var fork: ForkPoint?
+    /// The key of the conversation this one was forked from.
+    var forkedFrom: String?
 
     var isTerminal: Bool { agent == nil && side == nil }
 }

@@ -478,7 +478,21 @@ private struct SessionPage: View {
                      onMcp: workspace.onMcp, onTasks: workspace.onTasks, onSignIn: { workspace.onSignIn(session.agent) },
                      onFork: { workspace.onFork(session, $0) },
                      incoming: session.incoming, onIncoming: { workspace.onIncoming(session, $0) })
+                .modifier(Arrival(active: session.forkedFrom != nil))
         }
+    }
+}
+
+/// A forked chat slides in the first time it shows.
+private struct Arrival: ViewModifier {
+    let active: Bool
+    @State private var arrived = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(!active || arrived ? 1 : 0)
+            .offset(x: !active || arrived ? 0 : 40)
+            .onAppear { if active { withMotion(.easeOut(duration: 0.3)) { arrived = true } } }
     }
 }
 
@@ -636,8 +650,10 @@ struct TabRow: View {
                                 }
                             }
                             .background { if group.count > 1 { PairOutline(group: group, selected: group.contains { $0 === store.selected }) } }
+                            .transition(.scale(scale: 0.6, anchor: .leading).combined(with: .opacity))
                         }
                     }
+                    .motion(value: tabs.map(\.id))
                     .frame(maxHeight: .infinity)
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { used = $0 }
                 }

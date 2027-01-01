@@ -89,8 +89,10 @@ struct IconButtonStyle: ButtonStyle {
                 .fill(hovering ? Theme.Palette.hover : .clear))
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.corner(12), style: .circular))
             .opacity(configuration.isPressed ? 0.7 : 1)
+            .scaleEffect(configuration.isPressed ? 0.85 : 1)
             .onHover { hovering = $0 }
             .motion(Theme.Motion.quick, value: hovering)
+            .motion(Theme.Motion.quick, value: configuration.isPressed)
     }
 }
 

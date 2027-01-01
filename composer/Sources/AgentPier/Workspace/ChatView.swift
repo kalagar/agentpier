@@ -280,8 +280,6 @@ struct ChatView: View {
                 }
             }
                 .messageActions(item, copy: copy, fork: onFork)
-                // 24 points between a message and its answer.
-                .padding(.vertical, Theme.Space.xs)
         case .assistant:
             MarkdownText(text: item.text)
                 .messageActions(item, copy: copy, fork: onFork)
@@ -568,7 +566,7 @@ struct PromptMark: View {
 }
 
 private extension View {
-    /// Copy as Markdown and Fork, on hover and in the context menu.
+    /// Copy as Markdown and Fork, under the message on hover and in the context menu.
     func messageActions(_ item: ChatItem, copy: @escaping (ChatItem) -> Void, fork: @escaping (ChatItem) -> Void) -> some View {
         modifier(MessageActions(item: item, copy: { copy(item) }, fork: { fork(item) }))
     }
@@ -579,34 +577,52 @@ private struct MessageActions: ViewModifier {
     let copy: () -> Void
     let fork: () -> Void
     @State private var hovering = false
+    @State private var copies = 0
+    @State private var copied = false
+    @State private var forks = 0
 
     func body(content: Content) -> some View {
-        content
-            .overlay(alignment: .topTrailing) {
-                if hovering {
-                    HStack(spacing: Theme.Space.xxs) {
-                        button("doc.on.doc", "Copy as Markdown", copy)
-                        button("arrow.triangle.branch", "Fork into New Chat", fork)
-                    }
-                    .padding(Theme.Space.xxs)
-                    .background(Palette.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.popover))
-                    .overlay(RoundedRectangle(cornerRadius: Theme.Radius.popover).strokeBorder(Palette.border))
-                    .offset(y: -12.zoomed)
+        // Bottom right of the user's own message, bottom left of an answer.
+        VStack(alignment: item.kind == .user ? .trailing : .leading, spacing: Theme.Space.xxs) {
+            content
+            // Keeps its room while hidden, so that nothing moves on hover.
+            HStack(spacing: Theme.Space.xxs) {
+                button(copied ? "checkmark" : "doc.on.doc", "Copy as Markdown", bounce: copies) {
+                    copy()
+                    copies += 1
+                    copied = true
+                }
+                button("arrow.triangle.branch", "Fork into New Chat", bounce: forks) {
+                    forks += 1
+                    fork()
                 }
             }
-            .onHover { hovering = $0 }
-            .contextMenu {
-                Button("Copy as Markdown", action: copy)
-                Button("Fork into New Chat", action: fork)
-            }
+            .opacity(hovering ? 1 : 0)
+            .offset(y: hovering ? 0 : -4.zoomed)
+            .allowsHitTesting(hovering)
+        }
+        .frame(maxWidth: .infinity, alignment: item.kind == .user ? .trailing : .leading)
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .motion(Theme.Motion.quick, value: hovering)
+        .task(id: copies) {
+            do { try await Task.sleep(for: .seconds(1.2)) } catch { return }
+            copied = false
+        }
+        .contextMenu {
+            Button("Copy as Markdown", action: copy)
+            Button("Fork into New Chat", action: fork)
+        }
     }
 
-    private func button(_ icon: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+    private func button(_ icon: String, _ label: String, bounce: Int, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: icon).font(Theme.font(12)).padding(4.zoomed)
+            Image(systemName: icon)
+                .contentTransition(.symbolEffect(.replace))
+                .symbolEffect(.bounce, value: bounce)
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(Palette.textSecondary)
+        .buttonStyle(IconButtonStyle(tint: Palette.textSecondary))
+        .pointerStyle(.link)
         .help(label)
         .accessibilityLabel(label)
     }

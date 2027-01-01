@@ -17,18 +17,31 @@ struct PastList: View {
 
     var body: some View {
         // Open ones stay: if a clicked row left, the next one would move under the pointer.
-        let all = past.conversations(in: project, except: [])
-        let pinned = store.pinned(in: project, listed: all)
+        let listed = past.conversations(in: project, except: [])
+        let known = Set(listed.map(\.key))
+        var links = store.links
+        // A new fork is not on disk yet.
+        let unlisted: [PastConversation] = store.tabs(of: project).compactMap { tab in
+            guard let from = tab.forkedFrom else { return nil }
+            let row = PastConversation(id: tab.chat.sessionID ?? tab.id.uuidString, agent: tab.agent, title: tab.title, last: Date())
+            links[row.key] = from
+            return known.contains(row.key) ? nil : row
+        }
+        let all = unlisted + listed
+        let marked = store.pinned(in: project, listed: all)
         let others = all.filter { !store.isPinned($0) }, latest = Array(others.prefix(3))
+        let tree = Self.nest(marked + latest, from: all, links: links)
+        let roots = Set(marked.map(\.key))
+        let pinned = tree.filter { roots.contains($0.root) }, earlier = tree.filter { !roots.contains($0.root) }
         let more = compact && others.count > latest.count
-        let rows = (pinned + latest).map(\.key) + (more ? [Self.showAll] : [])
+        let rows = (pinned + earlier).map(\.conversation.key) + (more ? [Self.showAll] : [])
         // Figma does not draw it here; once, where the list always shows.
         let failures = compact ? past.failures(in: project) : []
-        if !pinned.isEmpty || !latest.isEmpty || !failures.isEmpty {
+        if !pinned.isEmpty || !earlier.isEmpty || !failures.isEmpty {
             VStack(alignment: .leading, spacing: 2.zoomed) {
-                if !pinned.isEmpty { group("Pinned", pinned, keys: rows, last: latest.isEmpty && !more) }
-                if !latest.isEmpty {
-                    group(compact ? "Earlier" : "Continue in \(project.name)", latest, keys: rows, last: !more)
+                if !pinned.isEmpty { group("Pinned", pinned, keys: rows, last: earlier.isEmpty && !more) }
+                if !earlier.isEmpty {
+                    group(compact ? "Earlier" : "Continue in \(project.name)", earlier, keys: rows, last: !more)
                 }
                 if more {
                     Button(action: onShowAll) { ShowAllLabel() }
@@ -50,12 +63,41 @@ struct PastList: View {
             .padding(.leading, compact ? (Theme.isTerminal ? 4 : 20).zoomed : 0)
             // With the space of the note above it, Figma's 32 points.
             .padding(.top, compact ? 0 : 22.zoomed)
+            .motion(value: rows)
         }
+    }
+
+    struct Nested {
+        let conversation: PastConversation
+        /// How many originals are above it.
+        let depth: Int
+        /// The key of the topmost one.
+        let root: String
+    }
+
+    /// `shown` with each fork under its original, which comes along if it was not shown.
+    static func nest(_ shown: [PastConversation], from all: [PastConversation], links: [String: String]) -> [Nested] {
+        let known = Dictionary(all.map { ($0.key, $0) }) { first, _ in first }
+        var roots: [String] = [], children: [String: [String]] = [:], seen: Set<String> = []
+        for row in shown {
+            var key = row.key
+            while seen.insert(key).inserted {
+                guard let parent = links[key], known[parent] != nil else { roots.append(key); break }
+                children[parent, default: []].append(key)
+                key = parent
+            }
+        }
+        func walk(_ key: String, _ depth: Int, _ root: String) -> [Nested] {
+            guard let conversation = known[key] ?? shown.first(where: { $0.key == key }) else { return [] }
+            return [Nested(conversation: conversation, depth: depth, root: root)]
+                + (children[key] ?? []).flatMap { walk($0, depth + 1, root) }
+        }
+        return roots.flatMap { walk($0, 0, $0) }
     }
 
     /// `last`: nothing follows, so Terminal's line ends here.
     @ViewBuilder
-    private func group(_ title: String, _ conversations: [PastConversation], keys: [String], last: Bool) -> some View {
+    private func group(_ title: String, _ nested: [Nested], keys: [String], last: Bool) -> some View {
         Text(title)
             .font(compact ? Theme.Typeface.sectionLabel : Theme.Typeface.secondary.weight(.medium))
             .foregroundStyle(Theme.Palette.textMuted)
@@ -67,16 +109,19 @@ struct PastList: View {
         // Ages change while nothing else does.
         TimelineView(.periodic(from: .now, by: 60)) { time in
             VStack(spacing: 2.zoomed) {
-                ForEach(conversations, id: \.key) { conversation in
+                ForEach(nested, id: \.conversation.key) { row in
+                    let conversation = row.conversation
                     Button {
                         onOpen(conversation)
                     } label: {
                         PastRow(conversation: conversation, age: RelativeTime.age(conversation.last, now: max(time.date, .now)),
                                 compact: compact,
                                 branch: compact && Theme.isTerminal
-                                    ? (!last || conversation.key != conversations.last?.key ? "├" : "└") : nil)
+                                    ? (!last || conversation.key != nested.last?.conversation.key ? "├" : "└") : nil)
+                            .padding(.leading, (CGFloat(min(row.depth, 3)) * 16).zoomed)
                     }
                     .buttonStyle(.plain)
+                    .transition(.move(edge: .leading).combined(with: .opacity))
                     // Return does not press a button, and Tab skips the rows of a list.
                     .focusable(interactions: compact ? .automatic : .activate)
                     .focused(focus, equals: conversation.key)

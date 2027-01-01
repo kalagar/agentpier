@@ -80,6 +80,11 @@ extension SessionHistory {
         precondition(claude.name == "Bug fix" && !claude.unreadable)
         precondition(parseClaude(Data("{\"type\":\"new\"}\n".utf8)).unreadable)
 
+        // A fork sits under its original, which comes along when it is not shown.
+        let chats = ["a", "b", "c"].map { PastConversation(id: $0, agent: .fallback, title: $0, last: Date()) }
+        let nested = PastList.nest([chats[2], chats[1]], from: chats, links: [chats[2].key: chats[0].key])
+        precondition(nested.map(\.conversation.id) == ["a", "c", "b"] && nested.map(\.depth) == [0, 1, 0])
+
         // A fork is cut after the answer, or before the own message.
         let turns = Data("""
         {"type":"user","uuid":"u1","message":{"content":"go"}}

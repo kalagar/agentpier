@@ -510,7 +510,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     /// Opens a past conversation. Nothing runs until the user sends a message.
     /// `newTab`: also where an unused tab is in front.
     func open(_ conversation: PastConversation, in project: Project, newTab: Bool = false) {
-        if let tab = store.sessions.first(where: { $0.agent == conversation.agent && $0.chat.sessionID == conversation.id }) { return store.select(tab) }
+        if let tab = store.tab(of: conversation) { return store.select(tab) }
         // Its closed tab may hold unsent text, and must not come back as a second one.
         let closed = store.takeClosed(conversation)
         var tab = closed?.tab ?? SavedTab(id: UUID(), project: project.path, agent: conversation.agent, conversation: conversation.id, folder: conversation.folder)
@@ -639,6 +639,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
                 let tab = SavedTab(id: UUID(), project: old.project.path, agent: old.agent, model: saved.model, effort: saved.effort,
                                    permission: saved.permission, folder: saved.folder, fork: ForkPoint(source: source, at: at))
                 let new = session(for: tab, in: old.project, text: text)
+                new.forkedFrom = PastConversation.key(old.agent, source)
                 store.add(new)
                 loadConversation(of: new)
             }
@@ -861,6 +862,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     func session(for tab: SavedTab, in project: Project, text: String, attachments: [Attachment] = [], skills: [Skill] = []) -> Session {
         let session = chat(for: tab, in: project, text: text, attachments: attachments, skills: skills)
         session.pinned = tab.pinned ?? false
+        session.forkedFrom = tab.forkedFrom
         for side in tab.side ?? [] {
             if let kind = SideTab.Kind(rawValue: side.type) { addSideTab(kind, id: side.id, address: side.address, forAgent: side.agent == true, beside: session) }
         }
@@ -945,7 +947,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         func listed(_ path: String) -> Project { store.open(Project(path: path, lastOpened: nil, isFavorite: false)) }
         let unsent = Dictionary(drafts.map { ($0.tab.id, $0) }) { $1 }
         saved.projects?.forEach { _ = listed($0.path) }
-        store.restore(pins: saved.pins ?? [])
+        store.restore(pins: saved.pins ?? [], forks: saved.forks ?? [:])
         let tabs = saved.tabs(with: drafts)
         for tab in tabs {
             store.add(session(for: tab, in: listed(tab.project), text: unsent[tab.id]?.text ?? "", attachments: unsent[tab.id]?.attachments ?? [],
