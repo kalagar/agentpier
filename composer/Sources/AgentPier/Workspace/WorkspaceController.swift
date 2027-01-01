@@ -937,17 +937,23 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
 
     @objc func showSettings() {
         if let settingsWindow { settingsWindow.makeKeyAndOrderFront(nil); auth.refresh(usage: true); return }
-        let w = NSWindow(contentRect: Self.rect(width: 760, height: 520),
+        let w = NSWindow(contentRect: Self.rect(width: 920, height: 620),
                          styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-        w.title = "Accounts"
+        w.title = "Settings"
         w.backgroundColor = Theme.Palette.nsWindowBackground
         w.isReleasedWhenClosed = false
         w.contentView = NSHostingView(rootView: SettingsView(auth: auth, onSignIn: { [weak self] in self?.signIn($0) },
-                                                      onCopilotSignOut: { [weak self] in self?.signIn(.copilot, out: true) }))
+                                                      onCopilotSignOut: { [weak self] in self?.signIn(.copilot, out: true) },
+                                                      onClose: { [weak self] in self?.closeSettings() }))
         w.delegate = self
-        w.center()
-        w.makeKeyAndOrderFront(nil)
         settingsWindow = w
+        // A modal over the workspace, which must be in sight for it.
+        if let window {
+            // Quitting must not be held up by it.
+            w.preventsApplicationTerminationWhenModal = false
+            window.makeKeyAndOrderFront(nil)
+            window.beginSheet(w)
+        }
         settingsRefresh = Task { [weak self] in
             while (try? await Task.sleep(for: .seconds(60))) != nil {
                 guard let self, let settingsWindow else { return }
@@ -955,6 +961,14 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
                 if settingsWindow.occlusionState.contains(.visible) { auth.refresh() }
             }
         }
+    }
+
+    private func closeSettings() {
+        guard let closing = settingsWindow else { return }
+        settingsWindow = nil
+        settingsRefresh?.cancel()
+        window?.endSheet(closing)
+        closing.orderOut(nil)
     }
 
     /// Runs the login command in its own window, one per account.
@@ -1016,7 +1030,6 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     func windowWillClose(_ notification: Notification) {
         guard let closing = notification.object as? NSWindow else { return }
         if closing === window { windowClosed = true; closeSearch(); closeUsage() }
-        if closing === settingsWindow { settingsWindow = nil; settingsRefresh?.cancel() }
         if let agent = signIns.first(where: { $0.value.window === closing })?.key {
             signIns.removeValue(forKey: agent)?.terminal.stop()
             auth.refresh()

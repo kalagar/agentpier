@@ -19,8 +19,34 @@ enum TextDirection {
         return rtl == 0 && ltr == 0 ? .natural : 2 * rtl >= ltr ? .rightToLeft : .leftToRight
     }
 
+    /// Persian letters, and the spaces and punctuation between them. As one run,
+    /// so the font can see the words beside each other.
+    private static let persianRuns: NSRegularExpression = {
+        let letter = "[\\x{0600}-\\x{06FF}\\x{0750}-\\x{077F}\\x{08A0}-\\x{08FF}\\x{FB50}-\\x{FDFF}\\x{FE70}-\\x{FEFF}]"
+        return try! NSRegularExpression(pattern: "\(letter)(?:[\\x{200C}\\x{200D} \\t.,:;!?()«»\"'\\-]*\(letter))*")
+    }()
+
+    /// Gives Persian text the chosen Persian font. Code keeps its own.
+    static func applyFont(to text: NSMutableAttributedString) {
+        let all = NSRange(location: 0, length: text.length)
+        // Back to the first font: the choice, or what was typed here, may have changed.
+        text.enumerateAttribute(.englishFont, in: all) { font, range, _ in
+            guard let font else { return }
+            text.addAttribute(.font, value: font, range: range)
+            text.removeAttribute(.englishFont, range: range)
+        }
+        for match in persianRuns.matches(in: text.string, range: all) {
+            text.enumerateAttributes(in: match.range) { attributes, range, _ in
+                guard attributes[.chip] == nil, let font = attributes[.font] as? NSFont,
+                      let persian = Theme.Typeface.persian(matching: font) else { return }
+                text.addAttributes([.font: persian, .englishFont: font], range: range)
+            }
+        }
+    }
+
     /// Gives each paragraph its own direction. The characters stay as they are.
     static func apply(to text: NSMutableAttributedString) {
+        applyFont(to: text)
         let string = text.string as NSString
         var location = 0
         while location < string.length {
@@ -38,6 +64,11 @@ enum TextDirection {
             text.addAttribute(.paragraphStyle, value: style, range: range)
         }
     }
+}
+
+extension NSAttributedString.Key {
+    /// The font that a Persian run had before.
+    static let englishFont = NSAttributedString.Key("AgentPierEnglishFont")
 }
 
 extension String {

@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// Figma's frame 08d: the accounts, their colours and who is signed in. The usage is from frame 08a.
+/// Two columns: the pages on the left, the chosen one on the right.
+/// The accounts page is Figma's frame 08d, and its usage is from frame 08a.
 struct SettingsView: View {
     @Bindable var auth: AuthModel
-    @Bindable private var theme = Theme.Choice.shared
     /// Opens a window that runs the account's login command.
     let onSignIn: (AgentID) -> Void
     let onCopilotSignOut: () -> Void
+    let onClose: () -> Void
     @State private var confirmSignOut: AgentID?
     /// The account whose colour menu is open.
     @State private var choosing: AgentID?
@@ -14,52 +15,113 @@ struct SettingsView: View {
     @State private var tab = Tab.accounts
     @State private var adding = false
 
-    private enum Tab: String, CaseIterable {
-        case accounts = "Accounts", voice = "Voice"
-        var icon: String { self == .accounts ? "person.2" : "mic" }
-    }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            tabStrip
-            Hairline(.horizontal)
-            switch tab {
-            case .accounts: accountsPage
-            case .voice: VoiceSettingsView()
+    private enum Tab: String {
+        case appearance = "Appearance", voice = "Voice", accounts = "Accounts"
+        var icon: String {
+            switch self {
+            case .appearance: "paintpalette"
+            case .voice: "mic"
+            case .accounts: "person.2"
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private static let groups: [(name: String, tabs: [Tab])] = [("General", [.appearance, .voice]), ("Agents", [.accounts])]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            sidebar
+            Hairline(.vertical)
+            VStack(spacing: 0) {
+                header
+                Hairline(.horizontal)
+                Group {
+                    switch tab {
+                    case .appearance: AppearanceSettingsView()
+                    case .voice: VoiceSettingsView()
+                    case .accounts: accountsPage
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.Palette.windowBackground)
         .zoomedDefaults()
-        .frame(minWidth: 520, minHeight: 320)
+        .frame(minWidth: 720, minHeight: 420)
         .onAppear { auth.open() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             auth.refresh()
         }
     }
 
-    private var tabStrip: some View {
-        HStack(spacing: Theme.Space.xxs) {
-            ForEach(Tab.allCases, id: \.self) { item in
-                Button {
-                    tab = item
-                    NSApp.keyWindow?.title = item.rawValue
-                } label: {
-                    VStack(spacing: 2.zoomed) {
-                        Image(systemName: item.icon).foregroundStyle(Theme.Palette.focus).accessibilityHidden(true)
-                        Text(item.rawValue).font(Theme.Typeface.sectionLabel)
+    private var sidebar: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2.zoomed) {
+                ForEach(Self.groups, id: \.name) { group in
+                    Text(group.name)
+                        .font(Theme.Typeface.sectionLabel)
+                        .foregroundStyle(Theme.Palette.textMuted)
+                        .padding(.horizontal, 10.zoomed)
+                        .padding(.top, Theme.Space.sm)
+                        .padding(.bottom, Theme.Space.xxs)
+                        .accessibilityAddTraits(.isHeader)
+                    ForEach(group.tabs, id: \.self) { item in
+                        Button { tab = item } label: {
+                            HStack(spacing: 10.zoomed) {
+                                Image(systemName: item.icon).frame(width: 18.zoomed).accessibilityHidden(true)
+                                Text(item.rawValue).font(Theme.Typeface.controlMedium)
+                                Spacer(minLength: 0)
+                            }
                             .foregroundStyle(tab == item ? Theme.Palette.textPrimary : Theme.Palette.textSecondary)
+                            .padding(.horizontal, 10.zoomed)
+                            .frame(height: 32.zoomed)
+                            .background(tab == item ? Theme.Palette.selection : .clear,
+                                        in: RoundedRectangle(cornerRadius: Theme.Radius.row))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(tab == item ? .isSelected : [])
                     }
-                    .frame(width: 78.zoomed, height: 45.zoomed)
-                    .background(tab == item ? Theme.Palette.selection : .clear,
-                                in: RoundedRectangle(cornerRadius: Theme.Radius.control))
-                    .contentShape(Rectangle())
+                }
+            }
+            .padding(Theme.Space.xs)
+        }
+        .frame(width: 190.zoomed)
+        .background(Theme.Palette.sidebarBackground)
+    }
+
+    private var header: some View {
+        HStack(spacing: Theme.Space.xs) {
+            Text("Settings").foregroundStyle(Theme.Palette.textSecondary)
+            Text("/").foregroundStyle(Theme.Palette.textMuted).accessibilityHidden(true)
+            Text(tab.rawValue).foregroundStyle(Theme.Palette.textPrimary).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            if tab == .appearance {
+                Button { AppearanceSettingsView.restoreDefaults() } label: {
+                    Label("Restore defaults", systemImage: "arrow.counterclockwise")
+                        .font(Theme.Typeface.secondary)
+                        .foregroundStyle(Theme.Palette.textSecondary)
                 }
                 .buttonStyle(.plain)
-                .accessibilityAddTraits(tab == item ? .isSelected : [])
+                .padding(.trailing, Theme.Space.sm)
             }
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .foregroundStyle(Theme.Palette.textSecondary)
+                    .frame(width: 28.zoomed, height: 28.zoomed)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            // Escape closes an open colour menu first.
+            .keyboardShortcut(choosing == nil ? KeyboardShortcut.cancelAction : nil)
+            .help("Close (Esc)")
+            .accessibilityLabel("Close settings")
         }
-        .padding(.vertical, Theme.Space.xxs)
+        .font(Theme.Typeface.controlMedium)
+        .padding(.leading, Theme.Space.lg)
+        .padding(.trailing, Theme.Space.sm)
+        .frame(height: 48.zoomed)
     }
 
     private var accountsPage: some View {
@@ -98,24 +160,6 @@ struct SettingsView: View {
                 }
                 .font(Theme.Typeface.secondary)
                 .foregroundStyle(Theme.Palette.textMuted)
-                .padding(.top, Theme.Space.xs)
-
-                Picker("Workspace theme", selection: $theme.style) {
-                    ForEach(Theme.Style.allCases, id: \.self) { style in
-                        Text(style.rawValue.capitalized).tag(style)
-                    }
-                }
-                .pickerStyle(.menu)
-                .fixedSize()
-                .padding(.top, Theme.Space.lg)
-
-                Picker("Look", selection: $theme.look) {
-                    ForEach(Theme.Look.allCases, id: \.self) { look in
-                        Text(look.rawValue.capitalized).tag(look)
-                    }
-                }
-                .pickerStyle(.menu)
-                .fixedSize()
                 .padding(.top, Theme.Space.xs)
             }
             .padding(.horizontal, Theme.Space.xl)

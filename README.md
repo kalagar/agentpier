@@ -57,7 +57,7 @@ The side panel also holds the changes, a side chat, a browser and your MCP serve
 
 ## Voice input
 
-The mic button uses macOS Dictation. In Settings, on the Voice tab, you can
+The mic button uses macOS Dictation. In Settings, on the Voice page, you can
 download a Whisper model (147 MB to 3.1 GB, from Hugging Face) and use it
 instead. Audio is transcribed on your Mac. Click the mic to start recording
 and again to stop, or press Return to stop and send.

@@ -32,6 +32,9 @@ struct PreferencesData: Codable {
     var zoom: SavedZoom?
     var theme: Theme.Style?
     var look: Theme.Look?
+    /// Font family for English and for Persian text. Optional, so files from before them still decode.
+    var englishFont: String?
+    var persianFont: String?
     /// Colours chosen in Settings. Optional, so files from before it still decode.
     var accountColours: SavedColours?
 
@@ -167,6 +170,10 @@ final class PreferencesStore {
 
     func recordLook(_ look: Theme.Look) {
         update { $0.look = look }
+    }
+
+    func recordFonts(english: String, persian: String) {
+        update { ($0.englishFont, $0.persianFont) = (english, persian) }
     }
 
     func recordZoom(_ percent: Int) {

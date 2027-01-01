@@ -14,12 +14,12 @@ struct MarkdownText: View {
             ForEach(Array(reader.blocks(text).enumerated()), id: \.offset) { _, block in
                 switch block {
                 case .text(let paragraphs):
-                    ParagraphsView(paragraphs: paragraphs, scale: Zoom.shared.scale, style: Theme.Choice.shared.style)
+                    ParagraphsView(paragraphs: paragraphs, scale: Zoom.shared.scale, style: Theme.Choice.shared.typeKey)
                         .padding(.horizontal, -ReadingTextView.chipPadding.zoomed)
                 case .code(let language, let text, let indent):
                     CodeBlock(language: language, text: text).padding(.leading, indent.zoomed)
                 case .table(let table, let indent):
-                    TableView(table: table, scale: Zoom.shared.scale, style: Theme.Choice.shared.style).framed().padding(.leading, indent.zoomed)
+                    TableView(table: table, scale: Zoom.shared.scale, style: Theme.Choice.shared.typeKey).framed().padding(.leading, indent.zoomed)
                 case .divider:
                     Rectangle().fill(Palette.divider).frame(height: 1).accessibilityHidden(true)
                 }
@@ -319,6 +319,7 @@ enum MarkdownStyle {
         result.append(inline(paragraph.spans, font: font, color: color))
         style.baseWritingDirection = TextDirection.of(paragraph.spans.filter { !$0.code }.map(\.text).joined())
         result.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: result.length))
+        TextDirection.applyFont(to: result)
         if let previous {
             let tight = paragraph.isItem && previous.isItem
             result.insert(NSAttributedString(string: "\n", attributes: base.merging([.copied: tight ? "\n" : "\n\n"]) { $1 }), at: 0)
@@ -348,10 +349,10 @@ enum MarkdownStyle {
 private struct ParagraphsView: NSViewRepresentable {
     let paragraphs: [Markdown.Paragraph]
     let scale: CGFloat
-    let style: Theme.Style
+    let style: String
 
     final class Coordinator {
-        var style = Theme.Style.standard
+        var style = ""
         var shown: [Markdown.Paragraph] = []
         /// Where each paragraph begins, with the line break before it.
         var starts: [Int] = []
@@ -485,10 +486,10 @@ private struct CodeText: NSViewRepresentable {
 private struct TableView: NSViewRepresentable {
     let table: Markdown.Table
     let scale: CGFloat
-    let style: Theme.Style
+    let style: String
 
     final class Coordinator {
-        var style = Theme.Style.standard
+        var style = ""
         var table: Markdown.Table?, scale: CGFloat = 0, width: CGFloat = 0
         var cells: [[NSAttributedString]] = []
 

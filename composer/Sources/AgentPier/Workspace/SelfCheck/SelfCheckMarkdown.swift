@@ -107,7 +107,7 @@ extension SessionHistory {
         expect(colored("bash", "if a#b; then echo \"$c\" # d"), ["keyword if", "keyword then", "string \"$c\"", "comment # d"])
         expect(colored("json", "{\"a\" : \"b\", \"c\": [1.5, true]}"), ["function \"a\"", "string \"b\"", "function \"c\"", "number 1.5", "keyword true"])
 
-        precondition(Theme.Typeface.hasInter, "Inter is not in the app")
+        precondition(Theme.Typeface.hasFonts, "Inter is not in the app")
         precondition(TableStyle.risk("high", under: "risk") != nil && TableStyle.risk("high", under: "covered") == nil && TableStyle.risk("low", under: "risk") == nil)
         precondition(TableStyle.widths([50, 30], room: 100, least: 40) == [70, 30])
         precondition(TableStyle.widths([500, 30, 300], room: 430, least: 40) == [200, 30, 200])

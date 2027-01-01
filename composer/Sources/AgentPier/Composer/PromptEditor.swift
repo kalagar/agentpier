@@ -37,7 +37,7 @@ struct PromptEditor: NSViewRepresentable {
     var chat: Chat?
     var files: Files?
     /// Read when the view is made, so a theme switch updates the text view.
-    var style = Theme.Choice.shared.style
+    var style = Theme.Choice.shared.typeKey
 
     private var font: NSFont { chat == nil ? Theme.Typeface.prompt : Theme.Typeface.message }
     private var lineSpacing: CGFloat { chat == nil ? 3 * scale : 0 }
@@ -156,7 +156,7 @@ struct PromptEditor: NSViewRepresentable {
         weak var textView: PromptTextView?
         var lastFocusToken: Int
         private(set) var scale: CGFloat = 0
-        private(set) var style = Theme.Style.standard
+        private(set) var style = ""
         /// Of a running chat. Other text views share the window's.
         let undoManager = UndoManager()
 

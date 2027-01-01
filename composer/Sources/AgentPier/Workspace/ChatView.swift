@@ -106,7 +106,7 @@ struct ChatView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: Zoom.willChange)) { _ in place.hold() }
             .onChange(of: Zoom.shared.percent, keepPlace)
-            .onChange(of: Theme.Choice.shared.style, keepPlace)
+            .onChange(of: Theme.Choice.shared.typeKey, keepPlace)
             .overlay(alignment: .bottom) {
                 if !tasks.isEmpty { TasksButton(count: tasks.count, running: tasks.count(where: \.running), action: onTasks) }
             }

@@ -172,6 +172,15 @@ extension SessionHistory {
         precondition(found == [.rightToLeft, .leftToRight, .rightToLeft] && text.string == sample, "paragraph directions")
         precondition(TextDirection.of("12 / 3 …") == .natural && TextDirection.of("Say سلام to them") == .leftToRight, "direction of odd lines")
         precondition(TextDirection.of("Codex و Claude Code را با GitHub Actions") == .rightToLeft, "Persian with English names")
+
+        // A Persian run, spaces and half-spaces included, has one font. The rest keeps its own.
+        let mixed = NSMutableAttributedString(string: "Run می خواهم\u{200C}ها now", attributes: [.font: Theme.Typeface.message])
+        TextDirection.applyFont(to: mixed)
+        var run = NSRange()
+        let persian = mixed.attribute(.font, at: 4, longestEffectiveRange: &run, in: NSRange(location: 0, length: mixed.length)) as! NSFont
+        precondition(persian.fontName == "DorostUnderline-Regular" && run == NSRange(location: 4, length: 11), "Persian font: \(persian.fontName) \(run)")
+        precondition((mixed.attribute(.font, at: 0, effectiveRange: nil) as! NSFont).familyName == "Inter", "English font")
+        precondition(Theme.Typeface.persian(matching: Theme.Typeface.text(14, .bold))?.fontName == "Vazirmatn-Bold", "bold Persian")
     }
 
     static func checkGitState() {

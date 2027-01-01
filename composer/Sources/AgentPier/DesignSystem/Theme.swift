@@ -50,6 +50,16 @@ enum Theme {
                 MainActor.assumeIsolated { apply() }
             }
         }
+        var englishFont = PreferencesStore().data.englishFont ?? Typeface.inter {
+            willSet { if newValue != englishFont { NotificationCenter.default.post(name: Zoom.willChange, object: nil) } }
+            didSet { PreferencesStore().recordFonts(english: englishFont, persian: persianFont) }
+        }
+        var persianFont = PreferencesStore().data.persianFont ?? Typeface.dorost {
+            willSet { if newValue != persianFont { NotificationCenter.default.post(name: Zoom.willChange, object: nil) } }
+            didSet { PreferencesStore().recordFonts(english: englishFont, persian: persianFont) }
+        }
+        /// Changes when any text changes its font, for views that keep what they drew.
+        var typeKey: String { "\(style.rawValue)|\(englishFont)|\(persianFont)" }
         @ObservationIgnored private var watch: NSKeyValueObservation?
 
         /// Gives every window the chosen look, also those opened later.
@@ -190,22 +200,61 @@ enum Theme {
         static var key: Font { mono(11) }
         static var path: Font { mono(12) }
 
-        /// Inter, or JetBrains Mono in Terminal, for a text view.
+        static let inter = "Inter"
+        static let system = "System"
+        static let dorost = "Dorost Underline"
+        static let vazirmatn = "Vazirmatn"
+
+        /// The chosen English font, or JetBrains Mono in Terminal, for a text view.
+        /// Persian letters come from the chosen Persian font.
         static func text(_ size: CGFloat, _ weight: Font.Weight = .regular) -> NSFont {
+            withPersian(english(size.zoomed, weight))
+        }
+
+        private static func english(_ size: CGFloat, _ weight: Font.Weight) -> NSFont {
             let system: NSFont.Weight =
                 weight == .medium
                 ? .medium : weight == .semibold ? .semibold : weight == .bold ? .bold : .regular
             if isTerminal {
-                guard let mono = NSFont(name: jetBrains, size: size.zoomed) else {
-                    return .monospacedSystemFont(ofSize: size.zoomed, weight: system)
+                guard let mono = NSFont(name: jetBrains, size: size) else {
+                    return .monospacedSystemFont(ofSize: size, weight: system)
                 }
-                if weight == .medium { return NSFont(name: "JetBrainsMono-Medium", size: size.zoomed) ?? mono }
+                if weight == .medium { return NSFont(name: "JetBrainsMono-Medium", size: size) ?? mono }
                 return weight == .semibold || weight == .bold
                     ? NSFontManager.shared.convert(mono, toHaveTrait: .boldFontMask) : mono
             }
-            return hasInter
-                ? NSFont(name: inter(weight), size: size.zoomed)!
-                : .systemFont(ofSize: size.zoomed, weight: system)
+            let family = Choice.shared.englishFont
+            if family == inter, hasFonts, let font = NSFont(name: interName(weight), size: size) { return font }
+            if family != inter, family != Self.system, let font = installed(family, size, weight) { return font }
+            return .systemFont(ofSize: size, weight: system)
+        }
+
+        /// The family's face nearest to the weight. nil if it was removed from the Mac.
+        private static func installed(_ family: String, _ size: CGFloat, _ weight: Font.Weight) -> NSFont? {
+            // `NSFontManager`'s scale, where 5 is regular.
+            let level = weight == .medium ? 6 : weight == .semibold ? 8 : weight == .bold ? 9 : 5
+            return NSFontManager.shared.font(withFamily: family, traits: [], weight: level, size: size)
+        }
+
+        /// The chosen Persian font at another font's size and weight, nil for the Mac's own.
+        static func persian(matching font: NSFont) -> NSFont? {
+            _ = hasFonts
+            let family = Choice.shared.persianFont
+            if family == system { return nil }
+            let level = NSFontManager.shared.weight(of: font)
+            let weight: Font.Weight = level >= 9 ? .bold : level >= 7 ? .semibold : level == 6 ? .medium : .regular
+            // Dorost has one weight, so heavier text is Vazirmatn, as is all of it if a font is gone.
+            if family != vazirmatn, family != dorost, let chosen = installed(family, font.pointSize, weight) { return chosen }
+            if family == dorost, level < 7, let chosen = NSFont(name: "DorostUnderline-Regular", size: font.pointSize) { return chosen }
+            let face = weight == .bold ? "Bold" : weight == .semibold ? "SemiBold" : weight == .medium ? "Medium" : "Regular"
+            return NSFont(name: "Vazirmatn-\(face)", size: font.pointSize)
+        }
+
+        /// For text that is not given a font per run: the Persian one is tried first for its letters.
+        private static func withPersian(_ font: NSFont) -> NSFont {
+            guard let persian = persian(matching: font) else { return font }
+            let descriptor = font.fontDescriptor.addingAttributes([.cascadeList: [persian.fontDescriptor]])
+            return NSFont(descriptor: descriptor, size: font.pointSize) ?? font
         }
 
         /// JetBrains Mono, for a text view.
@@ -220,7 +269,7 @@ enum Theme {
                 : .system(size: size.zoomed, design: .monospaced)
         }
 
-        fileprivate static func inter(_ weight: Font.Weight) -> String {
+        private static func interName(_ weight: Font.Weight) -> String {
             switch weight {
             case .medium: "Inter-Medium"
             case .semibold: "Inter-SemiBold"
@@ -233,8 +282,8 @@ enum Theme {
         private static let jetBrains = "JetBrainsMono-Regular"
         private static let hasJetBrains = NSFont(name: jetBrains, size: 12) != nil
 
-        /// Inter comes with the app. Without it, the system's font is used.
-        static let hasInter: Bool = {
+        /// Inter, Dorost and Vazirmatn come with the app. Without Inter, the system's font is used.
+        static let hasFonts: Bool = {
             var folder = Bundle.main.resourceURL?.appending(path: "Fonts")
             #if DEBUG
                 // `swift run` has no app bundle.
@@ -253,7 +302,7 @@ enum Theme {
                 CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil)
             }
             return [Font.Weight.regular, .medium, .semibold, .bold].allSatisfy {
-                NSFont(name: inter($0), size: 12) != nil
+                NSFont(name: interName($0), size: 12) != nil
             }
         }()
     }
@@ -261,9 +310,7 @@ enum Theme {
     /// A symbol, or text with a size of its own.
     static func font(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         if isTerminal { return Typeface.mono(size).weight(weight) }
-        return Typeface.hasInter
-            ? .custom(Typeface.inter(weight), fixedSize: size.zoomed)
-            : .system(size: size.zoomed, weight: weight)
+        return Font(Typeface.text(size, weight) as CTFont)
     }
 
     enum Motion {
