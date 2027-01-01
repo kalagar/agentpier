@@ -189,10 +189,7 @@ struct PromptEditor: NSViewRepresentable {
         /// Shows a draft, with its links as links.
         func load(_ text: String, into textView: NSTextView) {
             markdown = text
-            let shown = MessageLinks.read(text)
-            let string = NSMutableAttributedString(string: shown.text, attributes: plain(textView.typingAttributes))
-            for link in shown.links { string.addAttributes(MessageLinks.style(BoxLink(link.address)), range: link.range) }
-            textView.textStorage?.setAttributedString(string)
+            textView.textStorage?.setAttributedString(MessageLinks.attributedString(text, attributes: textView.typingAttributes))
         }
 
         /// Without what a link adds.
@@ -344,6 +341,12 @@ private final class GrowingScrollView: NSScrollView {
 }
 
 final class PromptTextView: NSTextView {
+    private static let boxLinkPasteboardType = NSPasteboard.PasteboardType("com.agentpier.box-link")
+    private struct BoxLinkPasteboardItem: Codable {
+        let markdown: String
+        let identifiers: [UUID]
+    }
+
     var onCancel: (() -> Void)?
     var onFocusChange: ((Bool) -> Void)?
     var onMark: (() -> Void)?
@@ -400,6 +403,8 @@ final class PromptTextView: NSTextView {
     /// Files and images, a link onto selected words, or else plain text.
     override func paste(_ sender: Any?) {
         if let onFiles, isEditable, case let found = Attachment.pasted(from: clipboard), !found.isEmpty { return onFiles(found) }
+        if clipboard.availableType(from: [Self.boxLinkPasteboardType]) == Self.boxLinkPasteboardType,
+           readSelection(from: clipboard, type: Self.boxLinkPasteboardType) { return }
         if !makeLink() { pasteAsPlainText(sender) }
     }
 
@@ -451,15 +456,61 @@ final class PromptTextView: NSTextView {
         didChangeText()
     }
 
-    /// A copied link takes its address along.
+    private var selectionHasLinks: Bool {
+        guard let textStorage else { return false }
+        return selectedRanges.contains { !MessageLinks.links(of: textStorage, in: $0.rangeValue).isEmpty }
+    }
+
+    override var writablePasteboardTypes: [NSPasteboard.PasteboardType] {
+        var types = super.writablePasteboardTypes
+        if selectionHasLinks { types.insert(Self.boxLinkPasteboardType, at: 0) }
+        return types
+    }
+
+    override var readablePasteboardTypes: [NSPasteboard.PasteboardType] {
+        [Self.boxLinkPasteboardType] + super.readablePasteboardTypes
+    }
+
+    override var acceptableDragTypes: [NSPasteboard.PasteboardType] {
+        [Self.boxLinkPasteboardType] + super.acceptableDragTypes
+    }
+
+    /// A copied link takes its address along and keeps its box formatting on return.
     override func writeSelection(to pasteboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
         let ranges = selectedRanges.map(\.rangeValue)
+        if type == Self.boxLinkPasteboardType {
+            guard let textStorage else { return false }
+            let links = ranges.flatMap { MessageLinks.links(of: textStorage, in: $0) }
+            guard !links.isEmpty else { return false }
+            let item = BoxLinkPasteboardItem(
+                markdown: ranges.map { MessageLinks.markdown(of: textStorage, in: $0) }.joined(separator: "\n"),
+                identifiers: links.compactMap(\.identifier)
+            )
+            guard links.count == item.identifiers.count, let data = try? JSONEncoder().encode(item) else { return false }
+            return pasteboard.setData(data, forType: type)
+        }
         // A plain text view has only text types, and not always under their new name.
         guard writablePasteboardTypes.contains(type), let textStorage,
               ranges.contains(where: { !MessageLinks.links(of: textStorage, in: $0).isEmpty }) else {
             return super.writeSelection(to: pasteboard, type: type)
         }
         return pasteboard.setString(ranges.map { MessageLinks.markdown(of: textStorage, in: $0) }.joined(separator: "\n"), forType: type)
+    }
+
+    override func readSelection(from pasteboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
+        guard type == Self.boxLinkPasteboardType,
+              let data = pasteboard.data(forType: type),
+              let item = try? JSONDecoder().decode(BoxLinkPasteboardItem.self, from: data),
+              !MessageLinks.read(item.markdown).links.isEmpty else {
+            return super.readSelection(from: pasteboard, type: type)
+        }
+        let text = MessageLinks.attributedString(
+            item.markdown,
+            attributes: typingAttributes,
+            identifiers: item.identifiers
+        )
+        insertText(text, replacementRange: selectedRange())
+        return true
     }
 
     /// Without text on the clipboard, the text view would turn Paste off.

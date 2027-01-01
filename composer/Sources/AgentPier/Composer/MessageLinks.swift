@@ -7,6 +7,7 @@ enum MessageLinks {
         /// In the shown text, in UTF-16.
         var range: NSRange
         var address: String
+        var identifier: UUID? = nil
     }
 
     /// The clipboard's text as the address of a link, or nil where it is not
@@ -209,7 +210,11 @@ enum MessageLinks {
 /// each other stay two, also with one address.
 final class BoxLink: NSObject {
     let address: String
-    init(_ address: String) { self.address = address }
+    let identifier: UUID
+    init(_ address: String, identifier: UUID = UUID()) {
+        self.address = address
+        self.identifier = identifier
+    }
 }
 
 extension NSAttributedString.Key {
@@ -217,6 +222,25 @@ extension NSAttributedString.Key {
 }
 
 extension MessageLinks {
+    /// Shows Markdown links without changing the surrounding text attributes.
+    @MainActor
+    static func attributedString(
+        _ markdown: String,
+        attributes: [NSAttributedString.Key: Any],
+        identifiers: [UUID] = []
+    ) -> NSAttributedString {
+        var plain = attributes
+        for key in [.boxLink, .underlineStyle, .toolTip] as [NSAttributedString.Key] { plain[key] = nil }
+        plain[.foregroundColor] = NSColor(Theme.Palette.textPrimary)
+        let shown = read(markdown)
+        let string = NSMutableAttributedString(string: shown.text, attributes: plain)
+        for (index, link) in shown.links.enumerated() {
+            let identifier = identifiers.count == shown.links.count ? identifiers[index] : nil
+            string.addAttributes(style(BoxLink(link.address, identifier: identifier ?? UUID())), range: link.range)
+        }
+        return string
+    }
+
     /// What a link adds to the text of a box.
     @MainActor
     static func style(_ link: BoxLink) -> [NSAttributedString.Key: Any] {
@@ -229,7 +253,13 @@ extension MessageLinks {
         var links: [Link] = []
         text.enumerateAttribute(.boxLink, in: range) { value, part, _ in
             guard let link = value as? BoxLink else { return }
-            links.append(Link(range: NSRange(location: part.location - range.location, length: part.length), address: link.address))
+            let part = NSRange(location: part.location - range.location, length: part.length)
+            if let last = links.last, last.identifier == link.identifier,
+               last.address == link.address, last.range.upperBound == part.location {
+                links[links.count - 1].range.length += part.length
+            } else {
+                links.append(Link(range: part, address: link.address, identifier: link.identifier))
+            }
         }
         return links
     }

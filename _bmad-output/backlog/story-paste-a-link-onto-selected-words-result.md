@@ -1,10 +1,10 @@
 ---
 title: "Pasting a link onto selected words makes a hyperlink"
 ticket: 26
-status: built
+status: done
 interactive: true
-review: "medium"
-baseline_revision: "d262c05807f2b044e65b30b0d4941d2e2c767fc9"
+review: "medium (story); none (follow-up)"
+baseline_revision: "504fd0876c8f5991360c59a8503b42ba68669ee9"
 ---
 
 # Result
@@ -35,6 +35,7 @@ Paths below are under `composer/Sources/AgentPier/`. Nobody has used the running
 | REQ-13 | `Composer/MessageLinks.swift:50` | Check | Words with brackets, backslashes and backticks come back unchanged |
 | REQ-14 | `Composer/MessageLinks.swift`, `DesignSystem/TextDirection.swift:147` | Check (attribute in box) | Hover in the running app: NOT VERIFIED |
 | REQ-15 | `Composer/PromptEditor.swift:455` | Check | Copy gives `[words](address)`, also for a part |
+| Follow-up: move link in box | `Composer/PromptEditor.swift`, `Composer/MessageLinks.swift` | Check | Cut/paste and internal pasteboard read keep linked words visible and send one Markdown link |
 | INV-5 | no launcher logic changed | `--self-check` | Passed |
 | Unchanged | image paste, other Markdown, terminal tabs | `--self-check`; snapshot | Passed; `**reply**` shows as typed |
 
@@ -54,5 +55,4 @@ Medium, one fresh reviewer. Two defects confirmed and fixed with tests:
 
 Also added: the typing style now updates when a link is made with the words still selected.
 
-Open: cut and paste (or drag) of a link inside a box leaves `[words](address)` as text until the box reloads.
-No requirement covers it.
+Follow-up: a private pasteboard item now carries both Markdown and link identity. Cut/paste and internal drag restore the link attributes immediately.

@@ -138,6 +138,24 @@ extension SessionHistory {
         precondition(copied("all the new guide!") == "all [the new guide](https://b.dev/?q=(1)#x)!")
         precondition(copied("new") == "[new](https://b.dev/?q=(1)#x)" && copied("now") == "now")
 
+        // Cutting and pasting a link, and internal dragging, use a rich private
+        // pasteboard type so that the Markdown is not left as visible text.
+        func moveLink(_ insert: () -> Void) {
+            select("new")
+            clipboard.clearContents()
+            precondition(field.writeSelection(to: clipboard, types: field.writablePasteboardTypes))
+            field.insertText("", replacementRange: field.selectedRange())
+            settle()
+            insert()
+            settle()
+            precondition(field.string == "read all the new guide! now" && draft.text == "read all [the new guide](https://b.dev/?q=(1)#x)! now",
+                         field.string + " / " + draft.text)
+            let moved = (field.string as NSString).range(of: "new")
+            precondition(field.textStorage!.attribute(.boxLink, at: moved.location, effectiveRange: nil) != nil)
+        }
+        moveLink { field.paste(nil) }
+        moveLink { precondition(field.readSelection(from: clipboard)) }
+
         // A new box shows the draft's link as a link, and keeps it.
         show()
         precondition(field.string == "read all the new guide! now", field.string)
