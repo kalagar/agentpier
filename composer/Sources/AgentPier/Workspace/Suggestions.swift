@@ -20,6 +20,8 @@ struct Suggestion: Identifiable, Equatable {
 final class SuggestionUpdates {
     static let shared = SuggestionUpdates()
     var count = 0
+    /// Every listed `$skill` and `/command`, which messages show as mentions.
+    var words: Set<String> = []
 }
 
 @MainActor
@@ -84,6 +86,8 @@ enum SuggestionCatalog {
             }
             failures.remove(key)
             cache[key] = (found, Date())
+            let words = SuggestionUpdates.shared.words.union(found.map(\.name))
+            if words != SuggestionUpdates.shared.words { SuggestionUpdates.shared.words = words }
             if force { SuggestionUpdates.shared.count += 1 }
             return found
         }

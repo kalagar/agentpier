@@ -97,6 +97,11 @@ struct ChatView: View {
             }
             .defaultScrollAnchor(.bottom)
             .defaultScrollAnchor(.top, for: .alignment) // A short chat starts at the top.
+            // Claude's list is read for the menu anyway; Codex's is needed for sent `$skill`s.
+            .task(id: agent.provider == .codex && chat.items.contains { $0.kind == .user && $0.text.contains("$") }) {
+                guard agent.provider == .codex, chat.items.contains(where: { $0.kind == .user && $0.text.contains("$") }) else { return }
+                _ = await SuggestionCatalog.load(agent: agent, directory: directory, inLauncher: false)
+            }
             .scrollPosition($position)
             .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { old, new in
                 place.scroll = new

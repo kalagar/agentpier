@@ -40,6 +40,8 @@ struct PromptEditor: NSViewRepresentable {
     var takesFocus = true
     /// Read when the view is made, so a theme switch updates the text view.
     var style = Theme.Choice.shared.typeKey
+    /// Read when the view is made, so a newly listed skill is marked.
+    var mentions = SuggestionUpdates.shared.words
 
     private var font: NSFont { chat == nil ? Theme.Typeface.prompt : Theme.Typeface.message }
     private var lineSpacing: CGFloat { chat == nil ? 3 * scale : 0 }
@@ -48,6 +50,7 @@ struct PromptEditor: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSScrollView {
         let textView = PromptTextView()
+        textView.textContainer?.replaceLayoutManager(ReadingLayoutManager())
         textView.delegate = context.coordinator
         textView.isRichText = false
         textView.allowsUndo = true
@@ -130,6 +133,7 @@ struct PromptEditor: NSViewRepresentable {
             context.coordinator.recalculateHeight()
         }
         textView.insertionPointColor = accent
+        if context.coordinator.mentions != mentions { context.coordinator.recalculateHeight() }
         if context.coordinator.lastFocusToken != focusToken {
             context.coordinator.lastFocusToken = focusToken
             DispatchQueue.main.async {
@@ -160,6 +164,7 @@ struct PromptEditor: NSViewRepresentable {
         var lastFocusToken: Int
         private(set) var scale: CGFloat = 0
         private(set) var style = ""
+        private(set) var mentions: Set<String> = []
         /// Of a running chat. Other text views share the window's.
         let undoManager = UndoManager()
         /// What the box shows, as `text` holds it.
@@ -195,7 +200,7 @@ struct PromptEditor: NSViewRepresentable {
         /// Without what a link adds.
         private func plain(_ attributes: [NSAttributedString.Key: Any]) -> [NSAttributedString.Key: Any] {
             var attributes = attributes
-            for key in [.boxLink, .underlineStyle, .toolTip] as [NSAttributedString.Key] { attributes[key] = nil }
+            for key in [.boxLink, .underlineStyle, .toolTip, .mention, .kern] as [NSAttributedString.Key] { attributes[key] = nil }
             attributes[.foregroundColor] = NSColor(Theme.Palette.textPrimary)
             return attributes
         }
@@ -264,6 +269,8 @@ struct PromptEditor: NSViewRepresentable {
             // Every change of the text comes through here.
             if !textView.hasMarkedText(), let storage = textView.textStorage {
                 TextDirection.apply(to: storage)
+                Mentions.apply(to: storage)
+                mentions = parent.mentions
                 // An empty box does not keep the direction of the text that was in it.
                 if storage.length == 0, let style = textView.defaultParagraphStyle { textView.typingAttributes[.paragraphStyle] = style }
             }

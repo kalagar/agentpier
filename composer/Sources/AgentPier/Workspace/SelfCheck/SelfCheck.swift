@@ -164,6 +164,7 @@ extension SessionHistory {
             checkProviders()
             checkRecall()
             checkLinks()
+            checkSkillMentions()
             checkAttachments()
             checkMentions()
             checkMarkdownViews()

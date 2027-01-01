@@ -107,8 +107,8 @@ struct DirectedText: View {
 
     var body: some View {
         let read = links ? MessageLinks.read(text) : (text: text, links: [])
-        if !read.links.isEmpty || text.hasRightToLeft {
-            DirectedTextView(text: read.text, links: read.links, font: font, color: NSColor(color), code: code, hugs: hugs)
+        if !read.links.isEmpty || text.hasRightToLeft || links && !Mentions.ranges(in: read.text).isEmpty {
+            DirectedTextView(text: read.text, links: read.links, font: font, color: NSColor(color), code: code, hugs: hugs, mentions: links)
                 .alignmentGuide(.firstTextBaseline) { _ in font.ascender }
         } else {
             shown ?? Text(verbatim: text)
@@ -121,7 +121,7 @@ private struct DirectedTextView: NSViewRepresentable {
     let links: [MessageLinks.Link]
     let font: NSFont
     let color: NSColor
-    let code, hugs: Bool
+    let code, hugs, mentions: Bool
 
     final class Coordinator {
         /// Not the text view's copy, where the system puts other fonts for Persian.
@@ -147,6 +147,7 @@ private struct DirectedTextView: NSViewRepresentable {
             string.addAttributes([.link: url, .toolTip: link.address], range: link.range)
         }
         if !code { TextDirection.apply(to: string) }
+        if mentions { Mentions.apply(to: string) }
         guard context.coordinator.shown != string else { return }
         context.coordinator.shown = string
         view.textStorage?.setAttributedString(string)

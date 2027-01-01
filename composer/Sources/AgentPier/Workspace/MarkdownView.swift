@@ -172,7 +172,7 @@ final class ReadingTextView: NSTextView, NSTextViewDelegate {
     }
 }
 
-private final class ReadingLayoutManager: NSLayoutManager {
+final class ReadingLayoutManager: NSLayoutManager {
     override func drawBackground(forGlyphRange glyphs: NSRange, at origin: NSPoint) {
         if let textStorage, let container = textContainers.first {
             let characters = characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
@@ -183,6 +183,17 @@ private final class ReadingLayoutManager: NSLayoutManager {
                     let chip = NSRect(x: rect.minX - padding, y: baseline - 14.zoomed, width: rect.width + 2 * padding, height: 20.zoomed)
                     color.setFill()
                     NSBezierPath(roundedRect: chip.offsetBy(dx: origin.x, dy: origin.y), xRadius: Theme.Radius.key, yRadius: Theme.Radius.key).fill()
+                }
+            }
+            textStorage.enumerateAttribute(.mention, in: characters) { value, range, _ in
+                guard value != nil, let icon = Self.mentionIcon() else { return }
+                // On the sign, which is not drawn.
+                let sign = NSRange(location: range.location, length: 1)
+                let kern = textStorage.attribute(.kern, at: sign.location, effectiveRange: nil) as? CGFloat ?? 0
+                eachLine(of: glyphRange(forCharacterRange: sign, actualCharacterRange: nil), in: container) { rect, baseline in
+                    let middle = NSPoint(x: rect.minX + (rect.width + kern) / 2 - 1 + origin.x, y: baseline - 5.zoomed + origin.y)
+                    icon.draw(in: NSRect(x: middle.x - icon.size.width / 2, y: middle.y - icon.size.height / 2, width: icon.size.width, height: icon.size.height),
+                              from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
                 }
             }
             textStorage.enumerateAttribute(.step, in: characters) { value, range, _ in
@@ -217,6 +228,12 @@ private final class ReadingLayoutManager: NSLayoutManager {
 
     private func isRightToLeft(_ character: Int) -> Bool {
         (textStorage?.attribute(.paragraphStyle, at: character, effectiveRange: nil) as? NSParagraphStyle)?.baseWritingDirection == .rightToLeft
+    }
+
+    private static func mentionIcon() -> NSImage? {
+        NSImage(systemSymbolName: "cube", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 12.zoomed, weight: .medium)
+                .applying(.init(paletteColors: [NSColor(Palette.codeKeyword)])))
     }
 
     private static func icon(_ done: Bool) -> NSImage? {
