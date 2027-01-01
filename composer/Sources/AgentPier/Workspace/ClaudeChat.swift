@@ -171,14 +171,14 @@ final class ClaudeChat: AgentChat, McpLine {
     @ObservationIgnored private var outputClosed = false
 
     init(agent: AgentID, directory: String, arguments: [String], permission: PermissionMode = .manual,
-         prompt: Draft, tab: UUID, resuming id: String? = nil) throws {
+         prompt: Draft, tab: UUID, resuming id: String? = nil, forking fork: ForkPoint? = nil) throws {
         // Before a process starts, so that the message stays where it was typed.
         if let hint = Self.unsendable(prompt.text, agent: agent, directory: directory) { throw Refused(errorDescription: hint) }
         self.agent = agent
         self.directory = directory
         self.permission = permission
         sessionID = id
-        resuming = id != nil
+        resuming = id != nil || fork != nil
         let binary = ExecutableLocator.find("claude") ?? "claude"
         let command = agent.executablePrefix.dropLast() + [SessionLauncher.quote(binary)]
         let flags = ["-p", "--input-format", "stream-json", "--output-format", "stream-json",
@@ -186,7 +186,10 @@ final class ClaudeChat: AgentChat, McpLine {
                      "--permission-prompts", "host", "--permission-prompt-tool", "stdio",
                      // The last one turns nothing on. Without it, Claude refuses a later change to Bypass permissions.
                      "--permission-mode", permission.rawValue, "--allow-dangerously-skip-permissions"]
-        let words = command + (flags + (id.map { ["--resume", $0] } ?? []) + arguments).map(SessionLauncher.quote)
+        // The copy gets its own id, which Claude reports when it starts.
+        let conversation = fork.map { ["--resume", $0.source, "--fork-session", "--resume-session-at", $0.at] }
+            ?? id.map { ["--resume", $0] } ?? []
+        let words = command + (flags + conversation + arguments).map(SessionLauncher.quote)
 
         // A login shell, so hooks and tools see the same PATH as in a terminal.
         process.executableURL = URL(fileURLWithPath: "/bin/zsh")

@@ -116,7 +116,8 @@ final class Session: Identifiable {
                  conversation: chat.resumableID, stopped: chat.savedStop,
                  side: savedSideTabs.isEmpty ? nil : savedSideTabs, sideFront: frontSideTab,
                  pinned: pinned ? true : nil,
-                 folder: folder == project.path ? nil : folder)
+                 folder: folder == project.path ? nil : folder,
+                 fork: chat.resumableID == nil ? chat.fork : nil)
     }
 
     /// A tab whose conversation exists already.
@@ -658,6 +659,19 @@ final class DeferredChat: AgentChat {
 
     private func followTurns() {
         snapshots.follow(conversation: { [weak self] in self?.sessionID }) { [weak self] in self?.inner?.turn.busy ?? false }
+    }
+
+    /// Where a fork starts. Its messages show before the agent has made its copy.
+    @ObservationIgnored private(set) var fork: ForkPoint?
+
+    /// A fork of another conversation. `make` must fork `fork.source`.
+    convenience init(forking fork: ForkPoint, agent: AgentID, project: Project, unavailable: String? = nil,
+                     permission: PermissionMode? = nil, make: @escaping (Draft) throws -> any AgentChat) {
+        self.init(project: project, unavailable: unavailable, make: make)
+        self.fork = fork
+        nextPermission = permission
+        name = "Loading…"
+        loading = true
     }
 
     /// A session from before a restart. `make` must resume `id`.

@@ -17,13 +17,14 @@ enum SessionHistory {
     /// The name of an image whose own name is not saved.
     static let image = "Image"
 
-    static func load(id: String, agent: AgentID, directory: String = NSHomeDirectory()) async -> Loaded {
+    static func load(id: String, agent: AgentID, directory: String = NSHomeDirectory(),
+                     upTo: String? = nil) async -> Loaded {
         guard agent.isKnown else { return Loaded(unreadable: true) }
         let codex = ExecutableLocator.find("codex")
         return await Task.detached(priority: .userInitiated) {
             var loaded = switch agent.provider {
-            case .claude: claude(id: id, home: agent.claudeConfigDirectory)
-            case .codex: self.codex(id: id, path: codex, environment: agent.processEnvironment)
+            case .claude: claude(id: id, home: agent.claudeConfigDirectory, upTo: upTo)
+            case .codex: self.codex(id: id, path: codex, environment: agent.processEnvironment, upTo: upTo)
             case .copilot, .gemini: acp(agent.provider, id: id, name: agent.label, directory: directory)
             }
             loaded.items.stopTools()
@@ -94,14 +95,14 @@ enum SessionHistory {
 
     // MARK: Codex
 
-    private static func codex(id: String, path: String?, environment: [String: String]) -> Loaded {
+    private static func codex(id: String, path: String?, environment: [String: String], upTo: String?) -> Loaded {
         guard let path else { return Loaded(unreadable: true) }
         do {
             let result = try AppServerSession.run(codexPath: path, environment: environment, timeout: 20) { call in
                 try call("thread/read", ["threadId": id, "includeTurns": true])
             }
             guard let thread = result["thread"] as? [String: Any] else { return Loaded(unreadable: true) }
-            return parseCodex(thread)
+            return parseCodex(thread, upTo: upTo)
         } catch {
             let text = error.localizedDescription
             let missing = isMissing(text)
@@ -120,8 +121,9 @@ enum SessionHistory {
         isGone(error) || ["not loaded", "not found"].contains { error.contains($0) }
     }
 
-    static func parseCodex(_ thread: [String: Any]) -> Loaded {
-        let turns = thread["turns"] as? [[String: Any]] ?? []
+    static func parseCodex(_ thread: [String: Any], upTo: String? = nil) -> Loaded {
+        var turns = thread["turns"] as? [[String: Any]] ?? []
+        if let end = turns.firstIndex(where: { $0["id"] as? String == upTo }) { turns = Array(turns[...end]) }
         let items = turns.flatMap { turn in
             (turn["items"] as? [[String: Any]] ?? []).compactMap {
                 codexItem($0, done: $0["status"] as? String != "inProgress", stopped: turn["status"] as? String == "interrupted")
@@ -211,21 +213,21 @@ enum SessionHistory {
         return files.first { FileManager.default.fileExists(atPath: $0.path) }.map(ClaudeFile.found) ?? .missing
     }
 
-    private static func claude(id: String, home: URL?) -> Loaded {
+    private static func claude(id: String, home: URL?, upTo: String?) -> Loaded {
         guard let home else { return Loaded(missing: true) }
         switch claudeFile(id: id, home: home) {
         case .missing: return Loaded(missing: true)
         case .unreadable: return Loaded(unreadable: true)
         case .found(let file):
             guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return Loaded(unreadable: true) }
-            return parseClaude(data)
+            return parseClaude(data, upTo: upTo)
         }
     }
 
     /// Claude's docs call this format internal, so anything unknown is skipped
     /// and a file with no messages counts as unreadable.
     /// ponytail: reads the file in order; follow `parentUuid` if rewound branches bother you.
-    static func parseClaude(_ data: Data) -> Loaded {
+    static func parseClaude(_ data: Data, upTo: String? = nil) -> Loaded {
         var items: [ChatItem] = []
         var customTitle: String?, aiTitle: String?
         for line in data.split(separator: 0x0A) {
@@ -241,9 +243,63 @@ enum SessionHistory {
                 items += userItems(body)
             default: break
             }
+            if let upTo, entry["uuid"] as? String == upTo { break }
         }
         return Loaded(items: items, name: customTitle ?? aiTitle ?? items.first { $0.kind == .user }?.title,
                       unreadable: items.isEmpty)
+    }
+
+    // MARK: Fork
+
+    /// The user's messages of a saved Claude or Codex conversation. Nil if it cannot be read.
+    static func segments(id: String, agent: AgentID, upTo: String? = nil) async -> [ChatFork.Segment]? {
+        let codex = ExecutableLocator.find("codex")
+        return await Task.detached(priority: .userInitiated) { () -> [ChatFork.Segment]? in
+            switch agent.provider {
+            case .claude:
+                guard let home = agent.claudeConfigDirectory, case .found(let file) = claudeFile(id: id, home: home),
+                      let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return nil }
+                return claudeSegments(data, upTo: upTo)
+            case .codex:
+                guard let codex, let result = try? AppServerSession.run(codexPath: codex, environment: agent.processEnvironment, timeout: 20, { call in
+                    try call("thread/read", ["threadId": id, "includeTurns": true])
+                }), let thread = result["thread"] as? [String: Any] else { return nil }
+                return codexSegments(thread, upTo: upTo)
+            case .copilot, .gemini:
+                return nil
+            }
+        }.value
+    }
+
+    static func claudeSegments(_ data: Data, upTo: String? = nil) -> [ChatFork.Segment] {
+        var segments: [ChatFork.Segment] = []
+        for line in data.split(separator: 0x0A) {
+            guard let entry = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { continue }
+            let id = entry["uuid"] as? String
+            if !isHidden(entry) {
+                switch entry["type"] as? String {
+                case "user": segments += userItems(entry["message"] as? [String: Any]).map { ChatFork.Segment(text: $0.text) }
+                case "assistant" where !segments.isEmpty: segments[segments.count - 1].anchor = id
+                default: break
+                }
+            }
+            if let upTo, id == upTo { break }
+        }
+        return segments
+    }
+
+    static func codexSegments(_ thread: [String: Any], upTo: String? = nil) -> [ChatFork.Segment] {
+        var segments: [ChatFork.Segment] = []
+        for turn in thread["turns"] as? [[String: Any]] ?? [] {
+            let id = turn["id"] as? String
+            // A turn that runs cannot be forked through.
+            let anchor = turn["status"] as? String == "inProgress" ? nil : id
+            for item in turn["items"] as? [[String: Any]] ?? [] where item["type"] as? String == "userMessage" {
+                if let shown = codexItem(item, done: true) { segments.append(.init(text: shown.text, anchor: anchor)) }
+            }
+            if let upTo, id == upTo { break }
+        }
+        return segments
     }
 
     /// Subagents, and what Claude Code wrote for the model only.

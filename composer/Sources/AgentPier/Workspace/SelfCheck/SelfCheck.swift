@@ -80,6 +80,19 @@ extension SessionHistory {
         precondition(claude.name == "Bug fix" && !claude.unreadable)
         precondition(parseClaude(Data("{\"type\":\"new\"}\n".utf8)).unreadable)
 
+        // A fork is cut after the answer, or before the own message.
+        let turns = Data("""
+        {"type":"user","uuid":"u1","message":{"content":"go"}}
+        {"type":"assistant","uuid":"a1","message":{"content":[{"type":"text","text":"one"}]}}
+        {"type":"user","uuid":"u2","message":{"content":"go"}}
+        {"type":"assistant","uuid":"a2","message":{"content":[{"type":"text","text":"two"}]}}
+        """.utf8)
+        let segments = claudeSegments(turns), rows = parseClaude(turns).items
+        func cut(_ row: Int) -> ChatFork.Cut? { ChatFork.pick(rows, rows[row].id).flatMap { ChatFork.cut(segments, $0) } }
+        precondition([cut(0), cut(1), cut(2), cut(3)] == [.start, .after("a1"), .after("a1"), .after("a2")])
+        precondition(claudeSegments(turns, upTo: "a1") == [.init(text: "go", anchor: "a1")])
+        precondition(parseClaude(turns, upTo: "a1").items.map(\.text) == ["go", "one"])
+
         let codex = parseCodex([
             "preview": "Add tests",
             "turns": [

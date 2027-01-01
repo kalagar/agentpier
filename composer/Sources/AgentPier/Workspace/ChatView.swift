@@ -24,6 +24,8 @@ struct ChatView: View {
     var onMcp: () -> Void = {}
     var onTasks: () -> Void = {}
     var onSignIn: () -> Void = {}
+    /// Opens a new chat that continues from a message.
+    var onFork: (ChatItem) -> Void = { _ in }
     /// A prompt from the chat beside this one.
     var incoming: IncomingPrompt?
     var onIncoming: (_ start: Bool) -> Void = { _ in }
@@ -277,10 +279,12 @@ struct ChatView: View {
                     ForEach(Array(item.attachments.enumerated()), id: \.offset) { _, name in AttachmentChip(label: name) }
                 }
             }
+                .messageActions(item, copy: copy, fork: onFork)
                 // 24 points between a message and its answer.
                 .padding(.vertical, Theme.Space.xs)
         case .assistant:
             MarkdownText(text: item.text)
+                .messageActions(item, copy: copy, fork: onFork)
         case .tool where item.activity != nil:
             ActivityView(row: row, folder: directory)
         case .tool:
@@ -315,6 +319,12 @@ struct ChatView: View {
                 Button("New Chat", action: onNewChat).buttonStyle(AccountButtonStyle(agent: agent))
             }
         }
+    }
+
+    private func copy(_ item: ChatItem) {
+        guard let text = ChatMarkdown.text(of: item) else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
     }
 
     private var empty: Bool { draft.isEmpty && attachments.isEmpty }
@@ -554,6 +564,51 @@ struct PromptMark: View {
     var body: some View {
         Text("❯").font(Font(Theme.Typeface.prompt)).foregroundStyle(Palette.success)
             .accessibilityHidden(true)
+    }
+}
+
+private extension View {
+    /// Copy as Markdown and Fork, on hover and in the context menu.
+    func messageActions(_ item: ChatItem, copy: @escaping (ChatItem) -> Void, fork: @escaping (ChatItem) -> Void) -> some View {
+        modifier(MessageActions(item: item, copy: { copy(item) }, fork: { fork(item) }))
+    }
+}
+
+private struct MessageActions: ViewModifier {
+    let item: ChatItem
+    let copy: () -> Void
+    let fork: () -> Void
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .topTrailing) {
+                if hovering {
+                    HStack(spacing: Theme.Space.xxs) {
+                        button("doc.on.doc", "Copy as Markdown", copy)
+                        button("arrow.triangle.branch", "Fork into New Chat", fork)
+                    }
+                    .padding(Theme.Space.xxs)
+                    .background(Palette.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.popover))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.Radius.popover).strokeBorder(Palette.border))
+                    .offset(y: -12.zoomed)
+                }
+            }
+            .onHover { hovering = $0 }
+            .contextMenu {
+                Button("Copy as Markdown", action: copy)
+                Button("Fork into New Chat", action: fork)
+            }
+    }
+
+    private func button(_ icon: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).font(Theme.font(12)).padding(4.zoomed)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Palette.textSecondary)
+        .help(label)
+        .accessibilityLabel(label)
     }
 }
 

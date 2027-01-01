@@ -12,6 +12,7 @@ struct WorkspaceView: View {
     let onClose: (Session) -> Void
     let onCloseSide: (SideTab, Session) -> Void
     let onNewChat: (Session) -> Void
+    var onFork: (Session, ChatItem) -> Void = { _, _ in }
     let onOpenPast: (PastConversation, Project) -> Void
     /// With a project: only its past conversations.
     let onSearch: (Project?) -> Void
@@ -475,6 +476,7 @@ private struct SessionPage: View {
                      recalled: session.recalled != nil, onArrow: session.recall, onAttach: session.attach,
                      onNewChat: { workspace.onNewChat(session) }, onUsage: { workspace.onUsage(session.agent) },
                      onMcp: workspace.onMcp, onTasks: workspace.onTasks, onSignIn: { workspace.onSignIn(session.agent) },
+                     onFork: { workspace.onFork(session, $0) },
                      incoming: session.incoming, onIncoming: { workspace.onIncoming(session, $0) })
         }
     }

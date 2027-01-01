@@ -59,6 +59,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             onClose: { [weak self] in self?.close($0) },
             onCloseSide: { [weak self] in self?.close($0, beside: $1) },
             onNewChat: { [weak self] in self?.newChat(from: $0) },
+            onFork: { [weak self] in self?.fork($0, from: $1) },
             onOpenPast: { [weak self] in self?.open($0, in: $1) },
             onSearch: { [weak self] in self?.showSearch(in: $0) },
             onSettings: { [weak self] in self?.showSettings() },
@@ -614,6 +615,58 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         store.add(session)
     }
 
+    /// A new chat with the same choices, in front, that continues from a message.
+    /// An own message is cut off and goes back to the message box.
+    func fork(_ old: Session, from item: ChatItem) {
+        let text = item.kind == .user ? item.text : ""
+        let chat = old.chat
+        let source = chat.resumableID ?? chat.fork?.source
+        guard let source, old.agent.provider == .claude || old.agent.provider == .codex else {
+            return forkAsText(old, from: item)
+        }
+        let upTo = chat.resumableID == nil ? chat.fork?.at : nil
+        guard let pick = ChatFork.pick(chat.items, item.id) else { return chat.explain(Self.noFork) }
+        Task { [weak self] in
+            let segments = await SessionHistory.segments(id: source, agent: old.agent, upTo: upTo)
+            guard let self, store.sessions.contains(where: { $0 === old }) else { return }
+            switch segments.flatMap({ ChatFork.cut($0, pick) }) {
+            case nil:
+                chat.explain(Self.noFork)
+            case .start:
+                forkUnstarted(old, prompt: text)
+            case .after(let at):
+                let saved = old.saved
+                let tab = SavedTab(id: UUID(), project: old.project.path, agent: old.agent, model: saved.model, effort: saved.effort,
+                                   permission: saved.permission, folder: saved.folder, fork: ForkPoint(source: source, at: at))
+                let new = session(for: tab, in: old.project, text: text)
+                store.add(new)
+                loadConversation(of: new)
+            }
+        }
+    }
+
+    private static let noFork = "This message cannot be forked from: the saved conversation does not have it."
+
+    private func forkUnstarted(_ old: Session, prompt: String) {
+        let choice = LaunchPreference(model: old.saved.model, effort: old.saved.effort)
+        let session = unstartedSession(agent: old.agent, in: old.project,
+                                       folder: old.folder != old.project.path && old.place.exists ? old.folder : nil)
+        let level = old.chat.permission.flatMap { $0 == .unknown ? nil : $0 }
+        session.setup?.restore(choice, permission: level, prompt: prompt, attachments: [])
+        store.add(session)
+    }
+
+    /// Where the agent cannot fork, or has saved nothing yet: the conversation as
+    /// the unsent first message of a new chat.
+    private func forkAsText(_ old: Session, from item: ChatItem) {
+        let own = item.kind == .user
+        var items = old.chat.items
+        if own, let index = items.firstIndex(where: { $0.id == item.id }) { items = Array(items[..<index]) }
+        let said = ChatMarkdown.transcript(items, through: own ? items.last?.id : item.id, agent: old.agent.provider.name)
+        let prompt = said.isEmpty ? "" : ChatMarkdown.forkPrompt(transcript: said)
+        forkUnstarted(old, prompt: prompt + (own ? item.text : ""))
+    }
+
     /// A new chat of `agent` in the folder of the chat it goes beside.
     func newChat(_ agent: AgentID, beside other: Session) -> Session {
         let session = unstartedSession(agent: agent, in: other.project,
@@ -787,19 +840,20 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
 
     private static func startChat(_ agent: AgentID, _ project: Project, _ preference: LaunchPreference,
                                   _ permission: PermissionMode?,
-                                  _ prompt: Draft, tab: UUID, resuming id: String? = nil) throws -> any AgentChat {
+                                  _ prompt: Draft, tab: UUID, resuming id: String? = nil,
+                                  forking fork: ForkPoint? = nil) throws -> any AgentChat {
         if agent.provider.speaksACP {
             return ACPChat(kind: agent.provider, directory: project.path, model: preference.model, effort: preference.effort,
                                permission: permission ?? .manual, prompt: prompt, tab: tab, resuming: id)
         }
         guard agent.provider == .claude else {
             return CodexChat(agent: agent, directory: project.path, model: preference.model, effort: preference.effort,
-                             permission: permission ?? .account, prompt: prompt, tab: tab, resuming: id)
+                             permission: permission ?? .account, prompt: prompt, tab: tab, resuming: id, forking: fork)
         }
         let arguments = Providers.provider(for: agent.provider)
             .launchArguments(model: preference.model, effort: preference.effort)
         return try ClaudeChat(agent: agent, directory: project.path, arguments: arguments, permission: permission ?? .manual,
-                          prompt: prompt, tab: tab, resuming: id)
+                          prompt: prompt, tab: tab, resuming: id, forking: fork)
     }
 
     /// A saved or closed tab, with fresh shells beside it. No agent starts until
@@ -819,7 +873,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         guard let agent = tab.agent else { return unstartedSession(id: tab.id, in: project) }
         let place = tab.folder.map { Project(path: $0, lastOpened: nil, isFavorite: false) } ?? project
         let preference = LaunchPreference(model: tab.model, effort: tab.effort)
-        guard let conversation = tab.conversation else {
+        let fork = tab.conversation == nil ? tab.fork : nil
+        guard tab.conversation != nil || fork != nil else {
             let session = unstartedSession(id: tab.id, agent: agent, in: project, folder: tab.folder)
             session.setup?.restore(preference, permission: PermissionMode(saved: tab.permission, for: agent.provider), prompt: text, attachments: attachments, skills: skills)
             return session
@@ -835,12 +890,19 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         let permission: PermissionMode? = !agent.isConfigured ? nil
             : PermissionMode(saved: tab.permission, for: agent.provider) ?? unsaved
         weak var restored: DeferredChat?
-        let chat = DeferredChat(restoring: conversation, agent: agent, project: place,
-                                stopped: tab.stopped, unavailable: unavailable, permission: permission) { prompt in
+        let conversation = tab.conversation
+        let make: (Draft) throws -> any AgentChat = { prompt in
             if agent.provider.speaksACP, !prompt.attachments.isEmpty || !prompt.skills.isEmpty {
                 throw SetupError(message: "\(agent.provider.name) chats support text messages.")
             }
-            return try Self.startChat(agent, place, preference, restored?.permission, prompt, tab: tab.id, resuming: conversation)
+            return try Self.startChat(agent, place, preference, restored?.permission, prompt, tab: tab.id,
+                                      resuming: conversation, forking: fork)
+        }
+        let chat = if let fork {
+            DeferredChat(forking: fork, agent: agent, project: place, unavailable: unavailable, permission: permission, make: make)
+        } else {
+            DeferredChat(restoring: conversation!, agent: agent, project: place,
+                         stopped: tab.stopped, unavailable: unavailable, permission: permission, make: make)
         }
         restored = chat
         chat.inWorktree = tab.folder != nil
@@ -857,13 +919,14 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     private func loadConversation(of session: Session) -> Task<Void, Never> {
         Task {
             let chat = session.chat
-            guard let id = chat.resumableID else { return }
+            let fork = chat.resumableID == nil ? chat.fork : nil
+            guard let id = chat.resumableID ?? fork?.source else { return }
             if chat.permission == .account {
                 Task { [weak chat] in
                     if let mode = await PermissionMode.askCodex(session.agent, in: session.folder) { chat?.accountPermission(mode) }
                 }
             }
-            let loaded = await SessionHistory.load(id: id, agent: session.agent, directory: session.folder)
+            let loaded = await SessionHistory.load(id: id, agent: session.agent, directory: session.folder, upTo: fork?.at)
             chat.restored(loaded)
             if loaded.missing { past.refresh(session.project) } // It may still be listed.
         }

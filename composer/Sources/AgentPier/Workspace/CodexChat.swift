@@ -121,6 +121,7 @@ final class CodexChat: AgentChat, McpLine {
     /// For the next message. The connection has the level that counts now.
     private(set) var permission: PermissionMode?
     private var threadID: String?
+    @ObservationIgnored private let fork: ForkPoint?
     var sessionID: String? { threadID }
 
     /// A message that Codex has not confirmed as part of the conversation.
@@ -164,9 +165,10 @@ final class CodexChat: AgentChat, McpLine {
     @ObservationIgnored private var saved: Bool
 
     init(agent: AgentID, directory: String, model: String?, effort: String?, permission: PermissionMode = .account,
-         prompt: Draft, tab: UUID, resuming id: String? = nil) {
+         prompt: Draft, tab: UUID, resuming id: String? = nil, forking fork: ForkPoint? = nil) {
         self.permission = permission
         threadID = id
+        self.fork = fork
         saved = id != nil
         self.agent = agent
         self.directory = directory
@@ -567,6 +569,11 @@ final class CodexChat: AgentChat, McpLine {
     /// `config.toml`. The process already runs there.
     private func startThread() {
         connection?.permission = permission
+        // A copy keeps the tools of its source.
+        if let fork {
+            let copy: [String: Any] = ["threadId": fork.source, "lastTurnId": fork.at, "excludeTurns": true]
+            return request(.start, "thread/fork", (permission?.codexStart ?? [:]).merging(copy) { $1 })
+        }
         // The conversation keeps its tools, so a resume does not name them.
         let tools: [[String: Any]] = [["type": "function", "name": OpenChat.tool,
                                        "description": OpenChat.description, "inputSchema": OpenChat.schema]]

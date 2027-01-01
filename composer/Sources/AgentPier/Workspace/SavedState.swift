@@ -101,6 +101,8 @@ struct SavedTab: Codable, Equatable {
     var pinned: Bool?
     /// Where the chat works, if not in the project folder.
     var folder: String?
+    /// A fork that has no conversation of its own yet.
+    var fork: ForkPoint?
 
     var isTerminal: Bool { agent == nil && side == nil }
 }
