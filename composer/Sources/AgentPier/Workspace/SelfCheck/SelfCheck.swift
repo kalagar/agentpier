@@ -138,6 +138,7 @@ extension SessionHistory {
             checkPanelLayout()
             checkProviders()
             checkRecall()
+            checkLinks()
             checkAttachments()
             checkMentions()
             checkMarkdownViews()

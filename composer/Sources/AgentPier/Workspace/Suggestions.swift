@@ -241,7 +241,9 @@ struct SuggestionMenu: View {
     private var wordwise: Bool { agent.provider == .codex && skills != nil && link != nil }
     private var mention: Mention? {
         guard focused, let cursor = link?.cursor else { return nil }
-        return Mention(in: text, cursor: cursor) ?? (wordwise ? Mention(in: text, cursor: cursor, skill: true) : nil)
+        // The cursor counts in the shown text, which hides the addresses of links.
+        let shown = link?.textView?.string ?? text
+        return Mention(in: shown, cursor: cursor) ?? (wordwise ? Mention(in: shown, cursor: cursor, skill: true) : nil)
     }
     /// The `$` word at the cursor.
     private var skillWord: Mention? { mention.flatMap { $0.isSkill ? $0 : nil } }

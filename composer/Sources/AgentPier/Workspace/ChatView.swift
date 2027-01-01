@@ -271,7 +271,7 @@ struct ChatView: View {
         case .user:
             MessageBubble {
                 if !item.text.isEmpty {
-                    DirectedText(text: item.text, font: Theme.Typeface.text(14, Theme.isTerminal ? .bold : .regular), hugs: true).textSelection(.enabled)
+                    DirectedText(text: item.text, font: Theme.Typeface.text(14, Theme.isTerminal ? .bold : .regular), hugs: true, links: true).textSelection(.enabled)
                 }
                 if !item.attachments.isEmpty {
                     ForEach(Array(item.attachments.enumerated()), id: \.offset) { _, name in AttachmentChip(label: name) }

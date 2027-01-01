@@ -102,10 +102,13 @@ struct DirectedText: View {
     var code = false
     /// Takes only the width that it needs, as in a message bubble.
     var hugs = false
+    /// Shows the links of a message of the user as clickable words.
+    var links = false
 
     var body: some View {
-        if text.hasRightToLeft {
-            DirectedTextView(text: text, font: font, color: NSColor(color), code: code, hugs: hugs)
+        let read = links ? MessageLinks.read(text) : (text: text, links: [])
+        if !read.links.isEmpty || text.hasRightToLeft {
+            DirectedTextView(text: read.text, links: read.links, font: font, color: NSColor(color), code: code, hugs: hugs)
                 .alignmentGuide(.firstTextBaseline) { _ in font.ascender }
         } else {
             shown ?? Text(verbatim: text)
@@ -115,6 +118,7 @@ struct DirectedText: View {
 
 private struct DirectedTextView: NSViewRepresentable {
     let text: String
+    let links: [MessageLinks.Link]
     let font: NSFont
     let color: NSColor
     let code, hugs: Bool
@@ -138,6 +142,10 @@ private struct DirectedTextView: NSViewRepresentable {
         style.lineSpacing = 3.zoomed
         if code { style.baseWritingDirection = .leftToRight }
         let string = NSMutableAttributedString(string: text, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: style])
+        for link in links {
+            guard let url = URL(string: link.address) else { continue }
+            string.addAttributes([.link: url, .toolTip: link.address], range: link.range)
+        }
         if !code { TextDirection.apply(to: string) }
         guard context.coordinator.shown != string else { return }
         context.coordinator.shown = string

@@ -36,6 +36,8 @@ struct PromptEditor: NSViewRepresentable {
     var onCancel: () -> Void
     var chat: Chat?
     var files: Files?
+    /// Off where the box gets the keyboard only on request.
+    var takesFocus = true
     /// Read when the view is made, so a theme switch updates the text view.
     var style = Theme.Choice.shared.typeKey
 
@@ -82,9 +84,9 @@ struct PromptEditor: NSViewRepresentable {
         textView.onFocusChange = { focused in
             DispatchQueue.main.async { context.coordinator.parent.isFocused = focused }
         }
-        textView.string = text
-        if chat != nil { textView.moveToEndOfDocument(nil) }
         context.coordinator.applyScale(to: textView)
+        context.coordinator.load(text, into: textView)
+        if chat != nil { textView.moveToEndOfDocument(nil) }
 
         let scroll = chat == nil ? NSScrollView() : GrowingScrollView()
         scroll.drawsBackground = false
@@ -95,7 +97,7 @@ struct PromptEditor: NSViewRepresentable {
         scroll.documentView = textView
         context.coordinator.textView = textView
         // Restored tabs appear hidden, and typing must not end up in one.
-        let hidden = !context.environment.isEnabled
+        let hidden = !context.environment.isEnabled || !takesFocus
         DispatchQueue.main.async {
             if !hidden { textView.window?.makeFirstResponder(textView) }
             context.coordinator.recalculateHeight()
@@ -108,8 +110,8 @@ struct PromptEditor: NSViewRepresentable {
         guard let textView = context.coordinator.textView else { return }
         connectFiles(textView, context.coordinator)
         // An accent in progress is not in `text` yet and must not be reset.
-        if textView.string != text, !textView.hasMarkedText() {
-            textView.string = text
+        if context.coordinator.markdown != text, !textView.hasMarkedText() {
+            context.coordinator.load(text, into: textView)
             if chat != nil {
                 context.coordinator.undoManager.removeAllActions() // They belong to the old text.
                 textView.moveToEndOfDocument(nil)
@@ -151,6 +153,7 @@ struct PromptEditor: NSViewRepresentable {
         textView.updateDragTypeRegistration()
     }
 
+    @MainActor
     final class Coordinator: NSObject, NSTextViewDelegate {
         var parent: PromptEditor
         weak var textView: PromptTextView?
@@ -159,6 +162,8 @@ struct PromptEditor: NSViewRepresentable {
         private(set) var style = ""
         /// Of a running chat. Other text views share the window's.
         let undoManager = UndoManager()
+        /// What the box shows, as `text` holds it.
+        private(set) var markdown = ""
 
         init(_ parent: PromptEditor) {
             self.parent = parent
@@ -176,16 +181,57 @@ struct PromptEditor: NSViewRepresentable {
             textView.typingAttributes = style.merging([.foregroundColor: NSColor(Theme.Palette.textPrimary)]) { $1 }
             guard let storage = textView.textStorage else { return }
             storage.addAttributes(style, range: NSRange(location: 0, length: storage.length))
+            storage.enumerateAttribute(.boxLink, in: NSRange(location: 0, length: storage.length)) { link, range, _ in
+                if let link = link as? BoxLink { storage.addAttributes(MessageLinks.style(link), range: range) }
+            }
+        }
+
+        /// Shows a draft, with its links as links.
+        func load(_ text: String, into textView: NSTextView) {
+            markdown = text
+            let shown = MessageLinks.read(text)
+            let string = NSMutableAttributedString(string: shown.text, attributes: plain(textView.typingAttributes))
+            for link in shown.links { string.addAttributes(MessageLinks.style(BoxLink(link.address)), range: link.range) }
+            textView.textStorage?.setAttributedString(string)
+        }
+
+        /// Without what a link adds.
+        private func plain(_ attributes: [NSAttributedString.Key: Any]) -> [NSAttributedString.Key: Any] {
+            var attributes = attributes
+            for key in [.boxLink, .underlineStyle, .toolTip] as [NSAttributedString.Key] { attributes[key] = nil }
+            attributes[.foregroundColor] = NSColor(Theme.Palette.textPrimary)
+            return attributes
+        }
+
+        /// Typing inside a link, or over a part of one, keeps the link. Typing
+        /// before or after it is plain. A plain text view does not ask about this.
+        private func setTypingLink(in textView: NSTextView) {
+            let range = textView.selectedRange()
+            guard let storage = textView.textStorage, range.upperBound <= storage.length else { return }
+            var attributes = plain(textView.typingAttributes)
+            let first = range.length == 0 ? range.location - 1 : range.location
+            var whole = NSRange()
+            if first >= 0, first < storage.length,
+               let link = storage.attribute(.boxLink, at: first, longestEffectiveRange: &whole,
+                                            in: NSRange(location: 0, length: storage.length)) as? BoxLink,
+               range.length == 0 ? range.location < whole.upperBound : range.upperBound <= whole.upperBound {
+                attributes.merge(MessageLinks.style(link)) { $1 }
+            }
+            textView.typingAttributes = attributes
         }
 
         func textDidChange(_ notification: Notification) {
-            guard let textView else { return }
-            parent.text = textView.string
+            guard let textView, let storage = textView.textStorage else { return }
+            // Making or undoing a link can leave the same words selected.
+            if !textView.hasMarkedText() { setTypingLink(in: textView) }
+            markdown = MessageLinks.markdown(of: storage, in: NSRange(location: 0, length: storage.length))
+            parent.text = markdown
             self.textView?.onMark?()
             recalculateHeight()
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {
+            if let textView = notification.object as? NSTextView, !textView.hasMarkedText() { setTypingLink(in: textView) }
             guard let link = parent.files?.link else { return }
             // Later, because this also happens while SwiftUI updates the view.
             DispatchQueue.main.async { [weak textView] in
@@ -228,14 +274,14 @@ struct PromptEditor: NSViewRepresentable {
             textView.breakUndoCoalescing()
             undoManager.registerUndo(withTarget: self) { [weak textView] coordinator in
                 guard let textView else { return }
-                coordinator.registerUndo(to: textView.string, in: textView)
+                coordinator.registerUndo(to: coordinator.markdown, in: textView)
                 coordinator.replace(with: text, in: textView)
                 coordinator.parent.text = text
             }
         }
 
         private func replace(with text: String, in textView: NSTextView) {
-            textView.string = text
+            load(text, into: textView)
             textView.moveToEndOfDocument(nil)
             recalculateHeight()
         }
@@ -351,10 +397,69 @@ final class PromptTextView: NSTextView {
     /// Changed only by the self-check.
     var clipboard = NSPasteboard.general
 
-    /// Plain text only, or files and images.
+    /// Files and images, a link onto selected words, or else plain text.
     override func paste(_ sender: Any?) {
-        guard let onFiles, isEditable, case let found = Attachment.pasted(from: clipboard), !found.isEmpty else { return pasteAsPlainText(sender) }
-        onFiles(found)
+        if let onFiles, isEditable, case let found = Attachment.pasted(from: clipboard), !found.isEmpty { return onFiles(found) }
+        if !makeLink() { pasteAsPlainText(sender) }
+    }
+
+    private var linkUndo: UndoManager?
+
+    /// Undo crashes on a step whose target is gone.
+    deinit { MainActor.assumeIsolated { linkUndo?.removeAllActions(withTarget: self) } }
+
+    /// With one web address on the clipboard and words of one line selected,
+    /// the words lead there. False where that is not so.
+    func makeLink() -> Bool {
+        guard isEditable, !hasMarkedText(), selectedRanges.count == 1, let textStorage,
+              let address = clipboard.string(forType: .string).flatMap(MessageLinks.address) else { return false }
+        var range = selectedRange()
+        let words = textStorage.mutableString.substring(with: range)
+        guard !words.allSatisfy(\.isWhitespace), !words.contains(where: \.isNewline) else { return false }
+        // Words of a link give that whole link the new address.
+        var whole = NSRange()
+        if textStorage.attribute(.boxLink, at: range.location, longestEffectiveRange: &whole,
+                                 in: NSRange(location: 0, length: textStorage.length)) != nil,
+           range.upperBound <= whole.upperBound { range = whole }
+        let linked = NSMutableAttributedString(attributedString: textStorage.attributedSubstring(from: range))
+        let all = NSRange(location: 0, length: linked.length)
+        // In code the link would reach the agent as text, so the address is pasted as it is.
+        // A trial with an address that no text holds: positions in the written
+        // Markdown differ from those in the box where it has a typed link.
+        let probe = "https://agentpier.invalid/\(UUID().uuidString)"
+        let trial = NSMutableAttributedString(attributedString: textStorage)
+        linked.addAttributes(MessageLinks.style(BoxLink(probe)), range: all)
+        trial.replaceCharacters(in: range, with: linked)
+        let written = MessageLinks.markdown(of: trial, in: NSRange(location: 0, length: trial.length))
+        guard MessageLinks.read(written).links.contains(where: { $0.address == probe }) else { return false }
+        linked.addAttributes(MessageLinks.style(BoxLink(address)), range: all)
+        breakUndoCoalescing()
+        replaceStyle(in: range, with: linked)
+        breakUndoCoalescing()
+        return true
+    }
+
+    /// The same characters with other attributes, as one Undo step.
+    private func replaceStyle(in range: NSRange, with text: NSAttributedString) {
+        guard let textStorage, range.upperBound <= textStorage.length else { return }
+        let old = textStorage.attributedSubstring(from: range)
+        linkUndo = undoManager
+        linkUndo?.registerUndo(withTarget: self) { view in
+            MainActor.assumeIsolated { view.replaceStyle(in: range, with: old) }
+        }
+        textStorage.replaceCharacters(in: range, with: text)
+        didChangeText()
+    }
+
+    /// A copied link takes its address along.
+    override func writeSelection(to pasteboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
+        let ranges = selectedRanges.map(\.rangeValue)
+        // A plain text view has only text types, and not always under their new name.
+        guard writablePasteboardTypes.contains(type), let textStorage,
+              ranges.contains(where: { !MessageLinks.links(of: textStorage, in: $0).isEmpty }) else {
+            return super.writeSelection(to: pasteboard, type: type)
+        }
+        return pasteboard.setString(ranges.map { MessageLinks.markdown(of: textStorage, in: $0) }.joined(separator: "\n"), forType: type)
     }
 
     /// Without text on the clipboard, the text view would turn Paste off.

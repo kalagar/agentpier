@@ -10,8 +10,12 @@ struct SideChatView: View {
     let panel: SidePanel
     var directory: String?
 
-    private enum Part { case box, content }
-    @FocusState private var focus: Part?
+    @FocusState private var contentFocused: Bool
+    @State private var boxFocused = false
+    /// Raised to give the box the keyboard.
+    @State private var boxRequests = 0
+    @State private var height: CGFloat = 0
+    @State private var composing = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -27,20 +31,20 @@ struct SideChatView: View {
             .contentShape(Rectangle())
             .focusable()
             .focusEffectDisabled()
-            .focused($focus, equals: .content)
-            .simultaneousGesture(TapGesture().onEnded { focus = .content })
+            .focused($contentFocused)
+            .simultaneousGesture(TapGesture().onEnded { contentFocused = true })
             if let directory {
                 KeyWarning(agent: agent, directory: directory).padding(.horizontal, 14.zoomed)
             }
             ask
         }
         // So that ⌘W means this tab.
-        .onChange(of: focus) {
-            if focus != nil { panel.focusedContent = tab.id } else if panel.focusedContent == tab.id { panel.focusedContent = nil }
+        .onChange(of: contentFocused || boxFocused) { _, focused in
+            if focused { panel.focusedContent = tab.id } else if panel.focusedContent == tab.id { panel.focusedContent = nil }
         }
         // A step later: the box cannot take it while the panel is still opening.
         .onChange(of: panel.focusRequests, initial: true) {
-            if panel.takesFocus(tab) { DispatchQueue.main.async { focus = .box } }
+            if panel.takesFocus(tab) { DispatchQueue.main.async { boxRequests += 1 } }
         }
         .onDisappear { if panel.focusedContent == tab.id { panel.focusedContent = nil } }
     }
@@ -49,7 +53,7 @@ struct SideChatView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14.zoomed) {
                 ForEach(chat.exchanges) { exchange in
-                    MessageBubble { DirectedText(text: exchange.question, font: Theme.Typeface.text(14, Theme.isTerminal ? .bold : .regular), hugs: true).textSelection(.enabled) }
+                    MessageBubble { DirectedText(text: exchange.question, font: Theme.Typeface.text(14, Theme.isTerminal ? .bold : .regular), hugs: true, links: true).textSelection(.enabled) }
                     if let answer = exchange.answer {
                         MarkdownText(text: answer)
                     } else if let failure = exchange.failure {
@@ -84,17 +88,7 @@ struct SideChatView: View {
         let ready = !chat.busy && !chat.draft.allSatisfy(\.isWhitespace)
         return VStack(spacing: Theme.Space.xs) {
             HStack(alignment: .bottom, spacing: Theme.Space.xs) {
-                TextField("Ask a side question", text: $chat.draft,
-                          prompt: Text("Ask a side question").foregroundStyle(Palette.textPlaceholder), axis: .vertical)
-                    .textFieldStyle(.plain)
-                    .lineLimit(1...8)
-                    .font(Theme.Typeface.body)
-                    .foregroundStyle(Palette.textPrimary)
-                    .tint(agent.accent)
-                    .focused($focus, equals: .box)
-                    .onSubmit(send)
-                    .padding(.vertical, 5.zoomed)
-                    .background(CommandReturnNewLine(active: focus == .box))
+                editor
                 Button("Send", systemImage: "arrow.up", action: send)
                     .labelStyle(.iconOnly)
                     .buttonStyle(BoxButtonStyle(tint: ready ? agent.onAccent : Palette.textMuted,
@@ -106,9 +100,9 @@ struct SideChatView: View {
             .padding(.trailing, 7.zoomed)
             .padding(.vertical, 7.zoomed)
             .background(Palette.composerBackground, in: shape)
-            .overlay(shape.strokeBorder(focus == .box ? Palette.focus : Palette.borderStrong))
+            .overlay(shape.strokeBorder(boxFocused ? Palette.focus : Palette.borderStrong))
             .contentShape(shape)
-            .onTapGesture { focus = .box }
+            .onTapGesture { boxRequests += 1 }
             Text("Answers only. Not added to the chat.").font(Theme.Typeface.caption).foregroundStyle(Palette.textMuted)
         }
         .padding(.horizontal, 14.zoomed)
@@ -118,28 +112,29 @@ struct SideChatView: View {
 
     private func send() {
         if chat.send(chat.draft) { chat.draft = "" } else if !chat.draft.allSatisfy(\.isWhitespace) { NSSound.beep() }
-        focus = .box
+        boxRequests += 1
     }
-}
 
-/// A text field has no ⌘Return of its own.
-private struct CommandReturnNewLine: NSViewRepresentable {
-    /// The field of this view has the keyboard.
-    var active: Bool
-
-    func makeNSView(context: Context) -> Catcher { Catcher() }
-    func updateNSView(_ view: Catcher, context: Context) { view.active = active }
-
-    final class Catcher: NSView {
-        var active = false
-
-        override func performKeyEquivalent(with event: NSEvent) -> Bool {
-            // The keypad's Enter also carries a keypad flag.
-            guard active, event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command,
-                  event.keyCode == 36 || event.keyCode == 76,
-                  let field = window?.firstResponder as? NSTextView else { return super.performKeyEquivalent(with: event) }
-            if !field.hasMarkedText() { field.insertNewlineIgnoringFieldEditor(nil) }
-            return true
-        }
+    /// The message box of a chat, so that a link can be pasted onto words.
+    private var editor: some View {
+        let line = NSLayoutManager().defaultLineHeight(for: Theme.Typeface.message)
+        return PromptEditor(text: $chat.draft, height: $height, isFocused: $boxFocused,
+                            scale: Zoom.shared.scale, accent: NSColor(agent.accent), focusToken: boxRequests,
+                            onSubmit: {}, onCancel: {},
+                            chat: .init(label: "Ask a side question", onReturn: send, onEscape: {}, completion: { nil },
+                                        onArrow: { _ in .moveCursor }, composing: $composing),
+                            takesFocus: false)
+            .frame(height: min(max(height, line), 8 * line))
+            .overlay(alignment: .leading) {
+                if chat.draft.isEmpty && !composing {
+                    Text("Ask a side question")
+                        .font(Theme.Typeface.body)
+                        .foregroundStyle(Palette.textPlaceholder)
+                        .lineLimit(1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.vertical, 5.zoomed)
     }
 }
