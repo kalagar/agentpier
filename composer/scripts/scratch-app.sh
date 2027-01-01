@@ -16,6 +16,7 @@ cp "$(swift build --show-bin-path)/AgentPier" "$app/Contents/MacOS/AgentPier"
 cp Support/Info.plist "$app/Contents/Info.plist"
 cp -R Support/Fonts "$app/Contents/Resources/Fonts"
 cp -R Support/DiffViewer "$app/Contents/Resources/DiffViewer"
+cp Support/TinyASR/tinyasr-transcribe "$app/Contents/MacOS/"
 # Its own id: with the installed app's id it would only bring that app to the front.
 plutil -replace CFBundleIdentifier -string test.agentpier.scratch "$app/Contents/Info.plist"
 codesign --force --sign - --timestamp=none "$app"

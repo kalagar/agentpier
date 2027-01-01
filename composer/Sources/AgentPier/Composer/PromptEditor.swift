@@ -227,6 +227,26 @@ struct PromptEditor: NSViewRepresentable {
             recalculateHeight()
         }
 
+        func insertDictation(_ text: String, send: Bool) -> Bool {
+            guard let textView, !textView.hasMarkedText() else { return false }
+            if textView.window != nil {
+                guard textView.isEditable else { return false }
+                textView.insertText(text, replacementRange: textView.selectedRange())
+            } else {
+                // Open tabs keep their editor off-window when another tab is shown.
+                guard let storage = textView.textStorage else { return false }
+                let selection = textView.selectedRange()
+                let range = selection.location <= storage.length && selection.length <= storage.length - selection.location
+                    ? selection : NSRange(location: storage.length, length: 0)
+                if parent.chat != nil { registerUndo(to: markdown, in: textView) }
+                storage.replaceCharacters(in: range, with: NSAttributedString(string: text, attributes: textView.typingAttributes))
+                textView.setSelectedRange(NSRange(location: range.location + text.utf16.count, length: 0))
+                textView.didChangeText()
+            }
+            if send { _ = self.textView(textView, doCommandBy: #selector(NSResponder.insertNewline(_:))) }
+            return true
+        }
+
         func textViewDidChangeSelection(_ notification: Notification) {
             if let textView = notification.object as? NSTextView, !textView.hasMarkedText() { setTypingLink(in: textView) }
             guard let link = parent.files?.link else { return }

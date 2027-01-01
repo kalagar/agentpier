@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Figma's frame "12 Voice Settings": what the mic button uses, and the Whisper models.
+/// What the mic button uses, and the models on disk.
 struct VoiceSettingsView: View {
     private var voice = Voice.shared
 
@@ -12,7 +12,7 @@ struct VoiceSettingsView: View {
                     .foregroundStyle(Theme.Palette.textSecondary)
                 row(nil, name: "macOS Dictation", note: "Built in. No download. Words appear as you speak.") {}
                 ForEach(Voice.models) { model in
-                    row(model.id, name: "Whisper \(model.name)", note: model.note,
+                    row(model.id, name: model.displayName, note: model.note,
                         recommended: model.id == Voice.recommended.id) { controls(model) }
                 }
                 Text("Models use disk space: \(Self.size(voice.diskMegabytes))")
@@ -82,11 +82,13 @@ struct VoiceSettingsView: View {
                 }
             } else {
                 ProgressView().controlSize(.small).zoomedControl()
-                Text("Preparing model…").font(Theme.Typeface.secondary).foregroundStyle(Theme.Palette.textSecondary)
+                Text(model.tinyASR == nil ? "Preparing model…" : "Downloading…")
+                    .font(Theme.Typeface.secondary).foregroundStyle(Theme.Palette.textSecondary)
             }
             button("Cancel", model) { voice.cancel(model.id) }
         } else {
-            Text(Self.size(model.megabytes)).font(Theme.Typeface.secondary).foregroundStyle(Theme.Palette.textMuted)
+            let size = voice.installed.contains(model.id) ? model.tinyASR?.diskMegabytes ?? model.megabytes : model.megabytes
+            Text(Self.size(size)).font(Theme.Typeface.secondary).foregroundStyle(Theme.Palette.textMuted)
             if voice.installed.contains(model.id) {
                 Label("Installed", systemImage: "checkmark.circle")
                     .font(Theme.Typeface.secondary)
@@ -101,11 +103,11 @@ struct VoiceSettingsView: View {
     private func button(_ title: String, _ model: VoiceModel, action: @escaping () -> Void) -> some View {
         Button(title, action: action)
             .buttonStyle(AccountButtonStyle(agent: .fallback, secondary: true, height: 26))
-            .accessibilityLabel("\(title) Whisper \(model.name)")
+            .accessibilityLabel("\(title) \(model.displayName)")
     }
 }
 
-/// The mic button while Whisper is at work, `idle` otherwise.
+/// The mic button while recording or transcribing, `idle` otherwise.
 struct MicSlot<Idle: View>: View {
     @ViewBuilder var idle: Idle
     private var voice = Voice.shared

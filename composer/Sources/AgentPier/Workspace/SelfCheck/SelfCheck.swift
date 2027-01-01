@@ -27,6 +27,13 @@ extension SessionHistory {
         NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
         checkLook()
         checkTextDirection()
+        let recognized = try! TinyASR.transcript("""
+            [{"text":"سلام،","start":0.1,"end":0.5},{"text":"Swift","start":0.6,"end":0.9}]
+            []
+            [{"text":"خوب است.","start":1.1,"end":1.8}]
+            """)
+        precondition(recognized == "سلام، Swift خوب است.")
+        precondition((try? TinyASR.transcript(#"[{"start":0.1,"end":0.5}]"#)) == nil)
         // Controls move to a new line before one is cut; the last stays at the right edge.
         let controls = [
             CGSize(width: 100, height: 34), CGSize(width: 80, height: 34),

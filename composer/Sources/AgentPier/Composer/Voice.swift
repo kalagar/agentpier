@@ -7,42 +7,49 @@ import WhisperKit
 extension WhisperKit: @unchecked @retroactive Sendable {}
 
 struct VoiceModel: Identifiable {
-    /// Folder name in argmaxinc/whisperkit-coreml.
     let id: String
     let name: String
     /// Download size, from the repository's file list.
     let megabytes: Int
     let note: String
+    var tinyASR: TinyASR? = nil
+
+    var displayName: String { "\(tinyASR == nil ? "Whisper" : "TinyASR") \(name)" }
 }
 
-/// The mic button: macOS dictation unless a downloaded Whisper model is chosen.
+/// The mic button uses macOS Dictation or a downloaded model.
 /// Audio is transcribed on this Mac and the recording is deleted after.
 @MainActor @Observable
-final class Voice {
+final class Voice: NSObject, AVAudioRecorderDelegate {
     static let shared = Voice()
 
-    static let models = [
+    static let whisperModels = [
         VoiceModel(id: "openai_whisper-base", name: "Base", megabytes: 147, note: "Fastest, least accurate"),
         VoiceModel(id: "openai_whisper-small_216MB", name: "Small", megabytes: 217, note: "Good on 8 GB Macs"),
         VoiceModel(id: "openai_whisper-large-v3-v20240930_626MB", name: "Large v3 Turbo", megabytes: 627, note: "Best balance"),
         VoiceModel(id: "openai_whisper-large-v3-v20240930", name: "Large v3 Turbo, full", megabytes: 1620, note: "Nearly as accurate, much faster"),
         VoiceModel(id: "openai_whisper-large-v3", name: "Large v3", megabytes: 3090, note: "Most accurate, slowest, needs memory"),
     ]
+    static let models = whisperModels + TinyASR.models
 
     static var recommended: VoiceModel {
-        models[ProcessInfo.processInfo.physicalMemory > 8 << 30 ? 2 : 1]
+        whisperModels[ProcessInfo.processInfo.physicalMemory > 8 << 30 ? 2 : 1]
     }
 
     enum State: Equatable { case idle, recording(since: Date), preparing, transcribing }
     private(set) var state = State.idle
-    /// Fraction done, by model id. 1 while Core ML prepares the model.
+    /// Fraction done, by model id. 1 while Whisper prepares or TinyASR downloads.
     private(set) var downloads: [String: Double] = [:]
     private(set) var errorMessage: String?
     /// Models fully on disk.
-    private(set) var installed = Set(models.map(\.id).filter {
-        FileManager.default.fileExists(atPath: marker($0).path)
-    })
-    var diskMegabytes: Int { Self.models.filter { installed.contains($0.id) }.map(\.megabytes).reduce(0, +) }
+    private(set) var installed = Set(models.filter {
+        $0.tinyASR?.installed ?? FileManager.default.fileExists(atPath: marker($0.id).path)
+    }.map(\.id))
+    var diskMegabytes: Int {
+        Self.models.filter { installed.contains($0.id) }.reduce(0) {
+            $0 + ($1.tinyASR?.diskMegabytes ?? $1.megabytes)
+        }
+    }
     /// nil is macOS dictation.
     var selected: String? = UserDefaults.standard.string(forKey: "voiceModel") {
         didSet { UserDefaults.standard.set(selected, forKey: "voiceModel") }
@@ -52,7 +59,8 @@ final class Voice {
     @ObservationIgnored private var loaded: (id: String, kit: WhisperKit)?
     /// A load under way, so that whoever asks meanwhile waits for it.
     @ObservationIgnored private var loading: (id: String, task: Task<WhisperKit, Error>)?
-    @ObservationIgnored private var recorder: AVAudioRecorder?
+    @ObservationIgnored private var recording: (recorder: AVAudioRecorder, model: VoiceModel)?
+    @ObservationIgnored private var requestingMic = false
     @ObservationIgnored private weak var target: NSTextView?
     /// Return was pressed while at work: send the prompt once the text is in.
     @ObservationIgnored private var sends = false
@@ -67,7 +75,25 @@ final class Voice {
     // MARK: Models
 
     func download(_ model: VoiceModel) {
-        guard tasks[model.id] == nil else { return }
+        guard tasks[model.id] == nil, !installed.contains(model.id) else { return }
+        if let tinyASR = model.tinyASR {
+            downloads[model.id] = 1
+            errorMessage = nil
+            tasks[model.id] = Task {
+                defer {
+                    downloads[model.id] = nil
+                    tasks[model.id] = nil
+                }
+                do {
+                    try await tinyASR.download()
+                    installed.insert(model.id)
+                    selected = model.id
+                } catch {
+                    if !Task.isCancelled { errorMessage = "Download failed: \(error.localizedDescription)" }
+                }
+            }
+            return
+        }
         downloads[model.id] = 0
         errorMessage = nil
         tasks[model.id] = Task {
@@ -110,6 +136,16 @@ final class Voice {
     func cancel(_ id: String) { tasks[id]?.cancel() }
 
     func delete(_ id: String) {
+        if let tinyASR = TinyASR.models.first(where: { $0.id == id })?.tinyASR {
+            do {
+                try tinyASR.delete()
+                installed.remove(id)
+                if selected == id { selected = nil }
+            } catch {
+                errorMessage = "Could not delete the model: \(error.localizedDescription)"
+            }
+            return
+        }
         if selected == id { selected = nil }
         remove(id)
     }
@@ -133,7 +169,8 @@ final class Voice {
 
     /// Loads the chosen model ahead of its use. A failure shows when it is used.
     func warm() {
-        guard let selected, installed.contains(selected) else { return }
+        guard let selected, installed.contains(selected),
+              Self.whisperModels.contains(where: { $0.id == selected }) else { return }
         Task { _ = try? await kit(selected) }
     }
 
@@ -171,31 +208,43 @@ final class Voice {
     /// Starts or stops dictation into the focused prompt.
     func toggle() {
         if case .recording = state { return finish() }
-        guard state == .idle else { return }
-        guard let selected, installed.contains(selected) else {
+        guard state == .idle, !requestingMic else { return }
+        let model = Self.models.first { $0.id == selected }
+        if let model, let tinyASR = model.tinyASR, !tinyASR.installed {
+            installed.remove(model.id)
+            return fail("The TinyASR \(model.name) model is missing. Download it again in Voice Settings.")
+        }
+        guard let model, installed.contains(model.id) else {
             NSApp.sendAction(Selector(("startDictation:")), to: nil, from: nil)
             return
         }
         target = NSApp.keyWindow?.firstResponder as? NSTextView
         errorMessage = nil
+        if model.tinyASR != nil, !(target is PromptTextView) {
+            return fail("Focus the message box to start dictation.")
+        }
+        requestingMic = true
         Task {
+            defer { requestingMic = false }
             guard await AVCaptureDevice.requestAccess(for: .audio) else {
                 fail("Allow the microphone in System Settings > Privacy & Security.")
                 return
             }
             guard state == .idle else { return }
+            let file = FileManager.default.temporaryDirectory.appending(path: "agentpier-voice-\(UUID()).wav")
             do {
-                let file = FileManager.default.temporaryDirectory.appending(path: "agentpier-voice.wav")
                 let recorder = try AVAudioRecorder(url: file, settings: [
                     AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16_000, AVNumberOfChannelsKey: 1,
                 ])
+                recorder.delegate = self
                 guard recorder.record() else { throw CocoaError(.fileWriteUnknown) }
-                self.recorder = recorder
+                recording = (recorder, model)
                 state = .recording(since: Date())
                 watchReturn()
                 // Loads while the user talks.
                 warm()
             } catch {
+                try? FileManager.default.removeItem(at: file)
                 fail("Could not record: \(error.localizedDescription)")
             }
         }
@@ -229,13 +278,19 @@ final class Voice {
     }
 
     private func finish() {
-        guard let recorder, let selected else {
+        guard let (recorder, model) = recording else {
             unwatchReturn()
             return state = .idle
         }
+        guard recorder.isRecording else {
+            return recordingFailedOnMain(at: recorder.url, reason: "The recording was interrupted.")
+        }
+        state = model.tinyASR != nil || loaded?.id == model.id ? .transcribing : .preparing
         recorder.stop()
-        self.recorder = nil
-        state = loaded?.id == selected ? .transcribing : .preparing
+    }
+
+    private func transcribe(_ recorder: AVAudioRecorder, with model: VoiceModel) {
+        recording = nil
         Task {
             defer {
                 recorder.deleteRecording()
@@ -243,15 +298,57 @@ final class Voice {
                 state = .idle
             }
             do {
-                let kit = try await kit(selected)
-                state = .transcribing
-                let text = try await Self.text(of: recorder.url.path, with: kit)
-                if !text.isEmpty { target?.insertText(text, replacementRange: target?.selectedRange() ?? NSRange()) }
-                // Through the text view's delegate, as a typed Return would go.
-                if sends { target?.doCommand(by: #selector(NSResponder.insertNewline(_:))) }
+                let text: String
+                if let tinyASR = model.tinyASR {
+                    text = try await tinyASR.text(of: recorder.url)
+                    guard !text.isEmpty else { throw ProcessError.failed("No speech was detected.") }
+                    guard let editor = target?.delegate as? PromptEditor.Coordinator,
+                          editor.insertDictation(text, send: sends) else {
+                        throw ProcessError.failed("The message box is no longer ready for dictation.")
+                    }
+                } else {
+                    let kit = try await kit(model.id)
+                    state = .transcribing
+                    text = try await Self.text(of: recorder.url.path, with: kit)
+                    if !text.isEmpty { target?.insertText(text, replacementRange: target?.selectedRange() ?? NSRange()) }
+                    // Through the text view's delegate, as a typed Return would go.
+                    if sends { target?.doCommand(by: #selector(NSResponder.insertNewline(_:))) }
+                }
             } catch {
                 fail("Could not transcribe: \(error.localizedDescription)")
             }
         }
+    }
+
+    nonisolated func audioRecorderEncodeErrorDidOccur(_ recorder: AVAudioRecorder, error: Error?) {
+        recordingFailed(at: recorder.url, reason: error?.localizedDescription ?? "The audio could not be saved.")
+    }
+
+    nonisolated func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
+        let url = recorder.url
+        Task { @MainActor in
+            guard let (current, model) = recording, current.url == url else { return }
+            if flag, state == .transcribing || state == .preparing {
+                transcribe(current, with: model)
+            } else {
+                recordingFailedOnMain(at: url, reason: "The recording ended unexpectedly.")
+            }
+        }
+    }
+
+    nonisolated private func recordingFailed(at url: URL, reason: String) {
+        Task { @MainActor in
+            recordingFailedOnMain(at: url, reason: reason)
+        }
+    }
+
+    private func recordingFailedOnMain(at url: URL, reason: String) {
+        guard let recorder = recording?.recorder, recorder.url == url else { return }
+        recording = nil
+        recorder.stop()
+        recorder.deleteRecording()
+        unwatchReturn()
+        state = .idle
+        fail("Could not record: \(reason)")
     }
 }

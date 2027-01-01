@@ -44,7 +44,7 @@ final class ComposerModel {
     var skills: [Skill] = []
     @ObservationIgnored private var attachIssue: String?
 
-    /// Mic: Whisper if a model is chosen, else macOS dictation, in the focused prompt.
+    /// Dictate into the focused prompt.
     func toggleDictation() {
         Voice.shared.toggle()
     }

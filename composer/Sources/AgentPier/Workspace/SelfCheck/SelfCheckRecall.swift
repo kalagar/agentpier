@@ -270,6 +270,18 @@ extension SessionHistory {
         precondition(text.value == "x\nx" && text.starts == 1)
         press(36, "\r", .shift)
         precondition(text.value == "x\nx" && text.starts == 2)
+        // A tab can be off-window by the time TinyASR returns its text.
+        let dictated = window.firstResponder as! PromptTextView
+        let editor = dictated.delegate as! PromptEditor.Coordinator
+        let host = window.contentView
+        window.contentView = nil
+        withExtendedLifetime(host) {
+            precondition(dictated.window == nil)
+            dictated.isEditable = false
+            dictated.setSelectedRange(NSRange(location: 1, length: 0))
+            precondition(editor.insertDictation("سلام", send: true))
+            precondition(text.value == "xسلام\nx" && text.starts == 3)
+        }
         window.close()
 
         // The launcher's window and a new chat tab have shortcuts of their own,
