@@ -68,9 +68,7 @@ struct WorkspaceView: View {
     private var split: some View {
         NavigationSplitView(columnVisibility: $columns) {
             VStack(spacing: 0) {
-                // Terminal opens a chat with the "+" after the tabs.
-                if !Theme.isTerminal, !store.projects.isEmpty { newChatButton }
-                if Theme.isTerminal { terminalSearch } else { searchButton }
+                if Theme.isTerminal { terminalSearch } else { searchButton.padding(.top, Theme.Space.sm) }
                 if !Theme.isTerminal { projectsHeader }
                 if store.projects.isEmpty {
                     if Theme.isTerminal { terminalNoProjects } else { noProjectsYet }
@@ -80,8 +78,13 @@ struct WorkspaceView: View {
                     ForEach(store.projects) { project in
                         ProjectItem(project: project, state: store.urgentState(of: project),
                                     missing: store.isMissing(project),
-                                    open: project.path == store.selectedPath)
-                            .contextMenu { Button("Remove Project…") { onRemoveProject(project) } }
+                                    open: project.path == store.selectedPath,
+                                    colour: store.colours[project.path],
+                                    onNewChat: {
+                                        store.select(path: project.path)
+                                        onNewSession()
+                                    }, menu: { projectMenu(project) })
+                            .contextMenu { projectMenu(project) }
                             .listRowBackground(RoundedRectangle(cornerRadius: Theme.Radius.row)
                                 .fill(project.path == store.selectedPath ? Theme.Palette.selection : .clear)
                                 .padding(.horizontal, Theme.isTerminal ? 0 : 10)
@@ -312,36 +315,19 @@ struct WorkspaceView: View {
                  onOpen: { onOpenPast($0, project) }, onShowAll: { onSearch(project) })
     }
 
-    private var newChatButton: some View {
-        Button(action: onNewSession) {
-            // In a narrow sidebar at a large zoom, the name matters more than its key.
-            ViewThatFits(in: .horizontal) {
-                newChatLabel(showsKey: true)
-                newChatLabel(showsKey: false)
-            }
-            .font(Theme.Typeface.body)
-            .padding(.horizontal, Theme.Space.md)
-            .frame(height: 38.zoomed)
-            .background(Theme.Palette.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(store.selectedProject == nil)
-        .padding(Theme.Space.sm)
-        .help("New chat in the selected project (⌘N)")
-    }
-
-    private func newChatLabel(showsKey: Bool) -> some View {
-        HStack(spacing: Theme.Space.sm) {
-            Image(systemName: "plus").foregroundStyle(store.selected?.accent ?? Theme.Palette.textSecondary)
-            Text("New chat").lineLimit(1).minimumScaleFactor(showsKey ? 1 : 0.7).foregroundStyle(Theme.Palette.textPrimary)
-            if showsKey {
-                Spacer(minLength: 0)
-                Text("⌘ N").font(Theme.Typeface.control).foregroundStyle(Theme.Palette.textSecondary)
-                    .accessibilityHidden(true)
+    @ViewBuilder
+    private func projectMenu(_ project: Project) -> some View {
+        Picker("Folder Color", selection: Binding(get: { store.colours[project.path] },
+                                                  set: { store.colour(project, $0) })) {
+            Text("Default").tag(AccountColour?.none)
+            ForEach(AccountColour.allCases) { colour in
+                Label { Text(colour.name) } icon: { Image(nsImage: colour.swatch) }
+                    .labelStyle(.titleAndIcon)
+                    .tag(Optional(colour))
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .pickerStyle(.menu)
+        Button("Remove Project…") { onRemoveProject(project) }
     }
 
     /// Figma's "Search Field". It opens the palette, which has the real field.
@@ -552,11 +538,14 @@ private struct NoSystemSelection: NSViewRepresentable {
 }
 
 /// A project in the sidebar, with what its tabs need from the user.
-private struct ProjectItem: View {
+private struct ProjectItem<Options: View>: View {
     let project: Project
     let state: TabState?
     let missing: Bool
     let open: Bool
+    let colour: AccountColour?
+    let onNewChat: () -> Void
+    @ViewBuilder let menu: () -> Options
 
     var body: some View {
         if Theme.isTerminal { terminal } else { standard }
@@ -565,9 +554,9 @@ private struct ProjectItem: View {
     /// "▾ name" with its state at the right edge.
     private var terminal: some View {
         HStack(spacing: Theme.Space.xs) {
-            Text("\(open ? "▾" : "▸") \(project.name)")
+            Text("\(Text(open ? "▾" : "▸").foregroundStyle(colour?.color ?? ink)) \(project.name)")
                 .fontWeight(open ? .bold : .regular)
-                .foregroundStyle(open ? Theme.Palette.textPrimary : Theme.Palette.textSecondary)
+                .foregroundStyle(ink)
                 .lineLimit(1)
                 .accessibilityLabel(project.name)
             Spacer(minLength: 0)
@@ -583,13 +572,43 @@ private struct ProjectItem: View {
         .accessibilityElement(children: .combine)
     }
 
+    private var ink: Color { open ? Theme.Palette.textPrimary : Theme.Palette.textSecondary }
+
     private var standard: some View {
+        HStack(spacing: Theme.Space.xxs) {
+            label
+            Spacer(minLength: 0)
+            Menu(content: menu) { Image(systemName: "slider.horizontal.3") }
+                .menuStyle(.button)
+                .buttonStyle(IconButtonStyle())
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("Project options")
+                .accessibilityLabel("Options for \(project.name)")
+            Button("New Chat", systemImage: "square.and.pencil", action: onNewChat)
+                .labelStyle(.iconOnly)
+                .buttonStyle(IconButtonStyle())
+                .disabled(missing)
+                .help("New chat in \(project.name)")
+                .accessibilityLabel("New Chat in \(project.name)")
+        }
+        // Rows of 32 points; the list adds 8 of them, at every zoom.
+        .frame(minHeight: 32.zoomed - 8)
+    }
+
+    private var label: some View {
         HStack(spacing: Theme.Space.itemGap) {
-            Image(systemName: missing ? "questionmark.folder" : "folder")
+            Image(systemName: missing ? "questionmark.folder" : colour == nil ? "folder" : "folder.fill")
                 .font(Theme.Typeface.standard)
-                .foregroundStyle(Theme.Palette.textSecondary)
+                .foregroundStyle(colour?.color ?? Theme.Palette.textSecondary)
             VStack(alignment: .leading, spacing: 1.zoomed) {
-                Text(project.name.directed).font(Theme.Typeface.standard).lineLimit(1).foregroundStyle(Theme.Palette.textPrimary)
+                HStack(spacing: Theme.Space.xxs) {
+                    Text(project.name.directed).font(Theme.Typeface.standard).lineLimit(1).foregroundStyle(Theme.Palette.textPrimary)
+                    Image(systemName: open ? "chevron.down" : "chevron.right")
+                        .font(Theme.font(9, .semibold))
+                        .foregroundStyle(Theme.Palette.textMuted)
+                        .accessibilityHidden(true)
+                }
                 Group {
                     if missing { Text("Folder not found").foregroundStyle(Theme.Palette.warning) }
                     if let state { StateLabel(state: state) }
@@ -597,8 +616,6 @@ private struct ProjectItem: View {
                 .font(Theme.Typeface.caption)
             }
         }
-        // Rows of 32 points; the list adds 8 of them, at every zoom.
-        .frame(minHeight: 32.zoomed - 8)
         .help(missing ? project.missingText : project.abbreviatedPath)
         .accessibilityElement(children: .combine)
     }

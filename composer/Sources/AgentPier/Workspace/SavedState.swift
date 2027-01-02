@@ -18,6 +18,9 @@ struct SavedSessions: Codable, Equatable {
         /// Worktrees seen so far, so that their conversations stay listed once
         /// they are removed. Nil without any.
         var worktrees: [String]?
+        /// The folder's `AccountColour`. Text, so that a colour from a later
+        /// version does not make the file unreadable.
+        var colour: String?
     }
 
     struct Pin: Codable, Equatable {

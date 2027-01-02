@@ -1,4 +1,5 @@
 import Observation
+import AppKit
 import SwiftUI
 
 /// The fixed set of colours for accounts, in the order of the menu in Settings.
@@ -18,6 +19,14 @@ enum AccountColour: String, CaseIterable, Identifiable, Sendable {
         case .pink: Theme.Palette.accountPink
         case .silver: Theme.Palette.accountSilver
         }
+    }
+
+    /// For menus, which draw a symbol in the text's colour.
+    var swatch: NSImage {
+        let image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(paletteColors: [NSColor(color)])) ?? NSImage()
+        image.isTemplate = false
+        return image
     }
 
     /// Of the installer's accounts, also after one was removed.

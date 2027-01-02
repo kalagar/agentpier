@@ -951,7 +951,10 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         saved.projects?.forEach { store.remember(worktrees: $0.worktrees ?? [], of: $0.path) }
         func listed(_ path: String) -> Project { store.open(Project(path: path, lastOpened: nil, isFavorite: false)) }
         let unsent = Dictionary(drafts.map { ($0.tab.id, $0) }) { $1 }
-        saved.projects?.forEach { _ = listed($0.path) }
+        saved.projects?.forEach {
+            let project = listed($0.path)
+            store.colour(project, $0.colour.flatMap(AccountColour.init))
+        }
         store.restore(pins: saved.pins ?? [], forks: saved.forks ?? [:])
         let tabs = saved.tabs(with: drafts)
         for tab in tabs {

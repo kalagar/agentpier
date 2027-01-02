@@ -258,6 +258,8 @@ final class SessionStore {
     private(set) var selectedPath: String?
     /// The worktrees seen of each project, by project path.
     @ObservationIgnored private(set) var worktrees: [String: [String]] = [:]
+    /// The folder colours the user chose, by project path.
+    private(set) var colours: [String: AccountColour] = [:]
     /// Pinned chats without a tab. A chat with one has `Session.pinned` instead.
     private(set) var pins: [SavedSessions.Pin] = []
     /// Forks without an open tab; `links` has all.
@@ -343,6 +345,9 @@ final class SessionStore {
         return TabState.urgent.first(where: states.contains) ?? (tabs.contains { $0.chat.stopped != nil } ? .stopped : nil)
     }
 
+    /// Nil for the plain folder.
+    func colour(_ project: Project, _ colour: AccountColour?) { colours[project.path] = colour }
+
     func isMissing(_ project: Project) -> Bool {
         _ = folderChecks
         return !project.exists
@@ -363,7 +368,8 @@ final class SessionStore {
                 guard let id = tab.conversation, let agent = tab.agent else { return nil }
                 return .init(id: id, agent: agent, project: tab.project, model: tab.model, effort: tab.effort)
             },
-            projects: projects.map { .init(path: $0.path, front: selectedTabs[$0.path], worktrees: worktrees[$0.path]) },
+            projects: projects.map { .init(path: $0.path, front: selectedTabs[$0.path], worktrees: worktrees[$0.path],
+                                   colour: colours[$0.path]?.rawValue) },
             selectedProject: selectedPath, tabs: saved, accounts: accounts, pins: pins.isEmpty ? nil : pins,
             forks: links.isEmpty ? nil : links,
             pairs: pairs.isEmpty ? nil : pairs)
@@ -608,6 +614,7 @@ final class SessionStore {
             sessions.removeAll { $0.project.path == project.path }
             selectedTabs[project.path] = nil
             worktrees[project.path] = nil
+            colours[project.path] = nil
             projects.remove(at: index)
             if selectedPath == project.path {
                 selectedPath = projects.isEmpty ? nil : projects[min(index, projects.count - 1)].path
