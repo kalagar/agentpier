@@ -16,18 +16,18 @@ risk: medium
 
 Mansour adds a new account in Settings and signs in to it there. Today Settings only lists the accounts that exist; a new one needs the installer, `./install.sh --reconfigure`.
 
-- **Providers:** Claude and Codex. Copilot joins once AgentPier can run Copilot accounts.
+- **Providers:** Claude and Codex. Copilot joins once Gorge can run Copilot accounts.
 - **When:** this is for the future. It is not part of the current build order.
 
 ## Requirements
 
-- **REQ-01 — Add:** AgentPier shall offer adding an account in Settings.
-- **REQ-02 — Provider:** WHEN Mansour adds an account, AgentPier shall offer each provider whose accounts it can run.
-- **REQ-03 — Own home:** AgentPier shall give each added account a config folder that no other account uses.
-- **REQ-04 — Sign in:** WHEN an account is added, AgentPier shall offer to sign it in through its CLI.
-- **REQ-05 — Usable:** WHEN an account is added, AgentPier shall list it in the account menu of a new session.
-- **REQ-06 — Kept:** WHEN AgentPier opens again, AgentPier shall still list the added account.
-- **REQ-07 — CLI missing:** IF the CLI of the chosen provider is not installed, THEN AgentPier shall say so.
+- **REQ-01 — Add:** Gorge shall offer adding an account in Settings.
+- **REQ-02 — Provider:** WHEN Mansour adds an account, Gorge shall offer each provider whose accounts it can run.
+- **REQ-03 — Own home:** Gorge shall give each added account a config folder that no other account uses.
+- **REQ-04 — Sign in:** WHEN an account is added, Gorge shall offer to sign it in through its CLI.
+- **REQ-05 — Usable:** WHEN an account is added, Gorge shall list it in the account menu of a new session.
+- **REQ-06 — Kept:** WHEN Gorge opens again, Gorge shall still list the added account.
+- **REQ-07 — CLI missing:** IF the CLI of the chosen provider is not installed, THEN Gorge shall say so.
 
 ## Invariants & Boundaries
 
@@ -44,12 +44,12 @@ Mansour adds a new account in Settings and signs in to it there. Today Settings 
 | REQ-02 | Look at the offered providers in a version that cannot run Copilot | Claude and Codex, not Copilot | By hand in the app |
 | REQ-03, INV-6 | Ask for `$CODEX_HOME` in a tab of each Codex account | Two different folders | By hand in the app |
 | REQ-05 | Open the account menu of a new session | The new account can be chosen | By hand in the app |
-| REQ-06 | Quit and open AgentPier | The new account is still there | By hand in the app |
+| REQ-06 | Quit and open Gorge | The new account is still there | By hand in the app |
 | REQ-07 | Add an account of a provider whose CLI cannot be found | A message names the missing CLI | By hand in the app |
 | INV-2, INV-3 | Compare the existing accounts' settings files and sign-in states before and after | Unchanged | By hand |
 | INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`, then open the launcher | Both work | By hand |
 
-Verify: Add a second Codex account in Settings, sign in, restart AgentPier, and chat with it beside the first one.
+Verify: Add a second Codex account in Settings, sign in, restart Gorge, and chat with it beside the first one.
 
 ## References
 

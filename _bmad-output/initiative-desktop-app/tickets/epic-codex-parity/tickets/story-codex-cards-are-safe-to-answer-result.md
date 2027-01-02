@@ -48,7 +48,7 @@ The story's Verification table is the matrix; every row applies as written there
 
 ## Code Map
 
-Paths under `composer/Sources/AgentPier/`.
+Paths under `composer/Sources/Gorge/`.
 
 - `Workspace/SessionStore.swift` -- `DeferredChat` is the one way from the view to both agents, so the pause is enforced there. `Session` gets the text for an open Codex card.
 - `Workspace/ClaudeChat.swift` -- `ApprovalRequest` gets a version. The rest must not change.
@@ -110,7 +110,7 @@ One pass with three lenses, after the self-check first passed.
 
 ## Verification
 
-**Commands** (in `composer/`): `swift build`; `swift run AgentPier --self-check`; `./scripts/build.sh --no-install`; `../install.sh --yes --home "$(mktemp -d)"`.
+**Commands** (in `composer/`): `swift build`; `swift run Gorge --self-check`; `./scripts/build.sh --no-install`; `../install.sh --yes --home "$(mktemp -d)"`.
 
 **Manual checks:** the "By hand" rows of the story.
 
@@ -135,6 +135,6 @@ Not verified:
 - Two Codex accounts (no second account).
 
 Known:
-- Allow also does nothing for the first second after AgentPier comes back to the front.
+- Allow also does nothing for the first second after Gorge comes back to the front.
 - When the Mac is very busy the pause can last longer. One double-click about 1.6 s after the card appeared was ignored while other builds ran.
 - Double-clicking Deny, or pressing Esc twice, also denies the next card.

@@ -17,13 +17,13 @@ risk: medium
 
 ## Description
 
-With TinyASR chosen, the words appear in AgentPier's message box while the user talks. They may change as more speech arrives. When recording stops, the final text stays. It builds on "Dictate with TinyASR".
+With TinyASR chosen, the words appear in Gorge's message box while the user talks. They may change as more speech arrives. When recording stops, the final text stays. It builds on "Dictate with TinyASR".
 
 ## Requirements
 
-- **E11-REQ-07 (OKR-1) — Live words:** While the user speaks, AgentPier shall show the recognized words in the message box.
-- **E11-REQ-08 — Settled text:** WHEN recording stops, AgentPier shall replace the live words with the final text once.
-- **E11-REQ-09 — Failure:** IF recording or recognition fails, THEN AgentPier shall show the reason and keep the text that was in the message box before.
+- **E11-REQ-07 (OKR-1) — Live words:** While the user speaks, Gorge shall show the recognized words in the message box.
+- **E11-REQ-08 — Settled text:** WHEN recording stops, Gorge shall replace the live words with the final text once.
+- **E11-REQ-09 — Failure:** IF recording or recognition fails, THEN Gorge shall show the reason and keep the text that was in the message box before.
 
 ## Invariants & Boundaries
 

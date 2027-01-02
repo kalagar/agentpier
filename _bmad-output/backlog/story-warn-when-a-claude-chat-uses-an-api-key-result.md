@@ -8,7 +8,7 @@ baseline_revision: "c8f9970"
 
 ## Verification & AC Proof
 
-Commands, run in `composer/`: `swift build` (exit 0), `swift run AgentPier --self-check` (exit 0, "Self-check passed.").
+Commands, run in `composer/`: `swift build` (exit 0), `swift run Gorge --self-check` (exit 0, "Self-check passed.").
 
 | ID | Implementation | Executed Test / Command | Observed Result |
 |---|---|---|---|

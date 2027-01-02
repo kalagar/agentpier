@@ -22,12 +22,12 @@ The chat no longer shows the terminal commands that an agent runs. Mansour finds
 
 ## Requirements
 
-- **REQ-01 — Not in the chat:** AgentPier shall not show command cards in the main chat.
-- **REQ-02 — Listed in the side panel:** WHEN an agent runs a command, AgentPier shall list that command in the side panel of its chat.
+- **REQ-01 — Not in the chat:** Gorge shall not show command cards in the main chat.
+- **REQ-02 — Listed in the side panel:** WHEN an agent runs a command, Gorge shall list that command in the side panel of its chat.
 - **REQ-03 — State:** The side panel shall show one state for each command: running, done, failed or stopped.
-- **REQ-04 — Output:** WHEN Mansour clicks a command in the side panel, AgentPier shall show its full text and output.
+- **REQ-04 — Output:** WHEN Mansour clicks a command in the side panel, Gorge shall show its full text and output.
 - **REQ-05 — Own chat only:** The side panel shall list only the commands of the selected chat.
-- **REQ-06 — Restored chats:** WHEN AgentPier restores a chat, AgentPier shall list its earlier commands in the side panel.
+- **REQ-06 — Restored chats:** WHEN Gorge restores a chat, Gorge shall list its earlier commands in the side panel.
 
 ## Invariants & Boundaries
 
@@ -43,7 +43,7 @@ The chat no longer shows the terminal commands that an agent runs. Mansour finds
 | REQ-03 | Run a long command, a failing one, and one that is stopped | Running, then done; failed; stopped | By hand in the app |
 | REQ-04 | Click a finished command | Its full text and output show | By hand in the app |
 | REQ-05 | Run commands in two chats and switch between them | Each chat lists only its own commands | By hand in the app |
-| REQ-06 | Restart AgentPier and open the chat | The earlier commands are listed; none is in the chat | By hand in the app |
+| REQ-06 | Restart Gorge and open the chat | The earlier commands are listed; none is in the chat | By hand in the app |
 | Permission | Ask for a command that needs approval | The request shows in the chat and can be answered | By hand in the app |
 | INV-1 | Search the preferences for the text of a prompt | No match | By hand |
 | INV-5 | `./install.sh --yes --home "$(mktemp -d)"` | The installer finishes without an error | Shell |

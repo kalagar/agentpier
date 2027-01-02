@@ -60,13 +60,13 @@ The script was tried on the merged code: 14 seconds to a running app, with its f
 | A closed tab is found again, also after a restart | Mostly shown | 3.1, live with stub agents: close, quit, start, click. Continuing with a real agent was not checked |
 | A conversation in another project is found with ⌘K by a title word | Met | 3.2, live with 1,806 made-up conversations |
 | The app stays usable while it reads the lists | Partly shown | 3.2: typing in the search while the lists load. Typing in a chat and switching tabs during a slow read: NOT VERIFIED in 3.1 |
-| No title or message text in AgentPier's own files | Met | Both stories, in a scratch copy with open tabs. For this retrospective, 1,261 real Claude titles were searched in the installed app's settings and state files: no match. No tab was saved at that time, and Codex titles were not included |
+| No title or message text in Gorge's own files | Met | Both stories, in a scratch copy with open tabs. For this retrospective, 1,261 real Claude titles were searched in the installed app's settings and state files: no match. No tab was saved at that time, and Codex titles were not included |
 | The cmux launcher and installer still work | Half shown | The installer passes and the launcher process starts. Its window was not checked |
 
 **Open items:**
 
 1. Open one Claude and one Codex conversation that began in a terminal last week, and send a message in each.
-2. Close one of these tabs, restart AgentPier, open it again under "Earlier", and send a message.
+2. Close one of these tabs, restart Gorge, open it again under "Earlier", and send a message.
 3. While the lists load after a start, type in a chat and switch tabs.
 4. Open the launcher from cmux and start a session.
 

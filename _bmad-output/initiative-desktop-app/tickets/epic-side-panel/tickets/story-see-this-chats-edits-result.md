@@ -13,13 +13,13 @@ The side panel has a second type of tab, "Changes". It lists each file that the 
 
 ## How it was checked
 
-- **Self-check:** `composer/.build/debug/AgentPier --self-check` on the final code: "Self-check passed." The cases of this story are in `SelfCheckChanges.swift`. Each of 14 deliberate faults in the code made them fail.
+- **Self-check:** `composer/.build/debug/Gorge --self-check` on the final code: "Self-check passed." The cases of this story are in `SelfCheckChanges.swift`. Each of 14 deliberate faults in the code made them fail.
 - **Live:** the real app in a scratch copy with its own home folder. A driver inside that copy sent keys and clicks. The driver is not in the repository.
 - **Agents in the live check:** stubs that replayed streams recorded on 2026-12-28 from the real Claude Code 2.1.358 and codex-cli 0.180.0, each with one subagent. The app itself did not run a signed-in agent.
 
 ## Verification & AC Proof
 
-All source files are in `composer/Sources/AgentPier/Workspace/`.
+All source files are in `composer/Sources/Gorge/Workspace/`.
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 |---|---|---|---|

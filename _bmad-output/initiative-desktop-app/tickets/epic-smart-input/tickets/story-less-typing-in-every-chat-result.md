@@ -11,20 +11,20 @@ baseline_revision: "b6a155737478235ef027278c350519961cfb95a4"
 
 ↑ and ↓ in an empty message box go through the messages of the open conversation. The box of a running chat is now the same `NSTextView` as in a new chat.
 
-"Live" means a scratch copy of the app with made-up conversations and a stub in place of Claude, driven by posted key events. "Self-check" means `AgentPier --self-check`, exit 0. Its cases in `checkRecall` include the real `ChatView` in an offscreen window. Mansour also tried an installed build on 2026-12-27 and reported "it works"; that build did not have the two review fixes yet.
+"Live" means a scratch copy of the app with made-up conversations and a stub in place of Claude, driven by posted key events. "Self-check" means `Gorge --self-check`, exit 0. Its cases in `checkRecall` include the real `ChatView` in an offscreen window. Mansour also tried an installed build on 2026-12-27 and reported "it works"; that build did not have the two review fixes yet.
 
 ## Verification & AC Proof
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 |---|---|---|---|
-| E04-REQ-04 | `composer/Sources/AgentPier/Workspace/SessionStore.swift:127` | Live: ↑ in two restored Claude tabs. Self-check: own messages only, several lines with code and emoji, refused message, suggestion | The last message shows with the cursor at its end. Each tab has its own. Nothing is sent |
+| E04-REQ-04 | `composer/Sources/Gorge/Workspace/SessionStore.swift:127` | Live: ↑ in two restored Claude tabs. Self-check: own messages only, several lines with code and emoji, refused message, suggestion | The last message shows with the cursor at its end. Each tab has its own. Nothing is sent |
 | E04-REQ-05 | Same | Live: ↑ 150 times in a conversation of 301 messages, change of tab, moved cursor. Self-check: oldest message, same text twice | The order is right, and it stops at the oldest message shown. 150 presses took 0.9 s |
 | E04-REQ-06 | Same | Live and self-check: ↓ on the newest message | The box is empty; another ↓ does nothing |
-| E04-REQ-07 | Same, and `composer/Sources/AgentPier/Composer/PromptEditor.swift:192` | Self-check: typed text, changed and changed back, only spaces, ⇧↑, ⌘↑. Live: Undo | Only the cursor moves. One Undo empties the box |
-| Command menu | `composer/Sources/AgentPier/Workspace/ChatView.swift:97` | Live: `/` typed, then `/cost` recalled | The menu opens for typed text only |
-| Return, Tab, Esc | `composer/Sources/AgentPier/Workspace/ChatView.swift:223` | Live: send, suggestion, two permission cards. Self-check: ⌥Return | Return allows once, Esc denies once, Tab takes the suggestion |
+| E04-REQ-07 | Same, and `composer/Sources/Gorge/Composer/PromptEditor.swift:192` | Self-check: typed text, changed and changed back, only spaces, ⇧↑, ⌘↑. Live: Undo | Only the cursor moves. One Undo empties the box |
+| Command menu | `composer/Sources/Gorge/Workspace/ChatView.swift:97` | Live: `/` typed, then `/cost` recalled | The menu opens for typed text only |
+| Return, Tab, Esc | `composer/Sources/Gorge/Workspace/ChatView.swift:223` | Live: send, suggestion, two permission cards. Self-check: ⌥Return | Return allows once, Esc denies once, Tab takes the suggestion |
 | INV-1 | none | Live: searched the state folder after the run | `preferences.json` did not exist. Unsent text is in `drafts.json`, as before |
-| INV-5 | `composer/Sources/AgentPier/Composer/PromptEditor.swift` | `./install.sh --yes --home <temporary folder>`, `./composer/scripts/build.sh --no-install`. Self-check: the prompt field without a chat | Exit 0. The arrows only move the cursor. The launcher itself: NOT VERIFIED |
+| INV-5 | `composer/Sources/Gorge/Composer/PromptEditor.swift` | `./install.sh --yes --home <temporary folder>`, `./composer/scripts/build.sh --no-install`. Self-check: the prompt field without a chat | Exit 0. The arrows only move the cursor. The launcher itself: NOT VERIFIED |
 | INV-7 | none | Live: ↑ in a restored tab, without Return | No agent started. The full minute of waiting: NOT VERIFIED |
 | OKR-1 | none | Mansour's daily tally | NOT VERIFIED |
 

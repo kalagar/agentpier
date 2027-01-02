@@ -11,8 +11,8 @@ baseline_revision: "acc294b92f2878d0d7482d06ac8ad86a6fff428c"
 
 | ID | Implementation | Executed Test / Command | Observed Result |
 | --- | --- | --- | --- |
-| E11-REQ-07 | `composer/Support/TinyASR/transcribe.c` (`listen_live`), `composer/Sources/AgentPier/Composer/LiveDictation.swift` | Replayed English, German and Persian clips into the helper's live mode | Words arrived line by line in all three. Words in the app from a live microphone: NOT VERIFIED. |
-| E11-REQ-08 | `PromptEditor.swift` (`showDictation`, `insertDictation`), `Voice.swift` (`holdSend`) | `swift run AgentPier --self-check` | Passed: live words are replaced once. Stop with ⇧⌘D, Return and the Send button by hand: NOT VERIFIED. |
+| E11-REQ-07 | `composer/Support/TinyASR/transcribe.c` (`listen_live`), `composer/Sources/Gorge/Composer/LiveDictation.swift` | Replayed English, German and Persian clips into the helper's live mode | Words arrived line by line in all three. Words in the app from a live microphone: NOT VERIFIED. |
+| E11-REQ-08 | `PromptEditor.swift` (`showDictation`, `insertDictation`), `Voice.swift` (`holdSend`) | `swift run Gorge --self-check` | Passed: live words are replaced once. Stop with ⇧⌘D, Return and the Send button by hand: NOT VERIFIED. |
 | E11-REQ-09 | `Voice.swift` (`transcribe`, `recordingFailedOnMain`), `PromptEditor.swift` (`endDictation`) | Self-check | Passed for removing live words. Disconnecting a microphone: NOT VERIFIED. |
 | INV-1 | `LiveDictation.swift` | Read of the change | No preference stores text. |
 | OKR-1 | | | NOT VERIFIED: measured by daily use. |

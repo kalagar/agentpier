@@ -17,25 +17,25 @@ risk: medium
 
 ## Description
 
-Every past Claude and Codex conversation of a project can be found and continued in AgentPier, also one that began in a terminal or in the official apps. The latest ones show under the project in the sidebar, and ⌘K searches all of them. Today only tabs that were still open come back.
+Every past Claude and Codex conversation of a project can be found and continued in Gorge, also one that began in a terminal or in the official apps. The latest ones show under the project in the sidebar, and ⌘K searches all of them. Today only tabs that were still open come back.
 
 ## Outcome
 
-Mansour returns to any past conversation of a project from inside AgentPier (OKR-1, Good; OKR-2, Good).
+Mansour returns to any past conversation of a project from inside Gorge (OKR-1, Good; OKR-2, Good).
 
 ## OKRs
 
 | ID | Measure | Baseline | Passable | Good | Excellent | How Measured | Owning Stories |
 |---|---|---|---|---|---|---|---|
-| OKR-1 | Working days in a row with all Claude and Codex work done in AgentPier | Not measured | 5 | 10 | 30 | A daily tally by Mansour, read weekly | S1, S2 |
+| OKR-1 | Working days in a row with all Claude and Codex work done in Gorge | Not measured | 5 | 10 | 30 | A daily tally by Mansour, read weekly | S1, S2 |
 | OKR-2 | Tabs or conversations lost after an accidental close, over the same days | Every tab is lost | 0 | 0 | 0 | Same tally, plus a forced quit before each release | S1 |
 
 ## Invariants
 
-- **INV-1 — No stored prompts:** AgentPier shall not store prompt text in preferences.
-- **INV-2 — Hands off logins:** AgentPier shall not directly read or change tokens, Keychain items or `.claude.json`. Sign-in and sign-out go through each CLI.
+- **INV-1 — No stored prompts:** Gorge shall not store prompt text in preferences.
+- **INV-2 — Hands off logins:** Gorge shall not directly read or change tokens, Keychain items or `.claude.json`. Sign-in and sign-out go through each CLI.
 - **INV-3 — Agent settings are read-only:** The app shall not write to agent settings files.
-- **INV-4 — Close is safe:** IF the app closes while an agent is working, THEN AgentPier shall reopen the same tabs and offer to resume each conversation.
+- **INV-4 — Close is safe:** IF the app closes while an agent is working, THEN Gorge shall reopen the same tabs and offer to resume each conversation.
 - **INV-5 — Launcher keeps working:** Every epic shall leave the cmux launcher and installer working.
 - **INV-6 — Right account, right folder:** A chat shall run only under the account and folder its tab shows.
 - **INV-7 — Resume waits for you:** Resuming a conversation shall not send a message or run a command until Mansour presses Return.
@@ -46,28 +46,28 @@ Mansour returns to any past conversation of a project from inside AgentPier (OKR
 
 - **E03-REQ-01 — Earlier list:** WHEN Mansour selects a project, the sidebar shall list its three latest past conversations under "Earlier".
 - **E03-REQ-02 — What a row shows:** Each past conversation shall show its account mark, title and age.
-- **E03-REQ-03 — All accounts:** AgentPier shall include the conversations of every configured Claude and Codex account.
-- **E03-REQ-04 (OKR-1) — Started anywhere:** AgentPier shall include conversations that began in a terminal, an official app or AgentPier.
-- **E03-REQ-05 — Project folder:** AgentPier shall list a conversation only under the project whose folder it ran in.
-- **E03-REQ-06 — Left out:** AgentPier shall leave out subagent, archived and empty conversations.
-- **E03-REQ-07 (OKR-2) — Closed tabs:** WHEN Mansour closes a tab with a conversation, AgentPier shall list that conversation as a past one.
+- **E03-REQ-03 — All accounts:** Gorge shall include the conversations of every configured Claude and Codex account.
+- **E03-REQ-04 (OKR-1) — Started anywhere:** Gorge shall include conversations that began in a terminal, an official app or Gorge.
+- **E03-REQ-05 — Project folder:** Gorge shall list a conversation only under the project whose folder it ran in.
+- **E03-REQ-06 — Left out:** Gorge shall leave out subagent, archived and empty conversations.
+- **E03-REQ-07 (OKR-2) — Closed tabs:** WHEN Mansour closes a tab with a conversation, Gorge shall list that conversation as a past one.
 - **E03-REQ-08 — New tab page:** A tab without a started agent shall list the three latest past conversations under "Continue in" and the project name.
-- **E03-REQ-09 — Reopen:** WHEN Mansour opens a past conversation, AgentPier shall open it as a tab with its own account and folder.
-- **E03-REQ-10 — Already open:** IF the conversation is open in a tab, THEN AgentPier shall select that tab.
-- **E03-REQ-11 — Up to date:** WHEN AgentPier becomes the active app, AgentPier shall update the list of the selected project.
-- **E03-REQ-12 — One account fails:** IF the conversations of an account cannot be read, THEN AgentPier shall name that account and show the others.
-- **E03-REQ-13 — Titles are not saved:** AgentPier shall not write conversation titles to disk.
+- **E03-REQ-09 — Reopen:** WHEN Mansour opens a past conversation, Gorge shall open it as a tab with its own account and folder.
+- **E03-REQ-10 — Already open:** IF the conversation is open in a tab, THEN Gorge shall select that tab.
+- **E03-REQ-11 — Up to date:** WHEN Gorge becomes the active app, Gorge shall update the list of the selected project.
+- **E03-REQ-12 — One account fails:** IF the conversations of an account cannot be read, THEN Gorge shall name that account and show the others.
+- **E03-REQ-13 — Titles are not saved:** Gorge shall not write conversation titles to disk.
 
 **Search**
 
-- **E03-REQ-14 — Open search:** WHEN Mansour presses ⌘K or clicks Search, AgentPier shall open the search palette.
+- **E03-REQ-14 — Open search:** WHEN Mansour presses ⌘K or clicks Search, Gorge shall open the search palette.
 - **E03-REQ-15 — Groups:** The search palette shall group its results into open tabs, past conversations, projects and actions.
-- **E03-REQ-16 — Match:** WHEN Mansour types in the palette, AgentPier shall show the entries whose name contains the text.
+- **E03-REQ-16 — Match:** WHEN Mansour types in the palette, Gorge shall show the entries whose name contains the text.
 - **E03-REQ-17 — All projects:** The search palette shall search the past conversations of every project in the sidebar.
-- **E03-REQ-18 — Open a result:** WHEN Mansour presses Return on a result, AgentPier shall open it.
-- **E03-REQ-19 — Open in a new tab:** WHEN Mansour presses ⌘Return on a past conversation, AgentPier shall open it in a new tab.
-- **E03-REQ-20 — Show all:** WHEN Mansour clicks "Show all", AgentPier shall open the palette with all past conversations of that project.
-- **E03-REQ-21 — Close search:** WHEN Mansour presses Esc in the palette, AgentPier shall close it without a change.
+- **E03-REQ-18 — Open a result:** WHEN Mansour presses Return on a result, Gorge shall open it.
+- **E03-REQ-19 — Open in a new tab:** WHEN Mansour presses ⌘Return on a past conversation, Gorge shall open it in a new tab.
+- **E03-REQ-20 — Show all:** WHEN Mansour clicks "Show all", Gorge shall open the palette with all past conversations of that project.
+- **E03-REQ-21 — Close search:** WHEN Mansour presses Esc in the palette, Gorge shall close it without a change.
 
 ## Story Coverage Matrix
 
@@ -82,7 +82,7 @@ Mansour returns to any past conversation of a project from inside AgentPier (OKR
 - A closed tab is found again under its project, also after a restart (OKR-2).
 - A conversation in another project is found with ⌘K by a word in its title.
 - The app stays usable while it reads the lists: Mansour can type and switch tabs.
-- No title or message text of a listed conversation is in AgentPier's own files (INV-1).
+- No title or message text of a listed conversation is in Gorge's own files (INV-1).
 - The cmux launcher and installer still work (INV-5).
 
 ## Boundaries
@@ -116,6 +116,6 @@ Mansour returns to any past conversation of a project from inside AgentPier (OKR
 - Decision: 2026-12-27 — A conversation has one tab, and a click on it again selects that tab. So open conversations stay under "Earlier". This replaces the rule in "Past conversations in each project" that left them out.
 - Decision: 2026-12-27 — The epic is done, accepted with open items. Four checks with real agents, a slow list and the launcher are still to do; they are in the retrospective and in `deferred-work.md`. Confirmed by Mansour.
 - Decision: 2026-12-27 — Once "Terminals move into side panel tabs" (7.1) is built, "New terminal" in the search palette opens a terminal in the side panel, not a main tab.
-- Known limit: AgentPier cannot tell reliably that a conversation is open in another app. Two apps would then write to one conversation.
+- Known limit: Gorge cannot tell reliably that a conversation is open in another app. Two apps would then write to one conversation.
 - Checked on this Mac, 2026-12-26: 1,863 Claude conversations, most of them from the Claude desktop app, and about 1,000 from Codex. Reading only the start and end of the 1,853 files of the first Claude account took 1.5 s; about 96% have a title there. Listing Codex took 2 to 6 s.
-- Checked: Codex leaves out conversations made with `codex exec` unless asked for them. AgentPier's own Codex chats are such conversations, so it must ask.
+- Checked: Codex leaves out conversations made with `codex exec` unless asked for them. Gorge's own Codex chats are such conversations, so it must ask.

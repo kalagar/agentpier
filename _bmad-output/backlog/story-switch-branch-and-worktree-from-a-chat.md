@@ -3,7 +3,7 @@ id: 24
 type: story
 title: "Switch branch and worktree from a chat"
 invariants: ["INV-3", "INV-4", "INV-5", "INV-6", "INV-7"]
-context: ["_bmad-output/initiative-desktop-app/initiative-desktop-app.md", "_bmad-output/backlog/ux-quick-mcp-and-worktrees/EXPERIENCE.md", "composer/Sources/AgentPier/DesignSystem/Theme.swift"]
+context: ["_bmad-output/initiative-desktop-app/initiative-desktop-app.md", "_bmad-output/backlog/ux-quick-mcp-and-worktrees/EXPERIENCE.md", "composer/Sources/Gorge/DesignSystem/Theme.swift"]
 after: []
 refined: true
 hitl: false
@@ -25,28 +25,28 @@ Risk is high because a chat that changes branch or folder could leave unfinished
 
 ## Requirements
 
-- **REQ-01 — Worktree name:** WHILE a chat's folder is a linked worktree, AgentPier shall show the name of that worktree with its branch.
-- **REQ-02 — Branch list:** WHEN Mansour opens the branch switcher, AgentPier shall list the local branches of the repository.
-- **REQ-03 — Switch branch:** WHEN Mansour picks a branch, AgentPier shall check out that branch in the chat's folder.
-- **REQ-04 — Warn first:** IF an agent is working in the folder or the folder has uncommitted files, THEN AgentPier shall say which before a branch switch that is otherwise allowed.
-- **REQ-05 — Only on yes:** IF Mansour cancels the warning, THEN AgentPier shall leave the folder unchanged.
-- **REQ-06 — Git refuses:** IF Git refuses the switch, THEN AgentPier shall show Git's reason.
-- **REQ-07 — Up to date:** WHEN AgentPier switches a branch, AgentPier shall show the new branch in every chat of that folder.
-- **REQ-08 — Worktree list:** WHEN Mansour opens the worktree switcher, AgentPier shall list the worktrees of the repository, the project folder included.
-- **REQ-09 — Pick worktree:** WHEN Mansour picks a worktree before the first message, AgentPier shall run that chat in that worktree.
-- **REQ-10 — Move when done:** WHEN Mansour picks another worktree in a chat whose changes are merged and pushed, AgentPier shall continue that chat in the picked worktree.
-- **REQ-15 — Not done yet:** IF the folder of a chat with messages has uncommitted files or commits missing from the main branch on the remote, THEN AgentPier shall neither move the chat nor switch its branch.
-- **REQ-16 — Why not:** IF AgentPier refuses to move a chat or switch its branch, THEN AgentPier shall say what is not yet merged or pushed.
-- **REQ-17 — Not while working:** WHILE the agent of a chat with messages is working, AgentPier shall neither move that chat nor switch its branch.
-- **REQ-11 — After a restart:** WHEN AgentPier opens again, AgentPier shall restore a worktree chat in its worktree.
-- **REQ-12 — Worktree gone:** IF the worktree of a chat no longer exists, THEN AgentPier shall say so without continuing in the project folder.
-- **REQ-13 — Past conversations:** AgentPier shall list the past conversations of a project's worktrees, removed ones included, under that project.
-- **REQ-14 — No repository:** IF the folder is not in a Git repository, THEN AgentPier shall show neither switcher.
+- **REQ-01 — Worktree name:** WHILE a chat's folder is a linked worktree, Gorge shall show the name of that worktree with its branch.
+- **REQ-02 — Branch list:** WHEN Mansour opens the branch switcher, Gorge shall list the local branches of the repository.
+- **REQ-03 — Switch branch:** WHEN Mansour picks a branch, Gorge shall check out that branch in the chat's folder.
+- **REQ-04 — Warn first:** IF an agent is working in the folder or the folder has uncommitted files, THEN Gorge shall say which before a branch switch that is otherwise allowed.
+- **REQ-05 — Only on yes:** IF Mansour cancels the warning, THEN Gorge shall leave the folder unchanged.
+- **REQ-06 — Git refuses:** IF Git refuses the switch, THEN Gorge shall show Git's reason.
+- **REQ-07 — Up to date:** WHEN Gorge switches a branch, Gorge shall show the new branch in every chat of that folder.
+- **REQ-08 — Worktree list:** WHEN Mansour opens the worktree switcher, Gorge shall list the worktrees of the repository, the project folder included.
+- **REQ-09 — Pick worktree:** WHEN Mansour picks a worktree before the first message, Gorge shall run that chat in that worktree.
+- **REQ-10 — Move when done:** WHEN Mansour picks another worktree in a chat whose changes are merged and pushed, Gorge shall continue that chat in the picked worktree.
+- **REQ-15 — Not done yet:** IF the folder of a chat with messages has uncommitted files or commits missing from the main branch on the remote, THEN Gorge shall neither move the chat nor switch its branch.
+- **REQ-16 — Why not:** IF Gorge refuses to move a chat or switch its branch, THEN Gorge shall say what is not yet merged or pushed.
+- **REQ-17 — Not while working:** WHILE the agent of a chat with messages is working, Gorge shall neither move that chat nor switch its branch.
+- **REQ-11 — After a restart:** WHEN Gorge opens again, Gorge shall restore a worktree chat in its worktree.
+- **REQ-12 — Worktree gone:** IF the worktree of a chat no longer exists, THEN Gorge shall say so without continuing in the project folder.
+- **REQ-13 — Past conversations:** Gorge shall list the past conversations of a project's worktrees, removed ones included, under that project.
+- **REQ-14 — No repository:** IF the folder is not in a Git repository, THEN Gorge shall show neither switcher.
 
-- **REQ-18 — Changed elsewhere:** WHEN the branch of a chat's folder changes, AgentPier shall show the new branch.
-- **REQ-19 — No branch:** IF no branch is checked out, THEN AgentPier shall show the short commit id.
-- **REQ-20 — Continue in place:** WHEN Mansour continues a past conversation, AgentPier shall run it in the folder it last worked in.
-- **REQ-21 — Whole chat follows:** WHILE a chat is in a worktree, AgentPier shall use that folder for the chat's side panel, suggestions and branch display.
+- **REQ-18 — Changed elsewhere:** WHEN the branch of a chat's folder changes, Gorge shall show the new branch.
+- **REQ-19 — No branch:** IF no branch is checked out, THEN Gorge shall show the short commit id.
+- **REQ-20 — Continue in place:** WHEN Mansour continues a past conversation, Gorge shall run it in the folder it last worked in.
+- **REQ-21 — Whole chat follows:** WHILE a chat is in a worktree, Gorge shall use that folder for the chat's side panel, suggestions and branch display.
 
 ## Invariants & Boundaries
 
@@ -97,9 +97,9 @@ Verify: In a test repository with a second worktree, start a chat in that worktr
 - Decision: 2026-12-29 — This is built before creating and removing worktrees. Stated by Mansour. It replaces "no branch switching" for the status bar story of the Terminal theme.
 - Decision: 2026-12-29 — Approved by Mansour: The rule holds for every chat with messages, in the project folder too. A new chat with no messages has no changes of its own, so it only gets the warning.
 - Decision: 2026-12-29 — Approved by Mansour: "Merged and pushed" means no uncommitted or untracked files, and every commit is in the main branch on the remote, as last fetched.
-- Decision: 2026-12-29 — Approved by Mansour: AgentPier only checks this. Mansour or the agent does the merging and pushing.
+- Decision: 2026-12-29 — Approved by Mansour: Gorge only checks this. Mansour or the agent does the merging and pushing.
 - Unknown: whether Claude and Codex can each continue a conversation in another folder. Check this first. If either cannot, stop and ask Mansour before building REQ-10.
-- Extra check for the high risk: after a move, quit and reopen AgentPier, and see that the chat works in the picked worktree and the old one is unchanged.
+- Extra check for the high risk: after a move, quit and reopen Gorge, and see that the chat works in the picked worktree and the old one is unchanged.
 - Decision: 2026-12-29 — Approved by Mansour: A worktree's name is its folder name. Where that equals the project folder's name, as in Codex worktrees, the parent folder's name is added.
 - Decision: 2026-12-29 — Approved by Mansour: The cmux launcher gets no switchers.
 - Open question: How do the two switchers look in each theme? There is no design for them. Without one from Sally, the builder chooses layout and states.

@@ -48,7 +48,7 @@ fi
 
 # --- account: the config directory this session really uses. Its transcript lives
 # there; CLAUDE_CONFIG_DIR covers the moment before one exists. The badge text and
-# colours come from AgentPier's accounts.json (labels are names, not plan data).
+# colours come from Gorge's accounts.json (labels are names, not plan data).
 # Any directory not listed there gets no badge.
 case $transcript in
   */projects/*) profile=${transcript%%/projects/*} ;;

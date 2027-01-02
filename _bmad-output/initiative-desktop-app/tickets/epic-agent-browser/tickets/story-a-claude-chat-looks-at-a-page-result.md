@@ -10,14 +10,14 @@ baseline_revision: "91657d6a525e6d94df2055a2928ce0d8fda7867b"
 # A Claude chat looks at a page: result
 
 A Claude chat now has `browser_open`, `browser_read` and `browser_screenshot` on the in-app tool server.
-They act in one browser tab per chat that AgentPier opens for the agent. The code is in
-`composer/Sources/AgentPier/Workspace/AgentBrowser.swift`.
+They act in one browser tab per chat that Gorge opens for the agent. The code is in
+`composer/Sources/Gorge/Workspace/AgentBrowser.swift`.
 
 ## Verification & AC Proof
 
 "Live" is a real Claude Code 2.1.358 chat (Haiku, manual mode) on local demo pages. A temporary harness,
 removed afterwards, drove the app's own controller, chat and side panel. Nobody clicked through the app's
-window by hand. "Self-check" is `swift run AgentPier --self-check`.
+window by hand. "Self-check" is `swift run Gorge --self-check`.
 
 | ID | Implementation | Check | Observed result |
 | --- | --- | --- | --- |
@@ -54,7 +54,7 @@ window by hand. "Self-check" is `swift run AgentPier --self-check`.
 Medium: one fresh two-pass reviewer. Three findings, all fixed:
 
 - A page slower than 30 s was reported under its new address with the old page's content.
-- The browser card was matched by tool name, also for a user's MCP server named `agentpier`.
+- The browser card was matched by tool name, also for a user's MCP server named `gorge`.
 - `browser_open` without `url` answered "A message is needed."
 
 Not settled: two overlapping browser calls in one chat, and a screenshot while the main window is

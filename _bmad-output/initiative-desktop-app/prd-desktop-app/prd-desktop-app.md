@@ -1,5 +1,5 @@
 ---
-title: "AgentPier desktop app"
+title: "Gorge desktop app"
 template: prd
 version: 1.5.1
 status: final
@@ -11,7 +11,7 @@ sources:
   - ../../../AGENTS.md
 ---
 
-# AgentPier desktop app
+# Gorge desktop app
 
 ## Table of Contents
 - [Problem and users](#problem-and-users)
@@ -30,11 +30,11 @@ One user: Mansour, on their own Mac. This changes an existing native Swift app; 
 a new product. They want it as close as possible to the official Claude and Codex desktop apps.
 
 ## OKRs
-**Objective: AgentPier replaces the official Claude and Codex apps for daily work.**
+**Objective: Gorge replaces the official Claude and Codex apps for daily work.**
 
 | ID | Measure | Today | Passable | Good | Excellent | Measured by | Epics |
 |---|---|---|---|---|---|---|---|
-| OKR-1 | **Daily driver:** working days in a row with all Claude and Codex work done in AgentPier | Not measured | 5 | 10 | 30 | A daily tally by Mansour, read weekly | E01–E05, E07 |
+| OKR-1 | **Daily driver:** working days in a row with all Claude and Codex work done in Gorge | Not measured | 5 | 10 | 30 | A daily tally by Mansour, read weekly | E01–E05, E07 |
 | OKR-2 | **Nothing lost:** tabs or conversations lost after an accidental close, over the same days | Every tab is lost; conversations survive only in the CLIs' own files | 0 | 0 | 0 | Same tally, plus a forced quit before each release | E01, E03, E07 |
 
 Counter-metric for OKR-1: times a session had to move to a plain terminal because the chat
@@ -72,14 +72,14 @@ could not do something.
 ## Invariants
 Already rules in this repository ([AGENTS.md](../../../AGENTS.md)):
 
-- **INV-1 — No stored prompts:** AgentPier shall not store prompt text in preferences.
-- **INV-2 — Hands off logins:** AgentPier shall not directly read or change tokens, Keychain
+- **INV-1 — No stored prompts:** Gorge shall not store prompt text in preferences.
+- **INV-2 — Hands off logins:** Gorge shall not directly read or change tokens, Keychain
   items or `.claude.json`. Sign-in and sign-out go through each CLI.
 - **INV-3 — Agent settings are read-only:** The app shall not write to agent settings files.
 
 Decided for this work:
 
-- **INV-4 — Close is safe:** IF the app closes while an agent is working, THEN AgentPier shall
+- **INV-4 — Close is safe:** IF the app closes while an agent is working, THEN Gorge shall
   reopen the same tabs and offer to resume each conversation.
 - **INV-5 — Launcher keeps working:** Every epic shall leave the cmux launcher and installer working.
 - **INV-6 — Right account, right folder:** A chat shall run only under the account and folder its tab shows.
@@ -90,9 +90,9 @@ Decided for this work:
 | Noun | What it is | Record held by |
 |---|---|---|
 | Account | One sign-in for a provider, personal or work | `accounts.json`; the login stays with the CLI |
-| Project | A folder on this Mac | AgentPier |
-| Tab | One open session in a project, in the main area | AgentPier |
-| Side panel tab | One side chat, terminal, changes view, browser or MCP list beside a chat; it belongs to that chat | AgentPier |
+| Project | A folder on this Mac | Gorge |
+| Tab | One open session in a project, in the main area | Gorge |
+| Side panel tab | One side chat, terminal, changes view, browser or MCP list beside a chat; it belongs to that chat | Gorge |
 | Session | One conversation, tied to an account, model and effort | The provider's CLI |
 
 | Seam | What crosses | Other side |
@@ -102,7 +102,7 @@ Decided for this work:
 | Copilot CLI | Messages and approvals over Agent Client Protocol | GitHub, public preview |
 
 ## Journeys
-- **UJ-1 — Morning start:** Mansour opens AgentPier and chooses a project (E01). They pick an
+- **UJ-1 — Morning start:** Mansour opens Gorge and chooses a project (E01). They pick an
   account, a model and an effort level, and start a chat.
 - **UJ-2 — Second line of work:** In the same project they open a new tab with a different
   account or effort and keep working (E01, E02).

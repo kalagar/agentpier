@@ -35,7 +35,7 @@ The small launcher window looks like the approved "Quick Launcher" frame. It wor
 | REQ-01 | Open the launcher beside the frame | Texts, order, sizes and colours match, apart from differences decided in the Notes | Mansour compares by eye |
 | REQ-02 | Open it with more than four recent projects, one of them a favourite | Rows as in the frame, with the star and "Show all" | By hand in the app |
 | REQ-03 | Start one Claude and one Codex session | Each starts with the choices shown | By hand in the app |
-| INV-1 | Search AgentPier's preferences for a word from the message | No match | By hand |
+| INV-1 | Search Gorge's preferences for a word from the message | No match | By hand |
 | INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"` | It finishes | By hand |
 
 Verify: Open the launcher, compare it with the frame, and start a session from a recent project.

@@ -1,10 +1,10 @@
-# AgentPier
+# Gorge
 
-**Claude Code, Codex, GitHub Copilot and Gemini in one Mac window.** Ask Claude to make a change, open a second tab for a Codex review, and run tests beside the chat. AgentPier groups chats by project and keeps each chat’s terminals together.
+**Claude Code, Codex, GitHub Copilot and Gemini in one Mac window.** Ask Claude to make a change, open a second tab for a Codex review, and run tests beside the chat. Gorge groups chats by project and keeps each chat’s terminals together.
 
-[Website](https://kalagar.github.io/agentpier/) · [Run the Mac app](#run-the-mac-app) · [Start a session](#start-a-session) · [Check account usage](#check-account-usage) · [Set up cmux](#set-up-cmux)
+[Website](https://kalagar.github.io/gorge/) · [Run the Mac app](#run-the-mac-app) · [Start a session](#start-a-session) · [Check account usage](#check-account-usage) · [Set up cmux](#set-up-cmux)
 
-![An AgentPier chat with projects on the left, Claude's edits in the middle and the Changes panel showing the diff](docs/screenshots/changes.png)
+![An Gorge chat with projects on the left, Claude's edits in the middle and the Changes panel showing the diff](docs/screenshots/changes.png)
 
 *Screenshots show the app with demo projects and a stand-in agent.*
 
@@ -15,10 +15,10 @@ You need macOS 15 or later, Git and Swift 6. For chat, install and sign in to [C
 Run these commands in Terminal to try the app without replacing an installed copy.
 
 ```sh
-git clone https://github.com/kalagar/agentpier.git
-cd agentpier
+git clone https://github.com/kalagar/gorge.git
+cd gorge
 ./composer/scripts/build.sh --no-install
-open composer/.build/bundle/AgentPier.app
+open composer/.build/bundle/Gorge.app
 ```
 
 To install the app in `~/Applications`, or to update an installed copy, run this from the cloned repository.
@@ -27,7 +27,7 @@ To install the app in `~/Applications`, or to update an installed copy, run this
 ./update.sh
 ```
 
-It pulls the latest code, builds it and replaces the app and the `agentpier` command. Your settings stay as they are. Use `--no-pull` to install the code as it is in your folder. If AgentPier is open, quit and reopen it afterwards.
+It pulls the latest code, builds it and replaces the app and the `gorge` command. Your settings stay as they are. Use `--no-pull` to install the code as it is in your folder. If Gorge is open, quit and reopen it afterwards.
 
 The desktop app runs on its own. You only need the [cmux setup](#set-up-cmux) if you want to launch agents from cmux.
 
@@ -45,7 +45,7 @@ When an agent needs permission to run a command, the chat asks you first.
 
 ![Claude asking to run an npm command, with Deny, Always Allow and Allow buttons](docs/screenshots/approval.png)
 
-Press **⌘K** to find a project, tab or past chat by name. AgentPier saves unsent drafts locally in `drafts.json`. Your agent may also keep its own chat history.
+Press **⌘K** to find a project, tab or past chat by name. Gorge saves unsent drafts locally in `drafts.json`. Your agent may also keep its own chat history.
 
 ## Run tests beside the chat
 
@@ -64,7 +64,7 @@ and again to stop, or press Return to stop and send.
 
 ## Check account usage
 
-Send `/usage` in a chat to check the current account. AgentPier opens a usage window and keeps the command out of the conversation.
+Send `/usage` in a chat to check the current account. Gorge opens a usage window and keeps the command out of the conversation.
 
 **Settings** (⌘,) shows the limits and reset times of each account, when the agent reports them.
 
@@ -72,9 +72,9 @@ Send `/usage` in a chat to check the current account. AgentPier opens a usage wi
 
 ## Set up cmux
 
-If you use [cmux](https://www.cmux.dev/), AgentPier can open each session in a new workspace. The installer adds account buttons to the toolbar and a Claude status line with the current model, Git branch, context use and plan limits.
+If you use [cmux](https://www.cmux.dev/), Gorge can open each session in a new workspace. The installer adds account buttons to the toolbar and a Claude status line with the current model, Git branch, context use and plan limits.
 
-**Before you install**, the script can install missing tools and change your cmux and Ghostty settings. It also installs `~/Applications/AgentPier.app`, adds `~/.claude/statusline.sh` and sets `statusLine` in each configured Claude account. Backups go in `~/.config/cmux-kit/backups/`.
+**Before you install**, the script can install missing tools and change your cmux and Ghostty settings. It also installs `~/Applications/Gorge.app`, adds `~/.claude/statusline.sh` and sets `statusLine` in each configured Claude account. Backups go in `~/.config/cmux-kit/backups/`.
 
 From the cloned repository, run the guided setup.
 
@@ -86,7 +86,7 @@ Press Enter to accept the defaults or choose your own account labels. Quit and r
 
 ### Keep work and personal accounts separate
 
-The installer offers one or two Claude accounts and up to two Codex accounts. The default setup uses the first three rows below. You can change these names during setup, and each account's colour later in AgentPier under **Settings** (⌘,).
+The installer offers one or two Claude accounts and up to two Codex accounts. The default setup uses the first three rows below. You can change these names during setup, and each account's colour later in Gorge under **Settings** (⌘,).
 
 | Default label | Settings folder | Launch in cmux |
 | --- | --- | --- |
@@ -117,9 +117,9 @@ From the repository root, build the app and run its self-check.
 ```sh
 cd composer
 swift build
-swift run AgentPier --self-check
+swift run Gorge --self-check
 ```
 
 ## License
 
-AgentPier is an independent project under the [MIT license](LICENSE). Product names and logos belong to their owners.
+Gorge is an independent project under the [MIT license](LICENSE). Product names and logos belong to their owners.

@@ -1,9 +1,9 @@
 [core]
-project_name = "agentpier"
+project_name = "gorge"
 output_folder = "{project-root}/_bmad-output"
 
 [modules.core-tools]
-design_system = "{project-root}/composer/Sources/AgentPier/DesignSystem/Theme.swift"
+design_system = "{project-root}/composer/Sources/Gorge/DesignSystem/Theme.swift"
 
 [modules.method]
 repo_topology = "monorepo"

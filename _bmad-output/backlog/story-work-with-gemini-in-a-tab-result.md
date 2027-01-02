@@ -10,7 +10,7 @@ Built on 2026-12-31, on branch `story-17-gemini-tab`.
 
 ## Checked
 
-- `cd composer && swift run AgentPier --self-check` passed. New cases: no inherited Google key or credential, the four modes, a refused message keeps its text, the three sign-in states.
+- `cd composer && swift run Gorge --self-check` passed. New cases: no inherited Google key or credential, the four modes, a refused message keeps its text, the three sign-in states.
 - `./install.sh --yes --home "$(mktemp -d)"`: the cmux Gemini button runs `agy`.
 - One real turn with `agy` 1.6.7 over ACP, outside the app: a command asked first, Deny stopped it, no file was made. Loading that conversation replayed the message and the tool.
 

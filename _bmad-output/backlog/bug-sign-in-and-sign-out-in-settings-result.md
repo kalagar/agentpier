@@ -11,7 +11,7 @@ baseline_revision: "b5b092596bddffa34aec00460cb9def3b69f23bb"
 
 Settings checks the accounts again when a sign-in ends. "Sign In" can be used again after a failed login. A failed sign-out shows its reason.
 
-No real account was signed in or out. "Driver" means a temporary start option, removed again, that opened the app's real Settings and sign-in windows in a test home with stubs for `claude` and `codex`. "Self-check" means `AgentPier --self-check`.
+No real account was signed in or out. "Driver" means a temporary start option, removed again, that opened the app's real Settings and sign-in windows in a test home with stubs for `claude` and `codex`. "Self-check" means `Gorge --self-check`.
 
 ## Causes
 
@@ -24,7 +24,7 @@ It is not known which of these Mansour saw. A missing `claude` or `codex` in the
 
 ## Verification & AC Proof
 
-Paths are below `composer/Sources/AgentPier/Workspace/`.
+Paths are below `composer/Sources/Gorge/Workspace/`.
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 |---|---|---|---|
@@ -48,7 +48,7 @@ Later on 2026-12-27, this branch (cb49054) was merged with the open PR #21 (e9c4
 
 ## Rulings
 
-- Ruling: a failed sign-out uses the system's alert - Figma's frame 08 has no such state, and AgentPier uses this alert elsewhere - replace it when the state is designed.
+- Ruling: a failed sign-out uses the system's alert - Figma's frame 08 has no such state, and Gorge uses this alert elsewhere - replace it when the state is designed.
 
 ## Known limits
 

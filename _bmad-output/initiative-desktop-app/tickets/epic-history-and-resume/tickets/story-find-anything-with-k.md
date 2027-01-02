@@ -26,14 +26,14 @@ Mansour presses ⌘K, types part of a name and goes there. One search covers all
 
 ## Requirements
 
-- **E03-REQ-14 — Open search:** WHEN Mansour presses ⌘K or clicks Search, AgentPier shall open the search palette.
+- **E03-REQ-14 — Open search:** WHEN Mansour presses ⌘K or clicks Search, Gorge shall open the search palette.
 - **E03-REQ-15 — Groups:** The search palette shall group its results into open tabs, past conversations, projects and actions.
-- **E03-REQ-16 — Match:** WHEN Mansour types in the palette, AgentPier shall show the entries whose name contains the text.
+- **E03-REQ-16 — Match:** WHEN Mansour types in the palette, Gorge shall show the entries whose name contains the text.
 - **E03-REQ-17 — All projects:** The search palette shall search the past conversations of every project in the sidebar.
-- **E03-REQ-18 — Open a result:** WHEN Mansour presses Return on a result, AgentPier shall open it.
-- **E03-REQ-19 — Open in a new tab:** WHEN Mansour presses ⌘Return on a past conversation, AgentPier shall open it in a new tab.
-- **E03-REQ-20 — Show all:** WHEN Mansour clicks "Show all", AgentPier shall open the palette with all past conversations of that project.
-- **E03-REQ-21 — Close search:** WHEN Mansour presses Esc in the palette, AgentPier shall close it without a change.
+- **E03-REQ-18 — Open a result:** WHEN Mansour presses Return on a result, Gorge shall open it.
+- **E03-REQ-19 — Open in a new tab:** WHEN Mansour presses ⌘Return on a past conversation, Gorge shall open it in a new tab.
+- **E03-REQ-20 — Show all:** WHEN Mansour clicks "Show all", Gorge shall open the palette with all past conversations of that project.
+- **E03-REQ-21 — Close search:** WHEN Mansour presses Esc in the palette, Gorge shall close it without a change.
 
 ## Invariants & Boundaries
 
@@ -49,7 +49,7 @@ Mansour presses ⌘K, types part of a name and goes there. One search covers all
 | E03-REQ-14 | Press ⌘K, close, then click Search in the sidebar | The palette opens both times, over the dimmed window, with the cursor in its field | By hand in the app |
 | E03-REQ-14, from everywhere | Press ⌘K with the cursor in a draft, in a terminal and in the side panel's terminal | It opens; nothing is typed into the draft or the shell, and the terminal is not cleared | By hand in the app |
 | E03-REQ-14, already open | Press ⌘K while the palette is open | It closes, like Esc | By hand in the app |
-| E03-REQ-14, no project | Press ⌘K in an AgentPier without projects | It opens and offers only actions that work then, such as "Add project" | By hand in the app |
+| E03-REQ-14, no project | Press ⌘K in an Gorge without projects | It opens and offers only actions that work then, such as "Add project" | By hand in the app |
 | E03-REQ-14, menu open | Press ⌘K while the account or model menu is open | The menu closes and the palette opens | By hand in the app |
 | E03-REQ-15 | Type a word that is in the name of a tab, of a past conversation and of a project | Four groups in this order: Open tabs, Past conversations, Projects, Actions, as in the frame | By hand in the app |
 | E03-REQ-15, empty group | Type a word that only a project has | "Projects" and "Actions" show; the other headings do not | Self-check |
@@ -91,12 +91,12 @@ Mansour presses ⌘K, types part of a name and goes there. One search covers all
 | Many conversations | Search across all projects on this Mac | Results follow each letter without a visible wait | By hand in the app |
 | Small window | Open the palette in the narrowest and lowest window | The field and the hints stay visible, and the results scroll | By hand in the app |
 | VoiceOver | Search and move through the results with VoiceOver | It reads the group, name, project and state or age, and the number of results | By hand in the app |
-| INV-1 | Search for a made-up word, open a result and quit. Search `~/.config/session-composer`, `~/.cache/agentpier` and AgentPier's own preferences for it | No match | By hand |
+| INV-1 | Search for a made-up word, open a result and quit. Search `~/.config/session-composer`, `~/.cache/gorge` and Gorge's own preferences for it | No match | By hand |
 | INV-6 | Open a conversation of the second Codex account from the palette and ask for `$CODEX_HOME` and the folder | Both belong to the account and project the tab shows | By hand in the app |
 | INV-7 | Open three past conversations from the palette and wait one minute | No agent works and no message is sent | By hand in the app |
-| INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit AgentPier, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/AgentPier.app/Contents/MacOS/AgentPier --agent codex` | The installer finishes. The launcher opens with Codex chosen; ⌘F still opens its project list | By hand |
+| INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit Gorge, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/Gorge.app/Contents/MacOS/Gorge --agent codex` | The installer finishes. The launcher opens with Codex chosen; ⌘F still opens its project list | By hand |
 
-Self-check means `cd composer && swift run AgentPier --self-check`, with these cases added. It uses made-up conversations.
+Self-check means `cd composer && swift run Gorge --self-check`, with these cases added. It uses made-up conversations.
 
 Verify: Press ⌘K, type a word from the title of an old conversation in another project, press Return, and continue it.
 

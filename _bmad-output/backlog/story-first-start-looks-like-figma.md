@@ -14,19 +14,19 @@ risk: low
 
 ## Description
 
-An AgentPier without projects welcomes Mansour with the approved "First Run" screen. Today it shows only "No projects", one sentence and a button. Mansour compares the result with Figma before the ticket is done.
+An Gorge without projects welcomes Mansour with the approved "First Run" screen. Today it shows only "No projects", one sentence and a button. Mansour compares the result with Figma before the ticket is done.
 
 - **Centre:** "Add your first project", the button with its shortcut, and the hint to drop a folder.
 - **Accounts:** each account with its sign-in state, and "Sign In" where it is signed out.
 
 ## Requirements
 
-- **REQ-01 — First Run:** WHILE AgentPier has no projects, the workspace shall show the screen of the Figma frame "07 First Run".
-- **REQ-02 — Add by button:** WHEN Mansour clicks "Add Project", AgentPier shall let him choose a folder.
-- **REQ-03 — Add by drop:** WHEN Mansour drops a folder on the window, AgentPier shall add it as a project.
-- **REQ-04 — Not a folder:** IF the dropped item is not a folder, THEN AgentPier shall add nothing.
+- **REQ-01 — First Run:** WHILE Gorge has no projects, the workspace shall show the screen of the Figma frame "07 First Run".
+- **REQ-02 — Add by button:** WHEN Mansour clicks "Add Project", Gorge shall let him choose a folder.
+- **REQ-03 — Add by drop:** WHEN Mansour drops a folder on the window, Gorge shall add it as a project.
+- **REQ-04 — Not a folder:** IF the dropped item is not a folder, THEN Gorge shall add nothing.
 - **REQ-05 — Accounts:** The screen shall show the sign-in state of each account.
-- **REQ-06 — Sign in:** WHEN Mansour clicks "Sign In", AgentPier shall start the sign-in of that account.
+- **REQ-06 — Sign in:** WHEN Mansour clicks "Sign In", Gorge shall start the sign-in of that account.
 
 ## Invariants & Boundaries
 
@@ -38,14 +38,14 @@ An AgentPier without projects welcomes Mansour with the approved "First Run" scr
 
 | Case / ID | Input / Condition | Expected Observable Output | Check Method |
 |---|---|---|---|
-| REQ-01 | Open AgentPier without projects at 1280 × 1024, beside the frame | Texts, order, sizes and colours match | Mansour compares by eye |
+| REQ-01 | Open Gorge without projects at 1280 × 1024, beside the frame | Texts, order, sizes and colours match | Mansour compares by eye |
 | REQ-02 | Click "Add Project", then try ⌘O | Both open the folder choice; the chosen folder is the first project | By hand in the app |
 | REQ-03 | Drop a folder on the sidebar, then in a new try on the centre | It is added both times | By hand in the app |
 | REQ-04 | Drop a file | No project is added | By hand in the app |
 | REQ-05 | Compare the states with those in Settings | The same | By hand in the app |
 | REQ-06 | Click "Sign In" on a signed-out account and finish the login | The row changes to "Signed in" | By hand in the app |
 
-Verify: Start AgentPier without projects, compare it with the frame, and add a project by dropping a folder.
+Verify: Start Gorge without projects, compare it with the frame, and add a project by dropping a folder.
 
 ## References
 

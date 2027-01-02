@@ -40,7 +40,7 @@ Mansour sees in the tab strip which chat works, waits for an answer or is finish
 - **REQ-21 — Shrink:** WHEN Mansour opens another tab, all tabs shall become narrower, down to 140 points at 100% zoom.
 - **REQ-22 — Scroll:** IF the tabs do not fit at their smallest width, THEN the strip shall scroll sideways.
 - **REQ-23 — Selected in view:** WHEN Mansour selects a tab outside the visible part, the strip shall scroll to it.
-- **REQ-24 — Middle click:** WHEN Mansour clicks a tab with the middle mouse button, AgentPier shall close that tab without selecting it first.
+- **REQ-24 — Middle click:** WHEN Mansour clicks a tab with the middle mouse button, Gorge shall close that tab without selecting it first.
 - **REQ-25 — Warn while working:** IF an agent is working in the tab, THEN the middle click shall ask for the same confirmation as the close button.
 - **REQ-05 — Pointer:** WHILE the pointer is over a tab that is not selected, the tab shall have the fill of the variant "Hover".
 - **REQ-06 — Working:** WHILE an agent works, its tab shall show the progress icon with the word "Working".
@@ -61,7 +61,7 @@ Mansour sees in the tab strip which chat works, waits for an answer or is finish
 - Must not change: how the sidebar and the ⌘K search show states.
 - Must not change: opening, selecting and restoring tabs, the other ways to close a tab, the shortcuts, and the height of the strip.
 - Must not change: the account's colour in the message box, glow, effort and send.
-- Out: the light look; owner: "AgentPier has a light look".
+- Out: the light look; owner: "Gorge has a light look".
 
 ## Verification
 
@@ -86,7 +86,7 @@ Mansour sees in the tab strip which chat works, waits for an answer or is finish
 | REQ-13 | Open eight tabs with long titles in a narrow window, at 100% and at the largest zoom | Titles are cut with "…"; the state's icons stay | By hand in the app |
 | REQ-14 | Rest the pointer on a tab of "Claude Work" | The tooltip names the account | By hand in the app |
 | REQ-15 | Move through a working, an idle and a narrow tab with VoiceOver | Title, state and account are read | By hand in the app |
-| Existing states | Run the self-check | It passes | `cd composer && swift run AgentPier --self-check` |
+| Existing states | Run the self-check | It passes | `cd composer && swift run Gorge --self-check` |
 | INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`, then open the launcher in the scratch app | Both work as before | By hand |
 | INV-6 | Ask for `$CLAUDE_CONFIG_DIR` in a tab of each Claude account | The folder of the account the tooltip names | By hand in the app |
 
@@ -100,7 +100,7 @@ Verify: Run `./composer/scripts/scratch-app.sh`, open two chats and a terminal, 
 - design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=1-3200 (10 Component Sheet, "Tab states")
 - design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=25-1724 (03a New Session / Claude, equal widths)
 - design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=1-986 (01 Main Workspace, tabs in the strip)
-- draft of the design — https://stitch.withgoogle.com/projects/8417505198568377442, screen "AgentPier — Component Sheet" (id c3f0193219bd4eea8d06290a9145bceb), section "Tab states"
+- draft of the design — https://stitch.withgoogle.com/projects/8417505198568377442, screen "Gorge — Component Sheet" (id c3f0193219bd4eea8d06290a9145bceb), section "Tab states"
 
 ## Notes
 

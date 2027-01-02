@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Install AgentPier, or update it: pulls the latest code, builds the app and
+# Install Gorge, or update it: pulls the latest code, builds the app and
 # replaces the installed one. For the cmux setup, see install.sh.
 #
 #   ./update.sh               pull, build and install
@@ -22,7 +22,7 @@ set -euo pipefail
   done
   die() { print -u2 -r -- "$1"; exit 1; }
 
-  [[ $(uname -s) == Darwin ]] || die "AgentPier needs macOS."
+  [[ $(uname -s) == Darwin ]] || die "Gorge needs macOS."
   macos=$(sw_vers -productVersion)
   (( ${macos%%.*} >= 15 )) || die "macOS 15 or later is required (found $macos)."
   xcode-select -p >/dev/null 2>&1 || die "Apple Command Line Tools are needed. Run: xcode-select --install"
@@ -37,16 +37,16 @@ set -euo pipefail
     fi
   fi
 
-  print "Building AgentPier…"
+  print "Building Gorge…"
   "$root/composer/scripts/build.sh" "${build_args[@]}"
 
   if (( ${#build_args} )); then
-    print "Built $root/composer/.build/bundle/AgentPier.app (not installed)."
-  elif pgrep -f "$HOME/Applications/AgentPier.app/Contents/MacOS/AgentPier" >/dev/null; then
+    print "Built $root/composer/.build/bundle/Gorge.app (not installed)."
+  elif pgrep -f "$HOME/Applications/Gorge.app/Contents/MacOS/Gorge" >/dev/null; then
     # Not quit here: that would end the running chats.
-    print "AgentPier is running. Quit and reopen it to use the new version."
+    print "Gorge is running. Quit and reopen it to use the new version."
   else
-    print "Done. Open it with: open ~/Applications/AgentPier.app"
+    print "Done. Open it with: open ~/Applications/Gorge.app"
   fi
   exit
 }

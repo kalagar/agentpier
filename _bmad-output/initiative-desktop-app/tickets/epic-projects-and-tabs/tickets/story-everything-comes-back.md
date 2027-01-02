@@ -33,13 +33,13 @@ Started chats already come back after a restart. This story brings back the rest
 
 ## Requirements
 
-- **E01-REQ-07 — Restore:** WHEN AgentPier opens, AgentPier shall restore the projects, tabs, tab order and selection from the last run.
-- **E01-REQ-08 — Unsent text:** WHEN AgentPier opens, AgentPier shall restore the saved unsent text of each tab.
-- **E01-REQ-13 — Damaged state:** IF the saved state cannot be read, THEN AgentPier shall keep the damaged file under another name.
-- **E01-REQ-18 — Missing account:** IF the account of a tab is not configured, THEN AgentPier shall refuse to run that tab under another account.
-- **E01-REQ-19 — Reopen a tab:** WHEN Mansour presses ⇧⌘T, AgentPier shall reopen the last closed tab.
-- **E01-REQ-20 (OKR-2) — Restore count:** WHEN AgentPier opens, AgentPier shall log how many saved tabs it restored and how many failed.
-- **E01-REQ-22 — Save as you type:** WHEN Mansour stops typing for one second, AgentPier shall save the unsent text of that tab.
+- **E01-REQ-07 — Restore:** WHEN Gorge opens, Gorge shall restore the projects, tabs, tab order and selection from the last run.
+- **E01-REQ-08 — Unsent text:** WHEN Gorge opens, Gorge shall restore the saved unsent text of each tab.
+- **E01-REQ-13 — Damaged state:** IF the saved state cannot be read, THEN Gorge shall keep the damaged file under another name.
+- **E01-REQ-18 — Missing account:** IF the account of a tab is not configured, THEN Gorge shall refuse to run that tab under another account.
+- **E01-REQ-19 — Reopen a tab:** WHEN Mansour presses ⇧⌘T, Gorge shall reopen the last closed tab.
+- **E01-REQ-20 (OKR-2) — Restore count:** WHEN Gorge opens, Gorge shall log how many saved tabs it restored and how many failed.
+- **E01-REQ-22 — Save as you type:** WHEN Mansour stops typing for one second, Gorge shall save the unsent text of that tab.
 
 ## Invariants & Boundaries
 
@@ -67,7 +67,7 @@ Started chats already come back after a restart. This story brings back the rest
 | Older version | Open the saved state with the build from before this story | The started chats are listed | By hand in the app |
 | INV-1 | Type unsent text, then search the preferences file for it | No match | By hand |
 | INV-4 | Force-quit while an agent works, then reopen | The same tabs return | By hand |
-| INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit AgentPier, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/AgentPier.app/Contents/MacOS/AgentPier --agent claude` | The installer finishes and the launcher window of the new build opens | By hand |
+| INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit Gorge, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/Gorge.app/Contents/MacOS/Gorge --agent claude` | The installer finishes and the launcher window of the new build opens | By hand |
 | INV-6 | Compare the account and folder in the tab with the running process | They match | By hand |
 
 Verify: With two projects, several tabs and a half-written message open, force-quit the app and reopen it: everything is back in the same order.
@@ -80,9 +80,9 @@ Verify: With two projects, several tabs and a half-written message open, force-q
 ## Notes
 
 - Decision: 2026-12-26 — Saved state, unsent text and the restore log sit in `~/.config/session-composer/`, apart from `preferences.json`; the builder records the file names here.
-- Decision: 2026-12-26 — Cut down to what `main` lacks at 169be51. Reference: `composer/Sources/AgentPier/Workspace/SessionHistory.swift` (`SavedSessions`), `SessionStore.swift` (`keepSaved`) and `WorkspaceController.swift` (`restore`). Found by reading the code, not by running it.
+- Decision: 2026-12-26 — Cut down to what `main` lacks at 169be51. Reference: `composer/Sources/Gorge/Workspace/SessionHistory.swift` (`SavedSessions`), `SessionStore.swift` (`keepSaved`) and `WorkspaceController.swift` (`restore`). Found by reading the code, not by running it.
 - Decision: 2026-12-26 — Unsent text is saved. This replaces the rule in `_bmad-output/plan-session-restore.md` that drafts are not saved.
 - Decision: 2026-12-26 — Closing the window quits the app unless an agent is working, so idle tabs never block the cmux launcher. An agent waiting for an answer counts as working. A command running in a terminal tab does not, so it ends. Confirmed by Mansour.
 - Decision: 2026-12-26 — Refined against the tab code merged in d28d71a. The first-message rule, the length of the ⇧⌘T list and the warning on removing a project were added by Sofia so that nothing is lost silently.
 - Decision: 2026-12-26 — File names, recorded by the builder: `sessions.json` (projects and tabs; its `sessions` key repeats the started chats for older versions), `drafts.json` (unsent text), `restores.txt` (restore log). A damaged file becomes `<name>.damaged-<time>.json`. `drafts.json` is set aside together with a damaged `sessions.json`, so the app opens empty.
-- Decision: 2026-12-26 — With the window closed, AgentPier quits by itself when the last agent finishes, so it does not block the cmux launcher. An agent waiting for an answer still counts as working; an open Settings or sign-in window keeps the app running. Confirmed by Mansour.
+- Decision: 2026-12-26 — With the window closed, Gorge quits by itself when the last agent finishes, so it does not block the cmux launcher. An agent waiting for an answer still counts as working; an open Settings or sign-in window keeps the app running. Confirmed by Mansour.

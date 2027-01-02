@@ -35,8 +35,8 @@ A new chat looks like the approved Figma frames: a sidebar with "New chat" and "
 
 ## Requirements
 
-- **E01-REQ-33 — New Session:** WHEN a new chat opens, AgentPier shall show the shared sidebar, tab strip and centered composer from the approved frames.
-- **E01-REQ-34 — Working controls:** AgentPier shall keep project, account, model, effort, voice, send and keyboard actions reachable as the window narrows.
+- **E01-REQ-33 — New Session:** WHEN a new chat opens, Gorge shall show the shared sidebar, tab strip and centered composer from the approved frames.
+- **E01-REQ-34 — Working controls:** Gorge shall keep project, account, model, effort, voice, send and keyboard actions reachable as the window narrows.
 
 ## Invariants & Boundaries
 
@@ -78,7 +78,7 @@ A new chat looks like the approved Figma frames: a sidebar with "New chat" and "
 | After a restart | Quit with two projects and unsent text in three tabs, then reopen | Projects, tabs, order, selection and texts are back | By hand in the app |
 | Suggested replies | Hold a few turns with Claude after starting from the new layout | A suggestion shows in the chat's message box, and Tab takes it, as before | By hand in the app |
 | INV-6 | Select the second project, start a chat with the second Claude account, and ask for its folder | It runs in the second project's folder and under that account; the message box named that account before the start | By hand in the app |
-| INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit AgentPier, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/AgentPier.app/Contents/MacOS/AgentPier --agent claude` | The installer finishes. The launcher window opens with the folder choice and recent projects, and a session starts from it | By hand |
+| INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit Gorge, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/Gorge.app/Contents/MacOS/Gorge --agent claude` | The installer finishes. The launcher window opens with the folder choice and recent projects, and a session starts from it | By hand |
 
 Mansour does the comparison with the frames.
 

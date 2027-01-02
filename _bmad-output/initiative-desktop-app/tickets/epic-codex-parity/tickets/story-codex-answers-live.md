@@ -19,7 +19,7 @@ risk: medium
 
 Codex answers appear word by word, and Mansour can stop Codex or add a message while it works. Today a Codex answer shows only when it is complete, and a message cannot be sent before that.
 
-- **How:** AgentPier talks to Codex through its app interface (`codex app-server`) instead of starting `codex exec` for every message.
+- **How:** Gorge talks to Codex through its app interface (`codex app-server`) instead of starting `codex exec` for every message.
 - **Older conversations:** they continue in the same tab. Nothing has to be converted.
 - **Stop:** ends the turn. The text received so far stays, and the next message continues the conversation.
 - **Message while working:** it joins the running turn. If that turn has just ended, it starts the next one.
@@ -29,14 +29,14 @@ Codex answers appear word by word, and Mansour can stop Codex or add a message w
 
 ## Requirements
 
-- **E02-REQ-01 — Live text:** WHILE Codex writes an answer, AgentPier shall show the text as it arrives.
-- **E02-REQ-02 — Same choices:** AgentPier shall run each Codex tab with the account, model, effort and folder shown in that tab.
-- **E02-REQ-03 — Older conversations:** WHEN Mansour sends a message in a Codex conversation from before this change, AgentPier shall continue that conversation.
-- **E02-REQ-04 — Stop:** WHEN Mansour presses Stop, AgentPier shall end the current Codex turn.
-- **E02-REQ-05 — After Stop:** WHEN Mansour sends a message after Stop, AgentPier shall continue the same conversation.
-- **E02-REQ-06 — Message while working:** WHEN Mansour sends a message while Codex works, AgentPier shall add it to the running turn.
-- **E02-REQ-07 — Connection lost:** IF the Codex process ends during a turn, THEN AgentPier shall show the reason in its tab.
-- **E02-REQ-16 (OKR-1) — Days used:** WHEN Mansour sends the first message of a day in a Codex tab, AgentPier shall log the date.
+- **E02-REQ-01 — Live text:** WHILE Codex writes an answer, Gorge shall show the text as it arrives.
+- **E02-REQ-02 — Same choices:** Gorge shall run each Codex tab with the account, model, effort and folder shown in that tab.
+- **E02-REQ-03 — Older conversations:** WHEN Mansour sends a message in a Codex conversation from before this change, Gorge shall continue that conversation.
+- **E02-REQ-04 — Stop:** WHEN Mansour presses Stop, Gorge shall end the current Codex turn.
+- **E02-REQ-05 — After Stop:** WHEN Mansour sends a message after Stop, Gorge shall continue the same conversation.
+- **E02-REQ-06 — Message while working:** WHEN Mansour sends a message while Codex works, Gorge shall add it to the running turn.
+- **E02-REQ-07 — Connection lost:** IF the Codex process ends during a turn, THEN Gorge shall show the reason in its tab.
+- **E02-REQ-16 (OKR-1) — Days used:** WHEN Mansour sends the first message of a day in a Codex tab, Gorge shall log the date.
 
 ## Invariants & Boundaries
 
@@ -52,7 +52,7 @@ Codex answers appear word by word, and Mansour can stop Codex or add a message w
 | E02-REQ-01 | Ask Codex for a long answer | Text appears in many small steps while Codex still works, not in one block at the end | By hand in the app |
 | E02-REQ-01 | A recorded turn with two text messages and a command between them | Two answers and one command card in the right order; no text missing or doubled when the final message arrives | Self-check |
 | E02-REQ-01 | Codex edits a file, runs a command that fails, and searches the web | Each shows as a card, as before this change; the failed one is marked | Self-check; look by hand |
-| E02-REQ-01 | A recorded turn with message types that AgentPier does not know | They are skipped, and the rest shows | Self-check |
+| E02-REQ-01 | A recorded turn with message types that Gorge does not know | They are skipped, and the rest shows | Self-check |
 | E02-REQ-02 | Two tabs in different projects with different accounts, models and effort levels, both working at once | Each conversation is saved under its own account, and its record names the folder, model and effort of its tab | By hand in the app |
 | E02-REQ-02 | Restart, then send a message in both tabs | The same account, folder, model and effort are used again | By hand in the app |
 | E02-REQ-03 | Before installing this change, tell Codex a word and quit. Open the new build, and ask for the word | Earlier messages show, and Codex answers with the word in the same conversation | By hand in the app |
@@ -70,16 +70,16 @@ Codex answers appear word by word, and Mansour can stop Codex or add a message w
 | E02-REQ-07, sign-out | Sign out of one Codex account, then send a message under each account | The first tab shows Codex's reason; the other account works | By hand in the app |
 | E02-REQ-16 (OKR-1) | Remove today's line from a test copy of `days.txt`, then send two messages in a Codex tab | Today's date is in the file once | By hand in the app |
 | Permissions | Ask Codex to change a file in the project, then one outside it | The first works without a question; the second is refused, as today | By hand in the app |
-| Unexpected question | Codex sends a request that needs an answer from AgentPier | AgentPier refuses it, and the turn goes on or ends; it does not hang | Self-check |
+| Unexpected question | Codex sends a request that needs an answer from Gorge | Gorge refuses it, and the turn goes on or ends; it does not hang | Self-check |
 | Suggestions in Claude | Use a Claude tab beside a working Codex tab | Claude's live text, approvals and suggested replies work as before | By hand in the app |
 | Conversation gone | Move the conversation file away, then send a message | As in "Conversations continue": the reason, a new chat, and the message back in the input | By hand in the app |
 | INV-1 | Send a made-up word, quit, then search `preferences.json` and `sessions.json` in `~/.config/session-composer/` for it | No match | By hand |
 | INV-3 | Compare a checksum of each account's `config.toml` before and after a session with another model | The files are the same | By hand |
 | INV-4 | Force-quit while Codex runs a command, reopen | The tab is back and says "Stopped"; no Codex process or command from before is left | By hand |
-| INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit AgentPier, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/AgentPier.app/Contents/MacOS/AgentPier --agent codex` | The installer finishes, and the launcher window of the new build opens with Codex chosen | By hand |
+| INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit Gorge, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/Gorge.app/Contents/MacOS/Gorge --agent codex` | The installer finishes, and the launcher window of the new build opens with Codex chosen | By hand |
 | INV-7 | Reopen a Codex tab and wait one minute without sending | No turn starts, and the conversation file does not change | By hand |
 
-Self-check means `cd composer && swift run AgentPier --self-check`, with these cases added from recorded Codex messages. The recordings hold made-up text only.
+Self-check means `cd composer && swift run Gorge --self-check`, with these cases added from recorded Codex messages. The recordings hold made-up text only.
 
 Verify: Reopen an older Codex conversation, ask for a long answer, watch it appear word by word, add a message halfway, press Stop, then continue.
 

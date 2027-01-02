@@ -17,15 +17,15 @@ risk: low
 
 ## Description
 
-A short trial with Mansour's personal and work Copilot accounts. It shows whether both can answer at the same time, each under its own name, without AgentPier touching a token. It also collects what "Work with Copilot in a tab" needs to know. No app code is written.
+A short trial with Mansour's personal and work Copilot accounts. It shows whether both can answer at the same time, each under its own name, without Gorge touching a token. It also collects what "Work with Copilot in a tab" needs to know. No app code is written.
 
 **Mansour does:** install the Copilot CLI, sign in to both accounts, and say when that is done. **The builder does:** everything marked "Trial script", in an empty test folder, with a few short messages. They count towards the plan of each account.
 
 ## What the result decides
 
-- **Each account stays separate, chosen by its own folder:** AgentPier offers both accounts, set up like the others.
-- **Only possible by switching inside Copilot:** AgentPier offers both only if a program can choose the account and see that it is the right one.
-- **Not separate, or it cannot be made sure:** AgentPier offers one Copilot account, and E06-REQ-05 is dropped.
+- **Each account stays separate, chosen by its own folder:** Gorge offers both accounts, set up like the others.
+- **Only possible by switching inside Copilot:** Gorge offers both only if a program can choose the account and see that it is the right one.
+- **Not separate, or it cannot be made sure:** Gorge offers one Copilot account, and E06-REQ-05 is dropped.
 - **The connection lacks approvals or continuing:** the epic goes back to Mansour before anything is built.
 
 ## Invariants & Boundaries
@@ -45,7 +45,7 @@ A short trial with Mansour's personal and work Copilot accounts. It shows whethe
 | Other way | Only if the folders do not separate: keep both accounts in one folder and choose with `/user switch` in two windows | Written down: whether each window keeps its account, and whether a program can choose it at the start | By hand, Mansour, and trial script |
 | Side by side | Start one connection (`copilot --acp`) per account and send both a message at the same moment, three times | Both answer every time, and each under its own account | Trial script |
 | Which account | Look for a way in which a program sees the account of a connection, without a token | A command or message that names it, or the finding that there is none | Trial script |
-| Wrong account, not signed in | Start a connection with an empty `COPILOT_HOME` while `gh` is signed in | Written down: whether Copilot answers with the account of `gh`, and how AgentPier can prevent it | Trial script |
+| Wrong account, not signed in | Start a connection with an empty `COPILOT_HOME` while `gh` is signed in | Written down: whether Copilot answers with the account of `gh`, and how Gorge can prevent it | Trial script |
 | Wrong account, variable | Start a connection with a made-up value in `GH_TOKEN`, then without this variable | Written down: whether the variable wins over the sign-in, and that removing it is enough | Trial script |
 | Sign out | Sign out of the work account with `/logout` | The personal account still answers, and `gh` is still signed in | By hand, Mansour |
 | Program can sign in and out | Look for a sign-out and a sign-in state that a program can use | The command, or the finding that Copilot's own window is needed | Trial script |

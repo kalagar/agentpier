@@ -17,7 +17,7 @@ status: in-progress
 
 ## Description
 
-GitHub Copilot becomes the third agent in AgentPier, beside Claude and Codex. Mansour chooses a Copilot account for a tab, chats with it, and answers its approvals the same way. A short trial comes first, because GitHub does not document whether a personal and a work account can run at the same time.
+GitHub Copilot becomes the third agent in Gorge, beside Claude and Codex. Mansour chooses a Copilot account for a tab, chats with it, and answers its approvals the same way. A short trial comes first, because GitHub does not document whether a personal and a work account can run at the same time.
 
 ## Outcome
 
@@ -25,10 +25,10 @@ A Copilot account is chosen and used like any other account. This epic moves no 
 
 ## Invariants
 
-- **INV-1 — No stored prompts:** AgentPier shall not store prompt text in preferences.
-- **INV-2 — Hands off logins:** AgentPier shall not directly read or change tokens, Keychain items or `.claude.json`. Sign-in and sign-out go through each CLI.
+- **INV-1 — No stored prompts:** Gorge shall not store prompt text in preferences.
+- **INV-2 — Hands off logins:** Gorge shall not directly read or change tokens, Keychain items or `.claude.json`. Sign-in and sign-out go through each CLI.
 - **INV-3 — Agent settings are read-only:** The app shall not write to agent settings files.
-- **INV-4 — Close is safe:** IF the app closes while an agent is working, THEN AgentPier shall reopen the same tabs and offer to resume each conversation.
+- **INV-4 — Close is safe:** IF the app closes while an agent is working, THEN Gorge shall reopen the same tabs and offer to resume each conversation.
 - **INV-5 — Launcher keeps working:** Every epic shall leave the cmux launcher and installer working.
 - **INV-6 — Right account, right folder:** A chat shall run only under the account and folder its tab shows.
 - **INV-7 — Resume waits for you:** Resuming a conversation shall not send a message or run a command until Mansour presses Return.
@@ -37,29 +37,29 @@ A Copilot account is chosen and used like any other account. This epic moves no 
 
 **Accounts**
 
-- **E06-REQ-01 — Choose Copilot:** AgentPier shall list the Copilot account in the account menu of a new session.
-- **E06-REQ-03 — Sign in and out:** WHEN Mansour chooses to sign the Copilot account in or out, AgentPier shall open the Copilot CLI in the sign-in window.
+- **E06-REQ-01 — Choose Copilot:** Gorge shall list the Copilot account in the account menu of a new session.
+- **E06-REQ-03 — Sign in and out:** WHEN Mansour chooses to sign the Copilot account in or out, Gorge shall open the Copilot CLI in the sign-in window.
 - **E06-REQ-04 — Sign-in state:** The Accounts window shall show whether the Copilot account is signed in.
-- **E06-REQ-06 — CLI missing:** IF the Copilot CLI is not installed, THEN AgentPier shall say so in the new session view.
-- **E06-REQ-07 — Not allowed:** IF GitHub refuses the account, THEN AgentPier shall show GitHub's reason in the tab.
+- **E06-REQ-06 — CLI missing:** IF the Copilot CLI is not installed, THEN Gorge shall say so in the new session view.
+- **E06-REQ-07 — Not allowed:** IF GitHub refuses the account, THEN Gorge shall show GitHub's reason in the tab.
 
 **Chat**
 
-- **E06-REQ-08 — Live text:** WHILE Copilot writes an answer, AgentPier shall show the text as it arrives.
-- **E06-REQ-09 — Same choices:** AgentPier shall run each Copilot tab with the account, model, effort and folder shown in that tab.
-- **E06-REQ-10 — Stop:** WHEN Mansour presses Stop, AgentPier shall end the current Copilot turn.
-- **E06-REQ-11 — Ask first:** WHEN Copilot requests an approval, AgentPier shall show the approval card in its tab.
-- **E06-REQ-12 — Pass on the answer:** WHEN Mansour answers an approval, AgentPier shall send that answer to Copilot.
-- **E06-REQ-13 — Unknown request:** IF Copilot sends a request that AgentPier does not support, THEN AgentPier shall refuse it.
-- **E06-REQ-14 — Connection lost:** IF the Copilot process ends during a turn, THEN AgentPier shall show the reason in its tab.
-- **E06-REQ-15 — After a restart:** WHEN AgentPier opens again, AgentPier shall restore each Copilot tab with its conversation.
+- **E06-REQ-08 — Live text:** WHILE Copilot writes an answer, Gorge shall show the text as it arrives.
+- **E06-REQ-09 — Same choices:** Gorge shall run each Copilot tab with the account, model, effort and folder shown in that tab.
+- **E06-REQ-10 — Stop:** WHEN Mansour presses Stop, Gorge shall end the current Copilot turn.
+- **E06-REQ-11 — Ask first:** WHEN Copilot requests an approval, Gorge shall show the approval card in its tab.
+- **E06-REQ-12 — Pass on the answer:** WHEN Mansour answers an approval, Gorge shall send that answer to Copilot.
+- **E06-REQ-13 — Unknown request:** IF Copilot sends a request that Gorge does not support, THEN Gorge shall refuse it.
+- **E06-REQ-14 — Connection lost:** IF the Copilot process ends during a turn, THEN Gorge shall show the reason in its tab.
+- **E06-REQ-15 — After a restart:** WHEN Gorge opens again, Gorge shall restore each Copilot tab with its conversation.
 - **E06-REQ-16 — Launcher:** The cmux toolbar and launcher shall leave out Copilot accounts.
-- **E06-REQ-20 — Permission level:** WHEN Mansour picks a permission level in a Copilot tab, AgentPier shall run that tab with it.
+- **E06-REQ-20 — Permission level:** WHEN Mansour picks a permission level in a Copilot tab, Gorge shall run that tab with it.
 
 **Past conversations**
 
-- **E06-REQ-17 — History:** AgentPier shall list past Copilot conversations under their project.
-- **E06-REQ-18 — Reopen:** WHEN Mansour opens a past Copilot conversation, AgentPier shall open it as a tab.
+- **E06-REQ-17 — History:** Gorge shall list past Copilot conversations under their project.
+- **E06-REQ-18 — Reopen:** WHEN Mansour opens a past Copilot conversation, Gorge shall open it as a tab.
 - **E06-REQ-19 — Search:** The search palette shall find Copilot conversations by title.
 
 ## Story Coverage Matrix

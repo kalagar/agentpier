@@ -27,7 +27,7 @@ The epic makes a Codex tab work like a Claude tab: live text, and a question bef
 
 ## Findings
 
-"Confirmed" means checked again in the final code or in a run. "Reported" means a reviewer traced it in the code and it was not checked a second time. Paths are below [composer/Sources/AgentPier](../../../../composer/Sources/AgentPier).
+"Confirmed" means checked again in the final code or in a run. "Reported" means a reviewer traced it in the code and it was not checked a second time. Paths are below [composer/Sources/Gorge](../../../../composer/Sources/Gorge).
 
 ### Evidence for the hand tests
 
@@ -120,7 +120,7 @@ All are proposals. Nothing has been applied.
 |---|---|---|---|
 | A1 | Say how the hand tests of 2.1 and 2.2 were done. If they were not done in the installed build, repeat the six points of 2.2 and the five of 2.1, then correct both plans (F1 to F4) | Verification | Mansour |
 | A2 | Set up the second Codex account and use both side by side. Or change the "Done when" point if one account is enough (F2) | Verification or spec reconciliation | Mansour; Sofia for the epic text |
-| A3 | Start AgentPier from the launcher with Codex chosen and start a session. The plan of 2.1 lists this as not verified | Verification | Mansour |
+| A3 | Start Gorge from the launcher with Codex chosen and start a session. The plan of 2.1 lists this as not verified | Verification | Mansour |
 | A4 | Count an open card and a running subagent as work: for quitting, closing, Stop and a lost process. Show a failed turn as stopped (F5 to F8) | Remediation | Amelia |
 | A5 | Allow only what was read: ignore Allow for a moment after a card appears or changes, and give a changed file card a new id (F9, F10) | Remediation | Amelia |
 | A6 | Keep typed answers apart from the choices (F11) | Remediation | Amelia |

@@ -28,17 +28,17 @@ The tab strip follows Figma's component "Tab". Clicks, widths and the VoiceOver 
 | REQ-11 | WorkspaceView.swift:345 | Rendered the real `TabRow` off-screen with stub chats (temporary code, removed) | Dimmed in the background, normal when selected |
 | REQ-12 | WorkspaceView.swift:418 | Rendered the real `TabRow` off-screen with stub chats (temporary code, removed) | Terminal icon, title, "Running". "Ended": NOT VERIFIED in the running app |
 | REQ-13 | WorkspaceView.swift:401 | Rendered the real `TabRow` off-screen with stub chats (temporary code, removed) at 100% and 200% | Long titles end in "…"; the state's icon stays |
-| REQ-14 | WorkspaceView.swift:366 | `AgentPier --self-check` (`checkTabStrip`) | VoiceOver label names the account. Tooltip on screen: NOT VERIFIED in the running app |
-| REQ-15 | WorkspaceView.swift:439 | `AgentPier --self-check` (`checkTabStrip`) | Label is "title, state, account", also when idle. With VoiceOver: NOT VERIFIED in the running app |
+| REQ-14 | WorkspaceView.swift:366 | `Gorge --self-check` (`checkTabStrip`) | VoiceOver label names the account. Tooltip on screen: NOT VERIFIED in the running app |
+| REQ-15 | WorkspaceView.swift:439 | `Gorge --self-check` (`checkTabStrip`) | Label is "title, state, account", also when idle. With VoiceOver: NOT VERIFIED in the running app |
 | REQ-16 | WorkspaceView.swift:349 | Rendered the real `TabRow` off-screen with stub chats (temporary code, removed) | Border in the account's colour |
 | REQ-17 | WorkspaceView.swift:349 | Rendered the real `TabRow` off-screen with stub chats (temporary code, removed) | Full when selected, 55% otherwise |
 | REQ-18 | WorkspaceView.swift:349 | Rendered the real `TabRow` off-screen with stub chats (temporary code, removed) | Neutral border |
 | REQ-19 | WorkspaceView.swift:337 | Rendered the real `TabRow` off-screen with stub chats (temporary code, removed) | No tint, no underline |
-| REQ-20 | WorkspaceView.swift:290 | `AgentPier --self-check` (`checkTabStrip`) and render | One tab fills the strip; more share it equally |
-| REQ-21 | WorkspaceView.swift:290 | `AgentPier --self-check` (`checkTabStrip`) | Never below 140 pt |
+| REQ-20 | WorkspaceView.swift:290 | `Gorge --self-check` (`checkTabStrip`) and render | One tab fills the strip; more share it equally |
+| REQ-21 | WorkspaceView.swift:290 | `Gorge --self-check` (`checkTabStrip`) | Never below 140 pt |
 | REQ-22 | WorkspaceView.swift:290 | Rendered the real `TabRow` off-screen with stub chats (temporary code, removed) | Six tabs in 640 pt scroll |
 | REQ-23 | WorkspaceView.swift:314 | Rendered the real `TabRow` off-screen with stub chats (temporary code, removed) | The last, selected tab is in view. Selecting with ⌘K: NOT VERIFIED in the running app |
-| REQ-24 | WorkspaceView.swift:449 | `AgentPier --self-check` (`checkTabStrip`), with real window events | Middle click closes a background, terminal and selected tab without selecting; empty strip and beside "+" do nothing. ⇧⌘T: NOT VERIFIED in the running app |
+| REQ-24 | WorkspaceView.swift:449 | `Gorge --self-check` (`checkTabStrip`), with real window events | Middle click closes a background, terminal and selected tab without selecting; empty strip and beside "+" do nothing. ⇧⌘T: NOT VERIFIED in the running app |
 | REQ-25 | WorkspaceController.swift:52 | Code path only | Same `close` as the close button. The dialog: NOT VERIFIED in the running app |
 | INV-5 | No launcher code changed | `./install.sh --yes --home <temp>` | Exit 0. Opening the launcher: NOT VERIFIED |
 | INV-6 | No launch code changed | None | `$CLAUDE_CONFIG_DIR` in a tab: NOT VERIFIED |

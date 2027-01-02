@@ -26,14 +26,14 @@ Mansour reads long answers and reviews edits in the chat, without opening anothe
 
 | ID | Measure | Baseline | Passable | Good | Excellent | How Measured | Owning Stories |
 |---|---|---|---|---|---|---|---|
-| OKR-1 | Working days in a row with all Claude and Codex work done in AgentPier | Not measured | 5 | 10 | 30 | A daily tally by Mansour, read weekly | S1, S2 |
+| OKR-1 | Working days in a row with all Claude and Codex work done in Gorge | Not measured | 5 | 10 | 30 | A daily tally by Mansour, read weekly | S1, S2 |
 
 ## Invariants
 
-- **INV-1 — No stored prompts:** AgentPier shall not store prompt text in preferences.
-- **INV-2 — Hands off logins:** AgentPier shall not directly read or change tokens, Keychain items or `.claude.json`. Sign-in and sign-out go through each CLI.
+- **INV-1 — No stored prompts:** Gorge shall not store prompt text in preferences.
+- **INV-2 — Hands off logins:** Gorge shall not directly read or change tokens, Keychain items or `.claude.json`. Sign-in and sign-out go through each CLI.
 - **INV-3 — Agent settings are read-only:** The app shall not write to agent settings files.
-- **INV-4 — Close is safe:** IF the app closes while an agent is working, THEN AgentPier shall reopen the same tabs and offer to resume each conversation.
+- **INV-4 — Close is safe:** IF the app closes while an agent is working, THEN Gorge shall reopen the same tabs and offer to resume each conversation.
 - **INV-5 — Launcher keeps working:** Every epic shall leave the cmux launcher and installer working.
 - **INV-6 — Right account, right folder:** A chat shall run only under the account and folder its tab shows.
 - **INV-7 — Resume waits for you:** Resuming a conversation shall not send a message or run a command until Mansour presses Return.
@@ -42,29 +42,29 @@ Mansour reads long answers and reviews edits in the chat, without opening anothe
 
 **Answers**
 
-- **E05-REQ-01 (OKR-1) — Text structure:** AgentPier shall show headings, paragraphs, quotes, bold, italic, links and inline code as formatted text.
-- **E05-REQ-02 — Lists:** AgentPier shall show bulleted, numbered and nested lists.
-- **E05-REQ-03 — Checked steps:** AgentPier shall show a task list with a mark for each done and open step.
-- **E05-REQ-04 — Tables:** AgentPier shall show a Markdown table with aligned columns and a header row.
-- **E05-REQ-05 — Wide content:** IF a table or code line is wider than the chat, THEN AgentPier shall let that block scroll sideways.
-- **E05-REQ-06 — Code blocks:** AgentPier shall show a code block with its language name, a Copy button and coloured syntax.
-- **E05-REQ-07 — Copy code:** WHEN Mansour clicks Copy, AgentPier shall put the full code of that block on the clipboard.
-- **E05-REQ-08 — While it is written:** WHILE an answer is being written, AgentPier shall show the part received so far as formatted text.
-- **E05-REQ-09 — Links:** WHEN Mansour clicks a web link, AgentPier shall open it in the default browser.
-- **E05-REQ-10 — No remote images:** AgentPier shall not load images that an answer links to.
-- **E05-REQ-11 — Unknown Markdown:** IF part of an answer cannot be formatted, THEN AgentPier shall show that part as plain text.
+- **E05-REQ-01 (OKR-1) — Text structure:** Gorge shall show headings, paragraphs, quotes, bold, italic, links and inline code as formatted text.
+- **E05-REQ-02 — Lists:** Gorge shall show bulleted, numbered and nested lists.
+- **E05-REQ-03 — Checked steps:** Gorge shall show a task list with a mark for each done and open step.
+- **E05-REQ-04 — Tables:** Gorge shall show a Markdown table with aligned columns and a header row.
+- **E05-REQ-05 — Wide content:** IF a table or code line is wider than the chat, THEN Gorge shall let that block scroll sideways.
+- **E05-REQ-06 — Code blocks:** Gorge shall show a code block with its language name, a Copy button and coloured syntax.
+- **E05-REQ-07 — Copy code:** WHEN Mansour clicks Copy, Gorge shall put the full code of that block on the clipboard.
+- **E05-REQ-08 — While it is written:** WHILE an answer is being written, Gorge shall show the part received so far as formatted text.
+- **E05-REQ-09 — Links:** WHEN Mansour clicks a web link, Gorge shall open it in the default browser.
+- **E05-REQ-10 — No remote images:** Gorge shall not load images that an answer links to.
+- **E05-REQ-11 — Unknown Markdown:** IF part of an answer cannot be formatted, THEN Gorge shall show that part as plain text.
 
 **Edits and tools**
 
-- **E05-REQ-12 — Edit card:** WHEN an agent edits a file, AgentPier shall show its path and the number of added and removed lines.
+- **E05-REQ-12 — Edit card:** WHEN an agent edits a file, Gorge shall show its path and the number of added and removed lines.
 - **E05-REQ-13 — Real diff:** The edit card shall show the changed lines with line numbers and some unchanged lines around them.
 - **E05-REQ-14 — Long diffs:** IF a diff has more than 20 lines, THEN the edit card shall show the first 20 and a control for the rest.
 - **E05-REQ-15 — No diff:** IF the agent sends no diff, THEN the edit card shall show the path alone.
 - **E05-REQ-16 — Command card:** Each command shall show its text and one state: running, done, failed or stopped.
 - **E05-REQ-17 — Failed command:** IF a command fails, THEN its card shall show the output without a click.
-- **E05-REQ-18 — Grouped reads:** AgentPier shall combine consecutive file reads and searches in one row that opens on a click.
-- **E05-REQ-19 — Time taken:** WHEN a turn finishes in an open chat, AgentPier shall show how long it took.
-- **E05-REQ-20 — Restored chats:** AgentPier shall show restored messages, edits and commands in the same form as live ones.
+- **E05-REQ-18 — Grouped reads:** Gorge shall combine consecutive file reads and searches in one row that opens on a click.
+- **E05-REQ-19 — Time taken:** WHEN a turn finishes in an open chat, Gorge shall show how long it took.
+- **E05-REQ-20 — Restored chats:** Gorge shall show restored messages, edits and commands in the same form as live ones.
 
 ## Story Coverage Matrix
 

@@ -11,7 +11,7 @@ baseline_revision: "cf4135177987c86436fd8a264175c0df38c31ee4"
 
 ## How it was checked
 
-"Self-check" is `cd composer && swift run AgentPier --self-check`; the cases are `checkPast`, `checkPastLists` and `checkPastTabs` in `Workspace/SelfCheck.swift`. "Live" is a scratch copy of the app with its own home folder, made-up conversations and stub agents. A driver in that copy, which is not in the repository, sent clicks and keys and took screenshots. Most live runs were made before the review fixes; double click, closing, opening and the arrow keys were run again after them. Source paths are relative to `composer/Sources/AgentPier/`.
+"Self-check" is `cd composer && swift run Gorge --self-check`; the cases are `checkPast`, `checkPastLists` and `checkPastTabs` in `Workspace/SelfCheck.swift`. "Live" is a scratch copy of the app with its own home folder, made-up conversations and stub agents. A driver in that copy, which is not in the repository, sent clicks and keys and took screenshots. Most live runs were made before the review fixes; double click, closing, opening and the arrow keys were run again after them. Source paths are relative to `composer/Sources/Gorge/`.
 
 ## Verification & AC Proof
 
@@ -30,7 +30,7 @@ baseline_revision: "cf4135177987c86436fd8a264175c0df38c31ee4"
 | E03-REQ-03, removed account | `Workspace/PastConversations.swift:58` | Self-check | The account is not read, no error |
 | E03-REQ-04, terminal | `Workspace/WorkspaceController.swift:195` | None with real agents | NOT VERIFIED |
 | E03-REQ-04, official apps | `Workspace/PastConversations.swift:143` | None by hand | NOT VERIFIED |
-| E03-REQ-04, AgentPier | `Workspace/PastConversations.swift:143` | Source kinds include the app server (code) | NOT VERIFIED |
+| E03-REQ-04, Gorge | `Workspace/PastConversations.swift:143` | Source kinds include the app server (code) | NOT VERIFIED |
 | E03-REQ-05 | `Workspace/PastConversations.swift:214` | Self-check; live | The subfolder conversation is not listed. A real worktree: NOT VERIFIED |
 | E03-REQ-05, folder changed on the way | `Workspace/PastConversations.swift:294` | Self-check | Listed only where it began |
 | E03-REQ-05, similar names | `Workspace/PastConversations.swift:214` | Self-check | Each lists only its own |
@@ -89,7 +89,7 @@ Level: medium, one independent reviewer, two passes. Verdict: four findings, all
 - Fixed: a Codex conversation stopped before its first text was not listed.
 - Fixed: a `projects` folder that is a link made the account fail.
 - Fixed: the same conversation id in two accounts could open under the wrong one.
-- Fixed: conversations from AgentPier's own terminals appeared only after switching. Not tested live.
+- Fixed: conversations from Gorge's own terminals appeared only after switching. Not tested live.
 - Fixed, from an open point: a reopened Claude conversation lost the 1M context. Tested by self-check, not with a real agent.
 - Open: a Codex older than 0.180.0 may reject the sort order; the account then shows a notice.
 - Open: arrow keys under "Continue in" with several new tabs.

@@ -17,7 +17,7 @@ risk: low
 
 ## Description
 
-After Claude answers, AgentPier shows a suggested next message, so Mansour types less.
+After Claude answers, Gorge shows a suggested next message, so Mansour types less.
 
 - **Showing:** the suggestion is grey text in the empty input, in place of the normal placeholder. A small "tab" key and the words "to accept" follow it, as drawn in Figma.
 - **Taking it:** Tab places the full text in the input, where it can be edited. Only Return sends it. Return on a suggestion that was not taken sends nothing.
@@ -29,9 +29,9 @@ After Claude answers, AgentPier shows a suggested next message, so Mansour types
 
 ## Requirements
 
-- **E01-REQ-14 — Show:** WHEN Claude sends a suggestion and the input is empty, AgentPier shall show the suggestion as grey text in the input.
-- **E01-REQ-15 — Accept:** WHEN Mansour presses Tab on a shown suggestion, AgentPier shall place the text in the input without sending it.
-- **E01-REQ-16 — Dismiss:** WHEN Mansour types another character, AgentPier shall remove the suggestion.
+- **E01-REQ-14 — Show:** WHEN Claude sends a suggestion and the input is empty, Gorge shall show the suggestion as grey text in the input.
+- **E01-REQ-15 — Accept:** WHEN Mansour presses Tab on a shown suggestion, Gorge shall place the text in the input without sending it.
+- **E01-REQ-16 — Dismiss:** WHEN Mansour types another character, Gorge shall remove the suggestion.
 
 ## Invariants & Boundaries
 
@@ -61,7 +61,7 @@ After Claude answers, AgentPier shows a suggested next message, so Mansour types
 | E01-REQ-16 | Type a letter while a suggestion shows, then delete it | The suggestion disappears, the letter stays; after deleting it the normal placeholder shows | By hand in the app |
 | E01-REQ-16 | Paste text while a suggestion shows | The suggestion disappears and the pasted text stays | By hand in the app |
 | Not saved | Get a suggestion, quit, search `~/.config/session-composer/` for its text, reopen | No match, and the normal placeholder shows | By hand |
-| INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit AgentPier, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/AgentPier.app/Contents/MacOS/AgentPier --agent claude` | The installer finishes and the launcher window of the new build opens | By hand |
+| INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit Gorge, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/Gorge.app/Contents/MacOS/Gorge --agent claude` | The installer finishes and the launcher window of the new build opens | By hand |
 | INV-5 | From a cmux terminal, start a Claude session with the launcher of the new build, then look at its process | The session starts, and its command has no `--prompt-suggestions` | By hand |
 | INV-7 | Press Tab on a suggestion, then look at the conversation before pressing Return | No message was sent and no turn started | By hand |
 

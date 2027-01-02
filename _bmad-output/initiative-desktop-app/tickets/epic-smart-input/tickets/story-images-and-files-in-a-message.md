@@ -28,17 +28,17 @@ Mansour adds screenshots and files to a message, in Claude and Codex tabs alike,
 
 ## Requirements
 
-- **E04-REQ-08 — Paste an image:** WHEN Mansour pastes an image, AgentPier shall attach it to the unsent message.
-- **E04-REQ-09 — Attach a file:** WHEN Mansour clicks the paperclip, AgentPier shall let them choose files to attach.
-- **E04-REQ-10 — Drop a file:** WHEN Mansour drops files on the message box, AgentPier shall attach them.
+- **E04-REQ-08 — Paste an image:** WHEN Mansour pastes an image, Gorge shall attach it to the unsent message.
+- **E04-REQ-09 — Attach a file:** WHEN Mansour clicks the paperclip, Gorge shall let them choose files to attach.
+- **E04-REQ-10 — Drop a file:** WHEN Mansour drops files on the message box, Gorge shall attach them.
 - **E04-REQ-11 — Show and remove:** The message box shall show each attachment by name with a button that removes it.
-- **E04-REQ-12 — Send images:** WHEN Mansour sends a message, AgentPier shall send its images to the agent of that tab.
-- **E04-REQ-13 — Other files:** WHEN Mansour attaches a file that is not an image, AgentPier shall send its path to the agent.
-- **E04-REQ-14 — Cannot attach:** IF a file cannot be attached, THEN AgentPier shall show the reason and keep the unsent message.
-- **E04-REQ-15 — Attachments come back:** WHEN AgentPier opens, AgentPier shall restore the attachments of each unsent message.
-- **E04-REQ-16 — Delete after sending:** WHEN a message with a pasted image was sent, AgentPier shall delete its own copy of that image.
-- **E04-REQ-17 — Mention a file:** WHEN Mansour types @ and part of a name, AgentPier shall list matching files of the project.
-- **E04-REQ-18 — Insert the mention:** WHEN Mansour chooses a file from the list, AgentPier shall insert its path in the message.
+- **E04-REQ-12 — Send images:** WHEN Mansour sends a message, Gorge shall send its images to the agent of that tab.
+- **E04-REQ-13 — Other files:** WHEN Mansour attaches a file that is not an image, Gorge shall send its path to the agent.
+- **E04-REQ-14 — Cannot attach:** IF a file cannot be attached, THEN Gorge shall show the reason and keep the unsent message.
+- **E04-REQ-15 — Attachments come back:** WHEN Gorge opens, Gorge shall restore the attachments of each unsent message.
+- **E04-REQ-16 — Delete after sending:** WHEN a message with a pasted image was sent, Gorge shall delete its own copy of that image.
+- **E04-REQ-17 — Mention a file:** WHEN Mansour types @ and part of a name, Gorge shall list matching files of the project.
+- **E04-REQ-18 — Insert the mention:** WHEN Mansour chooses a file from the list, Gorge shall insert its path in the message.
 - **E04-REQ-19 — Ignored files:** The file list shall leave out files that Git ignores.
 - **E04-REQ-20 — First message too:** Images, files and mentions shall also work in the message that starts an agent.
 
@@ -46,7 +46,7 @@ Mansour adds screenshots and files to a message, in Claude and Codex tabs alike,
 
 - Binding invariants: `INV-1` (No stored prompts), `INV-2` (Hands off logins), `INV-3` (Agent settings are read-only), `INV-4` (Close is safe), `INV-5` (Launcher keeps working), `INV-6` (Right account, right folder), `INV-7` (Resume waits for you)
 - Must not change: pasting text, the command menu, and ↑ and ↓ from "Less typing in every chat".
-- Must not change: Mansour's own files. AgentPier deletes only its own copies.
+- Must not change: Mansour's own files. Gorge deletes only its own copies.
 - Out: pictures shown inside the chat, and attachments in the cmux launcher.
 
 ## Verification
@@ -81,15 +81,15 @@ Mansour adds screenshots and files to a message, in Claude and Codex tabs alike,
 | E04-REQ-14, not readable | Attach a file without read permission, an empty image, and a text file renamed to .png | Each gives its reason; the message stays as it was | Self-check, and by hand |
 | E04-REQ-14, too large | Attach an image of more than 20 MB | The reason names the limit; the message stays | Self-check |
 | E04-REQ-14, agent refuses | The agent returns an error for a message with an image | The error shows in the chat, and text and image are back in the box | Self-check |
-| E04-REQ-14, copy fails | Paste an image while AgentPier's folder cannot be written | The reason shows, and the text stays | Self-check |
-| E04-REQ-15 | Write a text, paste an image, attach a file, force AgentPier to quit two seconds later, reopen and send | Text and both attachments are back, and the agent describes both | By hand in the app |
+| E04-REQ-14, copy fails | Paste an image while Gorge's folder cannot be written | The reason shows, and the text stays | Self-check |
+| E04-REQ-15 | Write a text, paste an image, attach a file, force Gorge to quit two seconds later, reopen and send | Text and both attachments are back, and the agent describes both | By hand in the app |
 | E04-REQ-15, no text | Do the same with an image and no text, also on a new tab | The image is back | By hand in the app |
 | E04-REQ-15, closed tab | Close a tab with an unsent image and press ⇧⌘T | Text and image are back | By hand in the app |
-| E04-REQ-15, file gone | Delete an attached file while AgentPier is closed | The attachment is back and marked as missing; sending gives the reason | By hand in the app |
+| E04-REQ-15, file gone | Delete an attached file while Gorge is closed | The attachment is back and marked as missing; sending gives the reason | By hand in the app |
 | E04-REQ-15, older version | Open unsent texts that the version before this change saved | They come back as before | Self-check |
-| E04-REQ-16 | Paste an image and send it, then look in AgentPier's folder | Its copy is gone, and the agent can still answer questions about the image, also after a restart | By hand in the app |
+| E04-REQ-16 | Paste an image and send it, then look in Gorge's folder | Its copy is gone, and the agent can still answer questions about the image, also after a restart | By hand in the app |
 | E04-REQ-16, removed or given up | Paste an image and click ×; paste one, close the tab and quit; remove a project with an unsent image | No copy is left in the folder | Self-check, and by hand |
-| E04-REQ-16, left over | Force AgentPier to quit right after sending, then reopen | Copies that no unsent message uses are deleted, and no other file | Self-check |
+| E04-REQ-16, left over | Force Gorge to quit right after sending, then reopen | Copies that no unsent message uses are deleted, and no other file | Self-check |
 | E04-REQ-16, own files | Attach an image with the paperclip and send it | Mansour's own file is still there | By hand in the app |
 | E04-REQ-16, private | Look at the folder and the copies of pasted images | Only Mansour's user can read them | By hand |
 | E04-REQ-17 | Type `@` and part of a file name, at the start and in the middle of a message | The list of the frame opens with matching project files, the best match first | By hand in the app |
@@ -111,14 +111,14 @@ Mansour adds screenshots and files to a message, in Claude and Codex tabs alike,
 | Restored chat | Reopen a chat in which an image with text and an image alone were sent | Both messages show, each with a sign that it had an image | Self-check, and by hand |
 | Keyboard and VoiceOver | Reach the paperclip and the × of an attachment with the keyboard, then with VoiceOver | Both work. VoiceOver reads "Attach files" and "Remove" with the name | By hand in the app |
 | INV-1 | Attach an image with a made-up file name, write a made-up word and quit. Search `preferences.json` in `~/.config/session-composer/` for both | No match | By hand |
-| INV-2 | Attach a file from an account's own folder | AgentPier passes on the path and does not open the file | Self-check |
+| INV-2 | Attach a file from an account's own folder | Gorge passes on the path and does not open the file | Self-check |
 | INV-3 | Compare the settings files of all accounts before and after sending images and files | Unchanged | By hand |
-| INV-4 | Paste an image for the next message while the agent works, then force AgentPier to quit and reopen | The tab offers to continue, and the unsent image is back | By hand in the app |
+| INV-4 | Paste an image for the next message while the agent works, then force Gorge to quit and reopen | The tab offers to continue, and the unsent image is back | By hand in the app |
 | INV-6 | Attach a file in a tab of the second Codex account and ask for `$CODEX_HOME` and the folder | Both belong to the account and project the tab shows | By hand in the app |
 | INV-7 | Restore a tab with an unsent image and wait one minute | No agent starts, and nothing is sent | By hand in the app |
-| INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit AgentPier, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/AgentPier.app/Contents/MacOS/AgentPier --agent codex` | The installer finishes. The launcher has no paperclip and no file list, and pasting an image or typing `@` does what it did before | By hand |
+| INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit Gorge, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/Gorge.app/Contents/MacOS/Gorge --agent codex` | The installer finishes. The launcher has no paperclip and no file list, and pasting an image or typing `@` does what it did before | By hand |
 
-Self-check means `cd composer && swift run AgentPier --self-check`, with these cases added.
+Self-check means `cd composer && swift run Gorge --self-check`, with these cases added.
 
 Verify: Paste a screenshot and mention a file with @, force-quit, reopen, send, and see the agent describe both; do it for Claude and for Codex.
 
@@ -134,7 +134,7 @@ Verify: Paste a screenshot and mention a file with @, force-quit, reopen, send, 
 - Decision: 2026-12-26 — The paperclip is also in the message box of a new chat. The older frames draw it there, the newer frames 03a to 03c do not.
 - Checked with real conversations, 2026-12-26: Claude (tried with Haiku) and Codex 0.180.0 both described a PNG, a HEIC image and a PNG of 20 MB, an image without text, and both read a file mentioned with `@`. Claude also read one with a space in its name, written as `@"shot one.png"`. JPEG, GIF, WebP and the quoted form in Codex were not tried.
 - Checked: Codex gets an image as a local file. It still knew the image after the file was deleted, also after a restart. In the trial the file was deleted right after Codex had accepted the message.
-- Checked: Codex does not refuse a missing image. It goes on and says that the image is missing, so AgentPier has to check before sending.
+- Checked: Codex does not refuse a missing image. It goes on and says that the image is missing, so Gorge has to check before sending.
 - Checked: Claude saves an image without its name, so a reopened Claude chat can only say that there was an image.
 - For the builder: Claude takes images inside the message as base64. Its saved chat adds a line that begins with "[Image: source:", which must not show as Mansour's text.
 - For the builder: a tab counts as empty today if it has no text. Esc, "unsent drafts" and saving must count attachments too.

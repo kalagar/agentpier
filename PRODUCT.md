@@ -6,7 +6,7 @@
 
 web
 
-Closest supported value, not a fact about the product: AgentPier is a native macOS 15+ app (SwiftUI and AppKit). Impeccable has no macOS value. Follow Mac conventions, not browser or iOS ones. `docs/index.html` is the only web page.
+Closest supported value, not a fact about the product: Gorge is a native macOS 15+ app (SwiftUI and AppKit). Impeccable has no macOS value. Follow Mac conventions, not browser or iOS ones. `docs/index.html` is the only web page.
 
 ## Users
 One user: the owner, on their own Mac, running Claude Code and Codex sessions across several accounts and projects. The README and website address a wider audience, but design decisions follow the owner's daily use.
@@ -29,10 +29,10 @@ Both agents and several accounts of each, in one native window.
 - Never: users other than the owner.
 - Never store prompt text in preferences.
 - The launcher must not write to agent settings. Never touch logins, tokens, Keychain items or `.claude.json`.
-- In views, colours come from `Theme` in `composer/Sources/AgentPier/DesignSystem/Theme.swift`; no raw hex values.
+- In views, colours come from `Theme` in `composer/Sources/Gorge/DesignSystem/Theme.swift`; no raw hex values.
 
 ## Brand Commitments
-- Name: AgentPier.
+- Name: Gorge.
 
 ## Evidence on Hand
 - Screenshots of the launcher, cmux and status line: `docs/screenshots/`.

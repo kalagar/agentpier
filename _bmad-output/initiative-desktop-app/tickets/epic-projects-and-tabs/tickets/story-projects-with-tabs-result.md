@@ -61,7 +61,7 @@ context: ["AGENTS.md", "_bmad-output/initiative-desktop-app/tickets/epic-project
 
 ## Code Map
 
-All paths under `composer/Sources/AgentPier/`.
+All paths under `composer/Sources/Gorge/`.
 
 - `Workspace/SessionStore.swift` -- `Session` (a tab), `SessionStore` (flat list, one `selection`, `groups`, `keepSaved`), `DeferredChat` (wraps the real chat until the first message; every workspace message goes through its `start` or `send`).
 - `Workspace/WorkspaceController.swift` -- window, menu, `newSession`, `restore`, `close`, `confirmQuit`, `signIn`, `browse`.
@@ -143,8 +143,8 @@ struct TurnState {
 
 **Commands (in `composer/`):**
 - `swift build` -- expected: no errors or new warnings
-- `swift run AgentPier --self-check` -- expected: passes
-- `./scripts/build.sh --no-install` -- expected: bundle in `.build/bundle/AgentPier.app`
+- `swift run Gorge --self-check` -- expected: passes
+- `./scripts/build.sh --no-install` -- expected: bundle in `.build/bundle/Gorge.app`
 - `../install.sh --yes --home "$(mktemp -d)"` -- expected: finishes
 
 **Manual checks:**

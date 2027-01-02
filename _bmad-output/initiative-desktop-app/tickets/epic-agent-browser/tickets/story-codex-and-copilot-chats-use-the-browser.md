@@ -29,8 +29,8 @@ Codex and Copilot chats can use the side panel browser as a Claude chat does.
 
 ## Requirements
 
-- **E08-REQ-14 (OKR-1) — Codex:** WHEN a Codex chat uses the browser, AgentPier shall behave as in E08-REQ-01 to E08-REQ-13.
-- **E08-REQ-15 — Copilot:** WHEN a Copilot chat uses the browser, AgentPier shall behave as in E08-REQ-01 to E08-REQ-13.
+- **E08-REQ-14 (OKR-1) — Codex:** WHEN a Codex chat uses the browser, Gorge shall behave as in E08-REQ-01 to E08-REQ-13.
+- **E08-REQ-15 — Copilot:** WHEN a Copilot chat uses the browser, Gorge shall behave as in E08-REQ-01 to E08-REQ-13.
 
 ## Invariants & Boundaries
 
@@ -60,6 +60,6 @@ Verify: One Codex chat and one Copilot chat each fill the local demo form and re
 
 ## Notes
 
-- Unknown: whether Copilot accepts a tool from AgentPier, as Claude and Codex do. Check this first.
-- Copilot has no tool connection from AgentPier yet, so this story builds it.
+- Unknown: whether Copilot accepts a tool from Gorge, as Claude and Codex do. Check this first.
+- Copilot has no tool connection from Gorge yet, so this story builds it.
 - Decision: 2026-12-31 — A Codex chat that started before this story gets no browser. Approved by Mansour.

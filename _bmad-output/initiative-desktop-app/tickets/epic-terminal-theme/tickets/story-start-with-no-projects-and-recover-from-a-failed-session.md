@@ -6,7 +6,7 @@ parent: epic-terminal-theme
 covers: ["E10-REQ-19","E10-REQ-20","E10-REQ-21"]
 okrs: ["OKR-1", "OKR-2"]
 invariants: ["INV-1","INV-2","INV-3","INV-4","INV-5","INV-6","INV-7"]
-context: ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/AgentPier/DesignSystem/Theme.swift","composer/Sources/AgentPier/Workspace/WorkspaceView.swift","composer/Sources/AgentPier/Workspace/SessionStore.swift","composer/Sources/AgentPier/Workspace/ChatView.swift","composer/Sources/AgentPier/Composer/ComposerView.swift","composer/Sources/AgentPier/Workspace/ChangesView.swift"]
+context: ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/Gorge/DesignSystem/Theme.swift","composer/Sources/Gorge/Workspace/WorkspaceView.swift","composer/Sources/Gorge/Workspace/SessionStore.swift","composer/Sources/Gorge/Workspace/ChatView.swift","composer/Sources/Gorge/Composer/ComposerView.swift","composer/Sources/Gorge/Workspace/ChangesView.swift"]
 after: [4]
 hitl: false
 risk: "medium"
@@ -19,7 +19,7 @@ refined: true
 
 Understand how to add the first project and what happened when an agent failed to start.
 
-[No Projects](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-7988) · [Session Failed](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-8079)
+[No Projects](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-7988) · [Session Failed](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-8079)
 
 ## Requirements
 

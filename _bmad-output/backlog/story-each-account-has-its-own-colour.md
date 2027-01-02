@@ -24,21 +24,21 @@ Mansour tells accounts apart by colour and a clear name instead of "5X" and "10X
 
 ## Requirements
 
-- **REQ-01 — Names:** AgentPier shall name its two built-in Claude accounts "Claude Personal" and "Claude Work".
+- **REQ-01 — Names:** Gorge shall name its two built-in Claude accounts "Claude Personal" and "Claude Work".
 - **REQ-02 — Installer names:** The installer shall suggest "Claude Personal" and "Claude Work" for new Claude accounts.
-- **REQ-03 — Different from the start:** WHILE Mansour has not chosen any colour, AgentPier shall show each account in a different colour.
-- **REQ-04 — Logo:** AgentPier shall show each account with the logo of its provider in the colour of the account.
-- **REQ-05 — Everywhere:** AgentPier shall use the account's colour in every place that shows the provider's colour today.
+- **REQ-03 — Different from the start:** WHILE Mansour has not chosen any colour, Gorge shall show each account in a different colour.
+- **REQ-04 — Logo:** Gorge shall show each account with the logo of its provider in the colour of the account.
+- **REQ-05 — Everywhere:** Gorge shall use the account's colour in every place that shows the provider's colour today.
 - **REQ-06 — Choose:** Settings shall offer a fixed set of colours for each listed account.
 - **REQ-13 — The set:** The set shall be Orange #E88952, Yellow #E0B83F, Green #10B981, Blue #38BDF8, Purple #9B7BFF, Pink #F07AB8 and Silver #C3C9D4.
-- **REQ-14 — Starting colours:** WHILE Mansour has not chosen any colour, AgentPier shall show Claude Personal in Orange, Claude Work in Blue, Codex in Green, Codex Work in Yellow and the Copilot preview in Purple.
-- **REQ-15 — Same colour allowed:** WHEN Mansour chooses a colour that another account has, AgentPier shall apply it without changing the other account.
-- **REQ-07 — At once:** WHEN Mansour chooses a colour, AgentPier shall show it in all open windows without a restart.
-- **REQ-08 — Kept:** WHEN AgentPier opens again, AgentPier shall show each account in its chosen colour.
+- **REQ-14 — Starting colours:** WHILE Mansour has not chosen any colour, Gorge shall show Claude Personal in Orange, Claude Work in Blue, Codex in Green, Codex Work in Yellow and the Copilot preview in Purple.
+- **REQ-15 — Same colour allowed:** WHEN Mansour chooses a colour that another account has, Gorge shall apply it without changing the other account.
+- **REQ-07 — At once:** WHEN Mansour chooses a colour, Gorge shall show it in all open windows without a restart.
+- **REQ-08 — Kept:** WHEN Gorge opens again, Gorge shall show each account in its chosen colour.
 - **REQ-09 — Readable:** Each colour of the set shall have a contrast of at least 4.5 to 1 with the send arrow drawn on it.
 - **REQ-10 — Readable effort:** The effort text in each colour of the set shall have a contrast of at least 4.5 to 1 with its background.
 - **REQ-11 — Not colour alone:** Settings shall give each colour of the set a name that VoiceOver reads.
-- **REQ-12 — Unknown colour:** IF a saved colour is not in the set, THEN AgentPier shall show the account in its starting colour.
+- **REQ-12 — Unknown colour:** IF a saved colour is not in the set, THEN Gorge shall show the account in its starting colour.
 
 ## Invariants & Boundaries
 
@@ -64,7 +64,7 @@ Mansour tells accounts apart by colour and a clear name instead of "5X" and "10X
 | REQ-13, REQ-14 | Read the set, and the colour of each account in fresh preferences | The names and values of the requirements | Self-check |
 | REQ-15 | Give "Claude Work" the colour of "Claude Personal" | Both have that colour; no warning appears | By hand in the app |
 | REQ-06, keyboard | Choose a colour without the mouse | It works | By hand in the app |
-| REQ-08 | Quit and open AgentPier | The chosen colour is still there | By hand in the app |
+| REQ-08 | Quit and open Gorge | The chosen colour is still there | By hand in the app |
 | REQ-09, REQ-10 | Calculate the contrast for each colour of the set | At least 4.5 to 1 | Self-check |
 | REQ-11 | Move through the colours with VoiceOver | It reads the account, the name of the colour, and which one is chosen | By hand in the app |
 | REQ-12 | Start with a saved colour that is not in the set | The starting colour | Self-check |
@@ -72,16 +72,16 @@ Mansour tells accounts apart by colour and a clear name instead of "5X" and "10X
 | INV-5 | Open the launcher and choose each account | It opens, with the new names and colours | By hand in the scratch app |
 | INV-6 | Ask for `$CLAUDE_CONFIG_DIR` in a tab of "Claude Work" after changing its colour | Still the folder of the work account | By hand in the app |
 
-Self-check means `cd composer && swift run AgentPier --self-check`, with these cases added.
+Self-check means `cd composer && swift run Gorge --self-check`, with these cases added.
 
-Verify: Give "Claude Work" another colour in Settings, see its open tab change, restart AgentPier, and see the same colour.
+Verify: Give "Claude Work" another colour in Settings, see its open tab change, restart Gorge, and see the same colour.
 
 ## References
 
 - parent — _bmad-output/initiative-desktop-app/initiative-desktop-app.md, section Invariants
 - replaces in part — _bmad-output/initiative-desktop-app/tickets/epic-projects-and-tabs/epic-projects-and-tabs.md, section Requirements (E01-REQ-35, E01-REQ-37, E01-REQ-38)
 - design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=41-1724 (08d Accounts Settings / Colour Choice)
-- draft of the design — https://stitch.withgoogle.com/projects/8417505198568377442, screen "AgentPier — Accounts Settings with Colour Choice" (id 40f76bcc1c344c2d93c0fa0a2e8200ba)
+- draft of the design — https://stitch.withgoogle.com/projects/8417505198568377442, screen "Gorge — Accounts Settings with Colour Choice" (id 40f76bcc1c344c2d93c0fa0a2e8200ba)
 - related — _bmad-output/backlog/story-add-an-account-in-settings.md
 - related — _bmad-output/backlog/story-light-look.md
 

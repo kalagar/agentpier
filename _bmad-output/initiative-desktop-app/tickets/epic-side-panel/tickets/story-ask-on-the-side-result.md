@@ -13,7 +13,7 @@ The side panel has a fourth type of tab, "Side Chat". It answers questions about
 
 ## How it was checked
 
-- **Self-check:** `composer/.build/debug/AgentPier --self-check` on the final code: "Self-check passed." The cases of this story are in `SelfCheckSideChat.swift` and use stub agents. Two deliberate faults were tried, and both made it fail: a side chat that is saved, and an agent process that survives quitting.
+- **Self-check:** `composer/.build/debug/Gorge --self-check` on the final code: "Self-check passed." The cases of this story are in `SelfCheckSideChat.swift` and use stub agents. Two deliberate faults were tried, and both made it fail: a side chat that is saved, and an agent process that survives quitting.
 - **Real agents:** the app's own code, without its window, in a temporary copy with a small driver. Claude Code 2.1.358 with Haiku under Claude Work, and codex-cli 0.180.0. The main chat had full access. Later changes to the code: one more sentence about earlier questions, and the way for a Claude Code without side questions.
 - **Window:** a scratch copy with its own home folder and stub agents. A driver in that copy sent the keys and clicks. The drivers are not in the repository.
 - **Window with real agents, added later:** the same with real Claude (Haiku) on the final wording: all passed. Codex reached its usage limit, so in the window it showed only that reason. After this run, the code changed only in how it recognises a Claude Code without side questions.
@@ -21,7 +21,7 @@ The side panel has a fourth type of tab, "Side Chat". It answers questions about
 
 ## Verification & AC Proof
 
-Source files are in `composer/Sources/AgentPier/Workspace/`.
+Source files are in `composer/Sources/Gorge/Workspace/`.
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 |---|---|---|---|

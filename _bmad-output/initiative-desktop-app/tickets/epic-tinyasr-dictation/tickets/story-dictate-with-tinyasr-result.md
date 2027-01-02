@@ -25,7 +25,7 @@ Voice Settings offers TinyASR in English, German and Persian. TinyASR reads the 
 | E11-REQ-10 | `composer/scripts/build.sh`, `update.sh` | Built the signed release with system-only PATH. Ran installer with a temporary home. Inspected both architectures. | No Rust was needed for the app build. Running the installer build on a clean Intel Mac: NOT VERIFIED. |
 | E11-REQ-11 | `composer/Support/TinyASR` | Inspected the signed app bundle | Both licenses and the attribution file were present. |
 | INV-1 | `Voice.swift` | Reviewed preferences and transcript handling | The saved selection is a model ID. The transcript goes to the existing draft. |
-| INV-3 | `Voice.swift`, `TinyASR.swift` | Reviewed app file writes | Model and recording writes go to AgentPier storage and temporary files. |
+| INV-3 | `Voice.swift`, `TinyASR.swift` | Reviewed app file writes | Model and recording writes go to Gorge storage and temporary files. |
 | INV-5 | `install.sh`, `update.sh` | Ran the sandbox installer and the no-install update | Both passed. The installed launcher was not exercised. |
 | OKR-1 | — | User's own recordings and daily tally | NOT VERIFIED. |
 

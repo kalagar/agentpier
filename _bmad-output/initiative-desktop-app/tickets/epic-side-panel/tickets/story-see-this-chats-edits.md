@@ -48,10 +48,10 @@ A new type of side panel tab, "Changes", lists each file that the agent of its c
 | E07-REQ-17, no diff | A recorded edit without a diff | The path shows alone | Self-check |
 | E07-REQ-17, no edits | Open a changes tab in a chat without edits | The tab says that this chat has made no edits | By hand in the app |
 | E07-REQ-17, unreadable | A restored chat whose saved conversation is missing | The tab says that it cannot read the edits | Self-check |
-| E07-REQ-17, after a restart | Quit and reopen AgentPier | The tab is back with the same files | By hand in the app |
+| E07-REQ-17, after a restart | Quit and reopen Gorge | The tab is back with the same files | By hand in the app |
 | INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"` and open the launcher from a `--no-install` build | Both work as before | By hand |
 
-Self-check means `cd composer && swift run AgentPier --self-check`, with these cases added.
+Self-check means `cd composer && swift run Gorge --self-check`, with these cases added.
 
 Verify: Ask Claude and Codex to change two files, open a changes tab, and see both diffs and nothing that you changed by hand.
 

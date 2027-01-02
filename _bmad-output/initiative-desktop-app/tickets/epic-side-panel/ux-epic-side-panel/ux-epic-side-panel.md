@@ -4,7 +4,7 @@ template: ux-epic
 version: 1.1.0
 category: ux-product
 companions: [EXPERIENCE.md]
-sources: ["../epic-side-panel.md", "../prd-epic-side-panel/prd-epic-side-panel.md", "../../../../../composer/Sources/AgentPier/DesignSystem/Theme.swift", "../../../../backlog/ux-quick-mcp-and-worktrees/EXPERIENCE.md"]
+sources: ["../epic-side-panel.md", "../prd-epic-side-panel/prd-epic-side-panel.md", "../../../../../composer/Sources/Gorge/DesignSystem/Theme.swift", "../../../../backlog/ux-quick-mcp-and-worktrees/EXPERIENCE.md"]
 status: final
 created: "2026-12-27"
 updated: "2026-12-27"
@@ -75,7 +75,7 @@ Six icons are also new: side chat, browser, changes, MCP, back and forward. The 
 
 ## Mockups and visual references
 
-Two Google Stitch sketches came first and are only for reference: the [tab row and menu](imports/stitch-side-panel-tabs.png) and the [browser](imports/stitch-side-panel-browser.png). Their main tabs and accounts are not AgentPier's. Figma wins.
+Two Google Stitch sketches came first and are only for reference: the [tab row and menu](imports/stitch-side-panel-tabs.png) and the [browser](imports/stitch-side-panel-browser.png). Their main tabs and accounts are not Gorge's. Figma wins.
 
 ## System impact and deferred
 

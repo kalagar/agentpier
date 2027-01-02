@@ -35,7 +35,7 @@ The list leaves out conversations that are open in a tab. After a click the row 
 ## Acceptance Criteria
 
 - **BUG-01 — Row stays:** WHEN Mansour opens a conversation under "Earlier", its row shall stay in its place.
-- **BUG-02 — One tab:** WHEN Mansour clicks the row of an open conversation, AgentPier shall select its tab.
+- **BUG-02 — One tab:** WHEN Mansour clicks the row of an open conversation, Gorge shall select its tab.
 - **BUG-03 — Show all:** The palette that "Show all" opens shall also list the project's open conversations.
 - **BUG-04 — Regression check:** WHEN the self-check runs, it shall fail if an open conversation is missing from the project's palette or opens a second tab.
 - **BUG-05 — No-change proof:** IF the reproduction passes on current code, THEN the implementer shall record the proof in the result file.

@@ -11,9 +11,9 @@ baseline_revision: "0f89e976091b0f643ac54e2b759502be448ae284"
 
 Answers and plans now show as formatted text, also while they are written. The system's Markdown parser reads them; there is no new package. Neighbouring paragraphs, headings and lists share one `NSTextView`. Tables and code scroll sideways in their own.
 
-"Self-check" means `AgentPier --self-check`, exit 0, after the last edit. "Live" means a scratch copy of the app with a made-up conversation, a stub in place of Claude, and events sent inside the app. "Picture" means a rendered answer, compared with Figma by eye. The live checks ran before the review fixes, except the width and Tab checks.
+"Self-check" means `Gorge --self-check`, exit 0, after the last edit. "Live" means a scratch copy of the app with a made-up conversation, a stub in place of Claude, and events sent inside the app. "Picture" means a rendered answer, compared with Figma by eye. The live checks ran before the review fixes, except the width and Tab checks.
 
-Paths are under `composer/Sources/AgentPier/Workspace/`.
+Paths are under `composer/Sources/Gorge/Workspace/`.
 
 ## Verification & AC Proof
 

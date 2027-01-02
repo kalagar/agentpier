@@ -5,7 +5,7 @@ label: "Quick UX Spec"
 version: 1.0.0
 category: ux-product
 companions: [EXPERIENCE.md]
-sources: ["_bmad-output/backlog/story-control-mcp-servers-from-a-chat.md", "_bmad-output/backlog/story-see-the-branch-and-use-worktrees.md", "composer/Sources/AgentPier/DesignSystem/Theme.swift", "https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=45-1749", "https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=25-1724"]
+sources: ["_bmad-output/backlog/story-control-mcp-servers-from-a-chat.md", "_bmad-output/backlog/story-see-the-branch-and-use-worktrees.md", "composer/Sources/Gorge/DesignSystem/Theme.swift", "https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=45-1749", "https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=25-1724"]
 status: final
 created: "2026-12-27"
 updated: "2026-12-27"
@@ -35,7 +35,7 @@ Two additions to the Mac app, for the tickets [Control MCP servers from a chat](
 2. Mansour sends the task. The row now names the worktree and its branch.
 3. The agent cannot reach Linear. Mansour sends `/mcp`, and the side panel opens on MCP.
 4. Mansour clicks Sign In on "linear". The browser opens, and the row then says Connected.
-5. Mansour closes the chat. AgentPier offers to remove the worktree if no work would be lost.
+5. Mansour closes the chat. Gorge offers to remove the worktree if no work would be lost.
 
 If the worktree cannot be created, the reason shows and the typed text stays in the message box.
 

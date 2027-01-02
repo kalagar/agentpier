@@ -7,7 +7,7 @@ verify = "Compare a fresh profile and an unknown ID with the current app. Both m
 covers = ["E10-REQ-01","E10-REQ-02","E10-REQ-03","E10-REQ-04","E10-REQ-05","E10-REQ-06"]
 okrs = ["OKR-1", "OKR-2"]
 invariants = ["INV-1","INV-2","INV-3","INV-4","INV-5","INV-6","INV-7"]
-context = ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/AgentPier/DesignSystem/Theme.swift","composer/Sources/AgentPier/Preferences/PreferencesStore.swift","composer/Sources/AgentPier/Workspace/SettingsView.swift","composer/Sources/AgentPier/Workspace/WorkspaceView.swift"]
+context = ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/Gorge/DesignSystem/Theme.swift","composer/Sources/Gorge/Preferences/PreferencesStore.swift","composer/Sources/Gorge/Workspace/SettingsView.swift","composer/Sources/Gorge/Workspace/WorkspaceView.swift"]
 references = ["Stitch — Settings Accounts and Terminal Workspace — https://stitch.google.com/projects/13054764483836434486"]
 after = []
 hitl = false
@@ -23,7 +23,7 @@ verify = "In Claude and Codex start a new chat. Use keyboard search, cancel, the
 covers = ["E10-REQ-07","E10-REQ-08","E10-REQ-09","E10-REQ-10"]
 okrs = ["OKR-1", "OKR-2"]
 invariants = ["INV-1","INV-2","INV-3","INV-4","INV-5","INV-6","INV-7"]
-context = ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/AgentPier/DesignSystem/Theme.swift","composer/Sources/AgentPier/Workspace/ChatView.swift","composer/Sources/AgentPier/Workspace/SearchPalette.swift","composer/Sources/AgentPier/Composer/ComposerView.swift","composer/Sources/AgentPier/Pickers/ModelPicker.swift","composer/Sources/AgentPier/Pickers/EffortPicker.swift"]
+context = ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/Gorge/DesignSystem/Theme.swift","composer/Sources/Gorge/Workspace/ChatView.swift","composer/Sources/Gorge/Workspace/SearchPalette.swift","composer/Sources/Gorge/Composer/ComposerView.swift","composer/Sources/Gorge/Pickers/ModelPicker.swift","composer/Sources/Gorge/Pickers/EffortPicker.swift"]
 references = ["Stitch — New Chat, Command Palette and Model & Effort Picker — https://stitch.google.com/projects/13054764483836434486"]
 after = [1]
 hitl = false
@@ -39,8 +39,8 @@ verify = "Run a clock in a side terminal beside Codex. Record the shell PID, res
 covers = ["E10-REQ-11","E10-REQ-12","E10-REQ-13"]
 okrs = ["OKR-1", "OKR-2"]
 invariants = ["INV-1","INV-2","INV-3","INV-4","INV-5","INV-6","INV-7"]
-context = ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/AgentPier/DesignSystem/Theme.swift","composer/Sources/AgentPier/Workspace/SidePanel.swift","composer/Sources/AgentPier/Workspace/WorkspaceView.swift","_bmad-output/initiative-desktop-app/tickets/epic-side-panel/ux-epic-side-panel/EXPERIENCE.md","composer/Sources/AgentPier/Workspace/ChangesView.swift","composer/Sources/AgentPier/Workspace/TerminalHost.swift","composer/Sources/AgentPier/Workspace/BrowserView.swift","composer/Sources/AgentPier/Workspace/SideChatView.swift","composer/Sources/AgentPier/Workspace/McpView.swift"]
-references = ["Terminal Workspace v2 — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-4806","Codex & Terminal v2 — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-5905","Inspector MCP — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-6469","Inspector Browser — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-6814","Inspector Side Chat — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-7193"]
+context = ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/Gorge/DesignSystem/Theme.swift","composer/Sources/Gorge/Workspace/SidePanel.swift","composer/Sources/Gorge/Workspace/WorkspaceView.swift","_bmad-output/initiative-desktop-app/tickets/epic-side-panel/ux-epic-side-panel/EXPERIENCE.md","composer/Sources/Gorge/Workspace/ChangesView.swift","composer/Sources/Gorge/Workspace/TerminalHost.swift","composer/Sources/Gorge/Workspace/BrowserView.swift","composer/Sources/Gorge/Workspace/SideChatView.swift","composer/Sources/Gorge/Workspace/McpView.swift"]
+references = ["Terminal Workspace v2 — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-4806","Codex & Terminal v2 — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-5905","Inspector MCP — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-6469","Inspector Browser — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-6814","Inspector Side Chat — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-7193"]
 after = [2]
 hitl = false
 risk = "medium"
@@ -55,8 +55,8 @@ verify = "Compare the five frames in a scratch app using Claude and Codex. Check
 covers = ["E10-REQ-14","E10-REQ-15","E10-REQ-16","E10-REQ-17","E10-REQ-18"]
 okrs = ["OKR-1", "OKR-2"]
 invariants = ["INV-1","INV-2","INV-3","INV-4","INV-5","INV-6","INV-7"]
-context = ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/AgentPier/DesignSystem/Theme.swift","composer/Sources/AgentPier/Workspace/WorkspaceView.swift","composer/Sources/AgentPier/Workspace/SettingsView.swift","composer/Sources/AgentPier/Workspace/ChatView.swift","composer/Sources/AgentPier/Workspace/SearchPalette.swift","composer/Sources/AgentPier/Composer/ComposerView.swift","composer/Sources/AgentPier/Pickers/ModelPicker.swift","composer/Sources/AgentPier/Pickers/EffortPicker.swift"]
-references = ["Terminal Workspace v2 — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-4806","New Chat v2 — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-5157","Command Palette v2 — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-5328","Model & Effort Picker v2 — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-5515","Settings (Accounts) v2 — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-6187"]
+context = ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/Gorge/DesignSystem/Theme.swift","composer/Sources/Gorge/Workspace/WorkspaceView.swift","composer/Sources/Gorge/Workspace/SettingsView.swift","composer/Sources/Gorge/Workspace/ChatView.swift","composer/Sources/Gorge/Workspace/SearchPalette.swift","composer/Sources/Gorge/Composer/ComposerView.swift","composer/Sources/Gorge/Pickers/ModelPicker.swift","composer/Sources/Gorge/Pickers/EffortPicker.swift"]
+references = ["Terminal Workspace v2 — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-4806","New Chat v2 — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-5157","Command Palette v2 — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-5328","Model & Effort Picker v2 — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-5515","Settings (Accounts) v2 — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-6187"]
 after = [3]
 hitl = false
 risk = "medium"
@@ -71,8 +71,8 @@ verify = "Use a fresh scratch home. Cancel Add Project, then add a folder by key
 covers = ["E10-REQ-19","E10-REQ-20","E10-REQ-21"]
 okrs = ["OKR-1", "OKR-2"]
 invariants = ["INV-1","INV-2","INV-3","INV-4","INV-5","INV-6","INV-7"]
-context = ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/AgentPier/DesignSystem/Theme.swift","composer/Sources/AgentPier/Workspace/WorkspaceView.swift","composer/Sources/AgentPier/Workspace/SessionStore.swift","composer/Sources/AgentPier/Workspace/ChatView.swift","composer/Sources/AgentPier/Composer/ComposerView.swift","composer/Sources/AgentPier/Workspace/ChangesView.swift"]
-references = ["No Projects — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-7988","Session Failed — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-8079"]
+context = ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/Gorge/DesignSystem/Theme.swift","composer/Sources/Gorge/Workspace/WorkspaceView.swift","composer/Sources/Gorge/Workspace/SessionStore.swift","composer/Sources/Gorge/Workspace/ChatView.swift","composer/Sources/Gorge/Composer/ComposerView.swift","composer/Sources/Gorge/Workspace/ChangesView.swift"]
+references = ["No Projects — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-7988","Session Failed — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-8079"]
 after = [4]
 hitl = false
 risk = "medium"
@@ -87,8 +87,8 @@ verify = "Use Claude commands and two Codex skills with the same name but differ
 covers = ["E10-REQ-22","E10-REQ-23","E10-REQ-24"]
 okrs = ["OKR-1", "OKR-2"]
 invariants = ["INV-1","INV-2","INV-3","INV-4","INV-5","INV-6","INV-7"]
-context = ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/AgentPier/DesignSystem/Theme.swift","composer/Sources/AgentPier/Workspace/Suggestions.swift","composer/Sources/AgentPier/Workspace/SelfCheck/SelfCheckSkills.swift","composer/Sources/AgentPier/Workspace/ChatView.swift","composer/Sources/AgentPier/Composer/ComposerView.swift"]
-references = ["Skills List — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-7490","Skills List Refreshing — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-7728"]
+context = ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/Gorge/DesignSystem/Theme.swift","composer/Sources/Gorge/Workspace/Suggestions.swift","composer/Sources/Gorge/Workspace/SelfCheck/SelfCheckSkills.swift","composer/Sources/Gorge/Workspace/ChatView.swift","composer/Sources/Gorge/Composer/ComposerView.swift"]
+references = ["Skills List — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-7490","Skills List Refreshing — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-7728"]
 after = [5]
 hitl = false
 risk = "medium"
@@ -103,8 +103,8 @@ verify = "Check a repository with changes, a clean one, a detached HEAD and a fo
 covers = ["E10-REQ-25","E10-REQ-26"]
 okrs = ["OKR-1", "OKR-2"]
 invariants = ["INV-1","INV-2","INV-3","INV-4","INV-5","INV-6","INV-7"]
-context = ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/AgentPier/DesignSystem/Theme.swift","composer/Sources/AgentPier/Workspace/WorkspaceView.swift","composer/Sources/AgentPier/Workspace/ChatView.swift","composer/Sources/AgentPier/Composer/ComposerView.swift","composer/Sources/AgentPier/Providers/Usage.swift","composer/Sources/AgentPier/Workspace/ClaudeChat.swift","composer/Sources/AgentPier/Workspace/CodexChat.swift"]
-references = ["Terminal Workspace v2 — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-4806", "Default new chat branch — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=55-2065"]
+context = ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/Gorge/DesignSystem/Theme.swift","composer/Sources/Gorge/Workspace/WorkspaceView.swift","composer/Sources/Gorge/Workspace/ChatView.swift","composer/Sources/Gorge/Composer/ComposerView.swift","composer/Sources/Gorge/Providers/Usage.swift","composer/Sources/Gorge/Workspace/ClaudeChat.swift","composer/Sources/Gorge/Workspace/CodexChat.swift"]
+references = ["Terminal Workspace v2 — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-4806", "Default new chat branch — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=55-2065"]
 after = [6]
 hitl = false
 risk = "medium"

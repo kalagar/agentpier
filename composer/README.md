@@ -1,4 +1,4 @@
-# AgentPier
+# Gorge
 
 Native macOS (SwiftUI + AppKit) launcher for Claude and Codex sessions. One
 app, three ways in, all sharing the same accounts, projects, preferences and
@@ -6,16 +6,16 @@ model lists:
 
 | How | What you get |
 | --- | --- |
-| `agentpier` (any terminal: cmux, ZenTerm, Terminal, iTerm…) | **Terminal composer.** Text menus to pick account, project, model, effort and a first prompt. Press ↩ and the agent starts right in this terminal. `w` opens it in a new cmux workspace / ZenTerm tab instead. |
-| `agentpier --gui [agent]` (or the cmux toolbar buttons) | **Native composer window**, then the session opens in a new cmux workspace or ZenTerm tab. |
-| Open AgentPier.app (Dock/Finder, or `agentpier --app`) | **Desktop app** with the full workspace and chat. Uses SwiftTerm for terminals. |
+| `gorge` (any terminal: cmux, ZenTerm, Terminal, iTerm…) | **Terminal composer.** Text menus to pick account, project, model, effort and a first prompt. Press ↩ and the agent starts right in this terminal. `w` opens it in a new cmux workspace / ZenTerm tab instead. |
+| `gorge --gui [agent]` (or the cmux toolbar buttons) | **Native composer window**, then the session opens in a new cmux workspace or ZenTerm tab. |
+| Open Gorge.app (Dock/Finder, or `gorge --app`) | **Desktop app** with the full workspace and chat. Uses SwiftTerm for terminals. |
 
 ## Terminal composer
 
 ```sh
-agentpier                      # pick everything interactively
-agentpier claude-work          # account preselected (id, or claude / codex)
-agentpier -a codex -p ~/code/api -m gpt-5 -e high --prompt "fix the tests" --yes
+gorge                      # pick everything interactively
+gorge claude-work          # account preselected (id, or claude / codex)
+gorge -a codex -p ~/code/api -m gpt-5 -e high --prompt "fix the tests" --yes
 ```
 
 The summary screen shows the current choice. Keys: `a` account · `p` project ·
@@ -50,7 +50,7 @@ project. Removing a project closes its tabs; the folder and conversations stay.
 three latest past conversations from all accounts, also those started in a
 terminal or in the official apps. A click opens one as a tab. In the sidebar, →
 goes from the project to its conversations, ↑ and ↓ move, and ↩ opens.
-AgentPier reads them from the agents' own files and keeps no copy. "Show all"
+Gorge reads them from the agents' own files and keeps no copy. "Show all"
 searches all past conversations of the project.
 
 In the search, ↑ and ↓ move and ↩ opens. A past conversation takes an unused tab
@@ -76,8 +76,8 @@ overwritten. Unsent text is then set aside with the damaged tabs.
 
 ```
 cmux toolbar icon ─► cmux action "compose-<agent>"
-   └─► ~/.local/bin/agentpier --gui <agent>   temporary helper tab/pane
-         └─► AgentPier.app --agent <agent>    (native window)
+   └─► ~/.local/bin/gorge --gui <agent>   temporary helper tab/pane
+         └─► Gorge.app --agent <agent>    (native window)
                ├─ in cmux:    cmux new-workspace --name … --cwd <project> --command "zsh <one-shot script>"
                └─ in ZenTerm: zen pane run --cwd <project> --tab --focus --outlive-parent --name … -- zsh <one-shot script>
          helper tab closes itself
@@ -87,7 +87,7 @@ cmux's socket only accepts processes started inside cmux, which is why the
 window composer runs from a helper tab there. `zen` works from any process.
 The terminal is detected from `CMUX_SURFACE_ID` / `HC_TERMINAL_ID`.
 
-The one-shot script lives in `~/.cache/agentpier/run` (mode 0700). It
+The one-shot script lives in `~/.cache/gorge/run` (mode 0700). It
 reads the prompt file and deletes it, deletes itself, `cd`s into the project
 (it stops with an error if the folder is missing and never falls back to
 another directory), and then execs the same command the original toolbar
@@ -109,7 +109,7 @@ own configuration applies. The launcher never writes to agent settings.
 - **Codex**: models come live from `codex app-server` (`model/list`), including
   each model's supported efforts and their descriptions. Nothing is hardcoded.
 - The list is refreshed for each new tab and cached per account in
-  `~/Library/Caches/AgentPier/`. If live
+  `~/Library/Caches/Gorge/`. If live
   discovery fails, the cached list is shown with a stale-data warning.
 
 ### Preferences
@@ -127,12 +127,12 @@ It never holds prompt text. Unsent text of the desktop app is in `drafts.json`.
 ## Build / update
 
 ```sh
-~/agentpier/composer/scripts/build.sh            # build, sign ad hoc, install
-~/agentpier/composer/scripts/build.sh --no-install
+~/gorge/composer/scripts/build.sh            # build, sign ad hoc, install
+~/gorge/composer/scripts/build.sh --no-install
 ```
 
-This installs `~/Applications/AgentPier.app` and
-`~/.local/bin/agentpier`.
+This installs `~/Applications/Gorge.app` and
+`~/.local/bin/gorge`.
 
 ## Keyboard (window composer)
 
@@ -154,7 +154,7 @@ You can also drop a folder onto the window to select it.
 
 ## Accounts
 
-Accounts come from `~/.config/cmux-kit/accounts.json`, which AgentPier's installer
+Accounts come from `~/.config/cmux-kit/accounts.json`, which Gorge's installer
 writes. Without that file the composer falls back to Claude Personal, Claude
 Work and Codex. ⌘1…⌘N follow the order of the file.
 

@@ -4,7 +4,7 @@
 id = 1
 type = "spike"
 title = "Can two Copilot accounts run side by side?"
-description = "A short trial shows whether a personal and a work Copilot account can answer at the same time without AgentPier touching a token. Mansour installs the Copilot CLI and signs in to both accounts."
+description = "A short trial shows whether a personal and a work Copilot account can answer at the same time without Gorge touching a token. Mansour installs the Copilot CLI and signs in to both accounts."
 verify = "Two Copilot chats run at once, each reports its own GitHub account, and the result is written in the epic's Notes."
 covers = []
 invariants = ["INV-2"]

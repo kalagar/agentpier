@@ -9,7 +9,7 @@ baseline_revision: "0de2afcb1e82a5c25fb39768a5d7c1e0febff04b"
 
 ## Verification & AC Proof
 
-Run after the last edit: `swift build` (no warnings), `swift run AgentPier --self-check` (passed),
+Run after the last edit: `swift build` (no warnings), `swift run Gorge --self-check` (passed),
 `./install.sh --yes --home "$(mktemp -d)"` (exit 0). The sheet and Settings were rendered to images
 and compared with Figma frame 08b. The app was not clicked through: macOS refused keystrokes.
 

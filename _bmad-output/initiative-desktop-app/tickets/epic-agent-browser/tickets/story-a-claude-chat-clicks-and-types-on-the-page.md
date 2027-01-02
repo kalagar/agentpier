@@ -28,12 +28,12 @@ A Claude chat can click and type on the page that it opened.
 
 ## Requirements
 
-- **E08-REQ-08 — Ask first:** IF the chat's permission choice does not let the tool run without asking, THEN AgentPier shall show a permission card before the browser action.
-- **E08-REQ-09 — Denied:** IF the user denies the card, THEN AgentPier shall leave the page unchanged and tell the agent that the user declined.
-- **E08-REQ-10 (OKR-1) — Click:** WHEN the agent asks to click an element, AgentPier shall click that element in its tab.
-- **E08-REQ-11 — Type:** WHEN the agent asks to type text in a field, AgentPier shall put that text in the field.
-- **E08-REQ-12 — Element gone:** IF the element is no longer on the page, THEN AgentPier shall tell the agent and change nothing.
-- **E08-REQ-13 — Passwords:** AgentPier shall not give the agent the value of a password field.
+- **E08-REQ-08 — Ask first:** IF the chat's permission choice does not let the tool run without asking, THEN Gorge shall show a permission card before the browser action.
+- **E08-REQ-09 — Denied:** IF the user denies the card, THEN Gorge shall leave the page unchanged and tell the agent that the user declined.
+- **E08-REQ-10 (OKR-1) — Click:** WHEN the agent asks to click an element, Gorge shall click that element in its tab.
+- **E08-REQ-11 — Type:** WHEN the agent asks to type text in a field, Gorge shall put that text in the field.
+- **E08-REQ-12 — Element gone:** IF the element is no longer on the page, THEN Gorge shall tell the agent and change nothing.
+- **E08-REQ-13 — Passwords:** Gorge shall not give the agent the value of a password field.
 
 ## Invariants & Boundaries
 

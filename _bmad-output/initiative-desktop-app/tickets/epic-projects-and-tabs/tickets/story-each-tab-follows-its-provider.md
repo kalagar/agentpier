@@ -29,10 +29,10 @@ Mansour sees at a glance whether a tab belongs to Claude, Codex or Copilot. Each
 
 ## Requirements
 
-- **E01-REQ-35 — Provider identity:** AgentPier shall pair each provider logo with its accent from one shared mapping (Claude #E88952, Codex #10B981, GitHub Copilot #9B7BFF).
-- **E01-REQ-36 — Selection:** WHEN the selected provider changes before sending, AgentPier shall update only that tab immediately without clearing its draft or sending a message.
-- **E01-REQ-37 — Tab identity:** WHEN switching or restoring tabs, AgentPier shall show the theme of each tab’s own provider, independent of model name.
-- **E01-REQ-38 — Accent scope:** AgentPier shall apply the accent to the tab dot, active tint and underline, center logo, soft glow, composer border, effort and send controls while keeping neutral surfaces and status colors.
+- **E01-REQ-35 — Provider identity:** Gorge shall pair each provider logo with its accent from one shared mapping (Claude #E88952, Codex #10B981, GitHub Copilot #9B7BFF).
+- **E01-REQ-36 — Selection:** WHEN the selected provider changes before sending, Gorge shall update only that tab immediately without clearing its draft or sending a message.
+- **E01-REQ-37 — Tab identity:** WHEN switching or restoring tabs, Gorge shall show the theme of each tab’s own provider, independent of model name.
+- **E01-REQ-38 — Accent scope:** Gorge shall apply the accent to the tab dot, active tint and underline, center logo, soft glow, composer border, effort and send controls while keeping neutral surfaces and status colors.
 
 ## Invariants & Boundaries
 
@@ -75,9 +75,9 @@ Mansour sees at a glance whether a tab belongs to Claude, Codex or Copilot. Each
 | INV-1 | Type a made-up word, change the account, quit, then search `preferences.json` in `~/.config/session-composer/` for it | No match | By hand |
 | INV-6 | Change a tab from Claude to the second Codex account and ask for `$CODEX_HOME` and the folder | Both belong to that account and project | By hand in the app |
 | INV-7 | Reopen the app with tabs of both providers and wait one minute | No agent starts | By hand |
-| INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit AgentPier, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/AgentPier.app/Contents/MacOS/AgentPier --agent codex` | The installer finishes and writes the same cmux colours and icons as before. The launcher window opens with Codex chosen and offers no Copilot | By hand |
+| INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit Gorge, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/Gorge.app/Contents/MacOS/Gorge --agent codex` | The installer finishes and writes the same cmux colours and icons as before. The launcher window opens with Codex chosen and offers no Copilot | By hand |
 
-Self-check means `cd composer && swift run AgentPier --self-check`, with these cases added. Mansour does the comparison with the frames.
+Self-check means `cd composer && swift run Gorge --self-check`, with these cases added. Mansour does the comparison with the frames.
 
 Verify: Change Claude to Codex before sending, with text in the box and other tabs open. Change models, switch projects, and reopen the app. Compare all three looks with Figma.
 

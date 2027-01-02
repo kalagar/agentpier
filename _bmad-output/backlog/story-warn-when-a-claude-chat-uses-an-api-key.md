@@ -14,17 +14,17 @@ risk: medium
 
 ## Description
 
-A Claude chat in AgentPier tells Mansour when it is billed to an API key and not to his Claude plan.
+A Claude chat in Gorge tells Mansour when it is billed to an API key and not to his Claude plan.
 
 - **Why:** Claude Code uses the key in `ANTHROPIC_API_KEY` when one is set, and Anthropic then charges API rates. This can happen without Mansour noticing.
-- **Today:** AgentPier shows the email and plan of an account in Settings. It neither removes nor mentions an API key.
+- **Today:** Gorge shows the email and plan of an account in Settings. It neither removes nor mentions an API key.
 
 ## Requirements
 
-- **REQ-01 — Warn:** WHEN Claude reports that a chat uses an API key, AgentPier shall show a warning in that chat.
-- **REQ-02 — Name the source:** WHEN AgentPier shows the warning, AgentPier shall name the source of the key that Claude reports.
-- **REQ-03 — Quiet on a plan:** IF Claude reports no API key, THEN AgentPier shall show no warning.
-- **REQ-04 — Key stays hidden:** AgentPier shall not show, store or log the key itself.
+- **REQ-01 — Warn:** WHEN Claude reports that a chat uses an API key, Gorge shall show a warning in that chat.
+- **REQ-02 — Name the source:** WHEN Gorge shows the warning, Gorge shall name the source of the key that Claude reports.
+- **REQ-03 — Quiet on a plan:** IF Claude reports no API key, THEN Gorge shall show no warning.
+- **REQ-04 — Key stays hidden:** Gorge shall not show, store or log the key itself.
 
 ## Invariants & Boundaries
 
@@ -42,7 +42,7 @@ A Claude chat in AgentPier tells Mansour when it is billed to an API key and not
 | INV-2, INV-3 | Compare the account's settings files and sign-in state before and after | Unchanged | By hand |
 | INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`, then open the launcher | Both work | By hand |
 
-Verify: Start AgentPier with a made-up `ANTHROPIC_API_KEY`, open a Claude chat and see the warning. Remove the key, start again and see no warning.
+Verify: Start Gorge with a made-up `ANTHROPIC_API_KEY`, open a Claude chat and see the warning. Remove the key, start again and see no warning.
 
 ## References
 
@@ -53,8 +53,8 @@ Verify: Start AgentPier with a made-up `ANTHROPIC_API_KEY`, open a Claude chat a
 ## Notes
 
 - Source: billing check for `claude -p`, approved by Mansour, 2026-12-28.
-- Assumption: Claude's start message carries the key source (`apiKeySource`), as Maestro's code reads it. Not tried in AgentPier yet.
+- Assumption: Claude's start message carries the key source (`apiKeySource`), as Maestro's code reads it. Not tried in Gorge yet.
 - Assumption: Side chats show the warning too.
-- Checked: AgentPier starts Claude through a login shell, so a key set only in a shell profile also counts. The sign-in check in Settings does not use that shell and could miss it.
+- Checked: Gorge starts Claude through a login shell, so a key set only in a shell profile also counts. The sign-in check in Settings does not use that shell and could miss it.
 - Decision: 2026-12-31 — The warning appears before the first message is sent. Claude's `initialize` reply carries `account.apiKeySource` without a model call, checked with a made-up key on Claude Code 2.1.358. Chosen by Mansour.
 - Decision: 2026-12-31 — One line in the warning colour above the message box, no Figma design first. Chosen by Mansour.

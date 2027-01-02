@@ -8,7 +8,7 @@ updated: "2026-12-26"
 sources:
   - ../../../prd-desktop-app/prd-desktop-app.md
   - ../../../research-desktop-ux.md
-  - ../../../../../composer/Sources/AgentPier/Workspace
+  - ../../../../../composer/Sources/Gorge/Workspace
 ---
 
 # Projects and tabs
@@ -25,7 +25,7 @@ sources:
 - [Open questions](#open-questions)
 
 ## Context
-Parent: [AgentPier desktop app, E01](../../../prd-desktop-app/prd-desktop-app.md#e01-projects-and-tabs).
+Parent: [Gorge desktop app, E01](../../../prd-desktop-app/prd-desktop-app.md#e01-projects-and-tabs).
 
 **Objective:** Mansour works in several projects with several tabs each, and closing the app
 loses nothing.
@@ -46,14 +46,14 @@ quitting stops every agent (E01-REQ-29). Found by reading the code, not by runni
 
 ## Journeys and flows
 ### E01-UJ-1: Two lines of work in one project
-1. Mansour adds `agentpier` to the sidebar and opens it (E01-REQ-01).
+1. Mansour adds `gorge` to the sidebar and opens it (E01-REQ-01).
 2. They start a chat with Claude Personal at high effort (E01-REQ-03).
 3. They open a second tab, choose Claude Work at medium effort, and start another chat (E01-REQ-02, E01-REQ-03).
 4. The first tab shows that its agent finished while they were away (E01-REQ-05).
 
 ### E01-UJ-2: Switch projects
 1. They open `subtrack` in the sidebar. Its own tabs appear, and the last used one is selected (E01-REQ-04).
-2. They go back to `agentpier`. Its agents kept working (E01-REQ-04).
+2. They go back to `gorge`. Its agents kept working (E01-REQ-04).
 
 ### E01-UJ-3: Closed by accident
 1. The app closes while a Claude agent works in one tab and half a message sits in another.
@@ -94,49 +94,49 @@ quitting stops every agent (E01-REQ-29). Found by reading the code, not by runni
 **Projects and tabs**
 
 - **E01-REQ-01 — Project list:** The sidebar shall list each project that Mansour added.
-- **E01-REQ-02 — Open a tab:** WHEN Mansour opens a tab, AgentPier shall offer an agent session or a terminal.
-- **E01-REQ-03 — Choices per tab:** AgentPier shall run each session with the account, model and effort chosen in its tab.
-- **E01-REQ-04 — Own tabs:** WHEN Mansour selects a project, AgentPier shall show only the tabs of that project.
+- **E01-REQ-02 — Open a tab:** WHEN Mansour opens a tab, Gorge shall offer an agent session or a terminal.
+- **E01-REQ-03 — Choices per tab:** Gorge shall run each session with the account, model and effort chosen in its tab.
+- **E01-REQ-04 — Own tabs:** WHEN Mansour selects a project, Gorge shall show only the tabs of that project.
 - **E01-REQ-05 — Tab status:** Each session tab shall show one state: working, needs an answer, finished unread, idle or stopped.
-- **E01-REQ-23 — Remove a project:** WHEN Mansour confirms the removal of a project, AgentPier shall close its tabs.
-- **E01-REQ-24 — Files stay:** WHEN AgentPier removes a project, AgentPier shall leave its folder and conversations on disk.
-- **E01-REQ-25 — Starting choices:** WHEN Mansour opens a session tab, AgentPier shall preselect the last account, model and effort used in that project.
-- **E01-REQ-26 — Close shortcut:** WHEN Mansour presses ⌘W, AgentPier shall close the selected tab.
-- **E01-REQ-27 — Side panel terminal:** AgentPier shall keep one side panel terminal per project, separate from terminal tabs.
-- **E01-REQ-31 — Sign-in window:** WHEN Mansour signs in to an account, AgentPier shall open the sign-in in its own window.
-- **E01-REQ-32 — Fixed project:** AgentPier shall run each tab only in the project that owns the tab.
-- **E01-REQ-06 — Terminal tab:** WHEN Mansour opens a terminal tab, AgentPier shall start their login shell in the project folder.
+- **E01-REQ-23 — Remove a project:** WHEN Mansour confirms the removal of a project, Gorge shall close its tabs.
+- **E01-REQ-24 — Files stay:** WHEN Gorge removes a project, Gorge shall leave its folder and conversations on disk.
+- **E01-REQ-25 — Starting choices:** WHEN Mansour opens a session tab, Gorge shall preselect the last account, model and effort used in that project.
+- **E01-REQ-26 — Close shortcut:** WHEN Mansour presses ⌘W, Gorge shall close the selected tab.
+- **E01-REQ-27 — Side panel terminal:** Gorge shall keep one side panel terminal per project, separate from terminal tabs.
+- **E01-REQ-31 — Sign-in window:** WHEN Mansour signs in to an account, Gorge shall open the sign-in in its own window.
+- **E01-REQ-32 — Fixed project:** Gorge shall run each tab only in the project that owns the tab.
+- **E01-REQ-06 — Terminal tab:** WHEN Mansour opens a terminal tab, Gorge shall start their login shell in the project folder.
 
 **Nothing lost**
 
-- **E01-REQ-07 — Restore:** WHEN AgentPier opens, AgentPier shall restore the projects, tabs, tab order and selection from the last run.
-- **E01-REQ-08 — Unsent text:** WHEN AgentPier opens, AgentPier shall restore the saved unsent text of each tab.
-- **E01-REQ-22 — Save as you type:** WHEN Mansour stops typing for one second, AgentPier shall save the unsent text of that tab.
-- **E01-REQ-09 — Conversation back:** WHEN Mansour selects a restored session tab, AgentPier shall show its earlier messages.
-- **E01-REQ-29 — Stop on quit:** WHEN AgentPier quits, AgentPier shall stop every running agent.
-- **E01-REQ-30 — Leftover agent:** IF an agent from the last run is still running, THEN AgentPier shall end it before resuming its conversation.
-- **E01-REQ-10 — Stopped notice:** IF the app closed while an agent was working, THEN AgentPier shall mark that tab as stopped.
-- **E01-REQ-11 — Continue:** WHEN Mansour sends a message in a restored tab, AgentPier shall continue the same conversation.
-- **E01-REQ-12 — Resume fails:** IF a conversation cannot be resumed, THEN AgentPier shall show the reason in its tab.
-- **E01-REQ-13 — Damaged state:** IF the saved state cannot be read, THEN AgentPier shall keep the damaged file under another name.
+- **E01-REQ-07 — Restore:** WHEN Gorge opens, Gorge shall restore the projects, tabs, tab order and selection from the last run.
+- **E01-REQ-08 — Unsent text:** WHEN Gorge opens, Gorge shall restore the saved unsent text of each tab.
+- **E01-REQ-22 — Save as you type:** WHEN Mansour stops typing for one second, Gorge shall save the unsent text of that tab.
+- **E01-REQ-09 — Conversation back:** WHEN Mansour selects a restored session tab, Gorge shall show its earlier messages.
+- **E01-REQ-29 — Stop on quit:** WHEN Gorge quits, Gorge shall stop every running agent.
+- **E01-REQ-30 — Leftover agent:** IF an agent from the last run is still running, THEN Gorge shall end it before resuming its conversation.
+- **E01-REQ-10 — Stopped notice:** IF the app closed while an agent was working, THEN Gorge shall mark that tab as stopped.
+- **E01-REQ-11 — Continue:** WHEN Mansour sends a message in a restored tab, Gorge shall continue the same conversation.
+- **E01-REQ-12 — Resume fails:** IF a conversation cannot be resumed, THEN Gorge shall show the reason in its tab.
+- **E01-REQ-13 — Damaged state:** IF the saved state cannot be read, THEN Gorge shall keep the damaged file under another name.
 
 **Suggested replies**
 
-- **E01-REQ-14 — Show:** WHEN Claude sends a suggestion and the input is empty, AgentPier shall show the suggestion as grey text in the input.
-- **E01-REQ-15 — Accept:** WHEN Mansour presses Tab on a shown suggestion, AgentPier shall place the text in the input without sending it.
-- **E01-REQ-16 — Dismiss:** WHEN Mansour types another character, AgentPier shall remove the suggestion.
+- **E01-REQ-14 — Show:** WHEN Claude sends a suggestion and the input is empty, Gorge shall show the suggestion as grey text in the input.
+- **E01-REQ-15 — Accept:** WHEN Mansour presses Tab on a shown suggestion, Gorge shall place the text in the input without sending it.
+- **E01-REQ-16 — Dismiss:** WHEN Mansour types another character, Gorge shall remove the suggestion.
 
 **Edge cases**
 
-- **E01-REQ-17 — Missing folder:** IF a project folder does not exist, THEN AgentPier shall refuse to start an agent or shell in its tabs.
-- **E01-REQ-18 — Missing account:** IF the account of a tab is not configured, THEN AgentPier shall refuse to run that tab under another account.
-- **E01-REQ-28 — Warn while working:** IF Mansour closes a tab or the app while an agent is working, THEN AgentPier shall ask for confirmation.
-- **E01-REQ-19 — Reopen a tab:** WHEN Mansour presses ⇧⌘T, AgentPier shall reopen the last closed tab.
+- **E01-REQ-17 — Missing folder:** IF a project folder does not exist, THEN Gorge shall refuse to start an agent or shell in its tabs.
+- **E01-REQ-18 — Missing account:** IF the account of a tab is not configured, THEN Gorge shall refuse to run that tab under another account.
+- **E01-REQ-28 — Warn while working:** IF Mansour closes a tab or the app while an agent is working, THEN Gorge shall ask for confirmation.
+- **E01-REQ-19 — Reopen a tab:** WHEN Mansour presses ⇧⌘T, Gorge shall reopen the last closed tab.
 
 **Measures**
 
-- **E01-REQ-20 (OKR-2) — Restore count:** WHEN AgentPier opens, AgentPier shall log how many saved tabs it restored and how many failed.
-- **E01-REQ-21 (OKR-1) — Days used:** WHEN Mansour sends the first message of a day, AgentPier shall log the date.
+- **E01-REQ-20 (OKR-2) — Restore count:** WHEN Gorge opens, Gorge shall log how many saved tabs it restored and how many failed.
+- **E01-REQ-21 (OKR-1) — Days used:** WHEN Mansour sends the first message of a day, Gorge shall log the date.
 
 ## Instrumentation
 | Measure | Read from | Read by |

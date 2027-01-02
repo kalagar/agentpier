@@ -1,6 +1,6 @@
 ---
 type: initiative
-title: "AgentPier runs in any terminal"
+title: "Gorge runs in any terminal"
 version: 2
 okrs: ["OKR-1", "OKR-2"]
 sources: ["_bmad-output/initiative-desktop-app/initiative-desktop-app.md"]
@@ -8,15 +8,15 @@ companions: []
 risk: high
 ---
 
-# AgentPier runs in any terminal
+# Gorge runs in any terminal
 
 ## Description
 
-Version 2 of AgentPier is a terminal app for macOS, Linux and Windows. It looks like an Oh My Zsh terminal with a left panel, a chat and a right panel. The Mac app of version 1 stays in use beside it until version 3, the Electron app.
+Version 2 of Gorge is a terminal app for macOS, Linux and Windows. It looks like an Oh My Zsh terminal with a left panel, a chat and a right panel. The Mac app of version 1 stays in use beside it until version 3, the Electron app.
 
 ## Outcome
 
-Mansour does daily Claude and Codex work in AgentPier from the terminal of any of his Mac, Linux and Windows computers.
+Mansour does daily Claude and Codex work in Gorge from the terminal of any of his Mac, Linux and Windows computers.
 
 ## OKRs
 
@@ -29,7 +29,7 @@ Mansour does daily Claude and Codex work in AgentPier from the terminal of any o
 
 | ID | Capability / Workstream | Owning Children | OKRs Moved |
 |---|---|---|---|
-| CAP-1 | Install AgentPier with one command and chat with Claude in any terminal on macOS, Linux and Windows | E01 | OKR-1, OKR-2 |
+| CAP-1 | Install Gorge with one command and chat with Claude in any terminal on macOS, Linux and Windows | E01 | OKR-1, OKR-2 |
 | CAP-2 | Use Codex as fully as Claude, with several accounts of each | E02 | OKR-1, OKR-2 |
 | CAP-3 | Work in several projects and return to any past chat | E03 | OKR-1 |
 | CAP-4 | See changes and use a shell in the right panel | E04 | OKR-1 |
@@ -42,10 +42,10 @@ Mansour does daily Claude and Codex work in AgentPier from the terminal of any o
 - **INV-2 — One core, many screens:** The code that runs agents, chats, accounts and approvals shall not depend on terminal display code, so that version 3 can use it unchanged.
 - **INV-3 — Three systems:** Every epic shall work on macOS, Linux and Windows before it is done.
 - **INV-4 — Ask first:** A new chat shall ask before it edits files or runs commands, until Mansour chooses otherwise for that chat.
-- **INV-5 — Hands off logins:** AgentPier shall not directly read or change tokens, Keychain items or `.claude.json`. Sign-in and sign-out go through each CLI.
-- **INV-6 — No stored prompts:** AgentPier shall not store prompt text in preferences.
+- **INV-5 — Hands off logins:** Gorge shall not directly read or change tokens, Keychain items or `.claude.json`. Sign-in and sign-out go through each CLI.
+- **INV-6 — No stored prompts:** Gorge shall not store prompt text in preferences.
 - **INV-7 — Right account, right folder:** A chat shall run only under the account and folder that it shows.
-- **INV-8 — Close is safe:** IF the terminal closes while an agent is working, THEN AgentPier shall offer to resume that chat at the next start.
+- **INV-8 — Close is safe:** IF the terminal closes while an agent is working, THEN Gorge shall offer to resume that chat at the next start.
 
 ## Done when
 
@@ -59,7 +59,7 @@ Mansour does daily Claude and Codex work in AgentPier from the terminal of any o
 - Non-goal: a web page inside the terminal. A page opens in the normal browser.
 - Non-goal: the Electron app. It is version 3.
 - Non-goal: moving the open version 1 tickets here. They stay with the Mac app.
-- Touch point: Claude Code and Codex CLIs — AgentPier runs the installed tools; owner: E01, E02.
+- Touch point: Claude Code and Codex CLIs — Gorge runs the installed tools; owner: E01, E02.
 
 ## References
 

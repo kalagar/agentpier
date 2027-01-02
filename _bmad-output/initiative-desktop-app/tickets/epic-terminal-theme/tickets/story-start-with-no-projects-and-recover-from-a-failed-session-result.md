@@ -13,7 +13,7 @@ Terminal shows the Figma empty state for no projects, and a failure block when a
 
 ## Verification & AC Proof
 
-`B` = `cd composer && swift build` (passed). `S` = `swift run AgentPier --self-check` (passed). `R` = offscreen renders from a temporary copy of the views.
+`B` = `cd composer && swift build` (passed). `S` = `swift run Gorge --self-check` (passed). `R` = offscreen renders from a temporary copy of the views.
 
 | ID | Implementation | Command | Observed |
 |----|----------------|---------|----------|

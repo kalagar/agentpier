@@ -14,29 +14,29 @@ risk: high
 
 ## Description
 
-Mansour chooses Gemini for a tab, signs it in from AgentPier, and works with it as with Copilot, on his Google AI Pro account.
+Mansour chooses Gemini for a tab, signs it in from Gorge, and works with it as with Copilot, on his Google AI Pro account.
 
-- **Today:** only the cmux toolbar has a Gemini button. The AgentPier app does not run Gemini.
+- **Today:** only the cmux toolbar has a Gemini button. The Gorge app does not run Gemini.
 - **Not included:** a second Gemini account, an installer question, past Gemini conversations in the list and search, suggested replies, images and file mentions.
 
 ## Requirements
 
-- **REQ-01 — Choose Gemini:** AgentPier shall list the Gemini account in the account menu of a new session.
-- **REQ-02 — Official CLI only:** AgentPier shall run Gemini only through Google's unmodified Antigravity CLI (`agy`).
-- **REQ-03 — Sign in and out:** WHEN Mansour chooses to sign Gemini in or out, AgentPier shall run the sign-in or sign-out of `agy`.
+- **REQ-01 — Choose Gemini:** Gorge shall list the Gemini account in the account menu of a new session.
+- **REQ-02 — Official CLI only:** Gorge shall run Gemini only through Google's unmodified Antigravity CLI (`agy`).
+- **REQ-03 — Sign in and out:** WHEN Mansour chooses to sign Gemini in or out, Gorge shall run the sign-in or sign-out of `agy`.
 - **REQ-04 — Sign-in state:** The Accounts window shall show whether the Gemini account is signed in.
-- **REQ-05 — Google account only:** AgentPier shall start `agy` without any inherited Google API key or cloud credential.
-- **REQ-06 — CLI missing:** IF `agy` is not installed, THEN AgentPier shall say so in the new session view.
-- **REQ-07 — Not allowed:** IF Google refuses the request, THEN AgentPier shall show Google's reason in the tab.
-- **REQ-08 — Live text:** WHILE Gemini writes an answer, AgentPier shall show the text as it arrives.
-- **REQ-09 — Same choices:** AgentPier shall run each Gemini tab with the model, effort and folder shown in that tab.
-- **REQ-10 — Stop:** WHEN Mansour presses Stop, AgentPier shall end the current Gemini turn.
-- **REQ-11 — Ask first:** WHEN Gemini requests an approval, AgentPier shall show the approval card in its tab.
-- **REQ-12 — Pass on the answer:** WHEN Mansour answers an approval, AgentPier shall send that answer to Gemini.
-- **REQ-13 — Unknown request:** IF Gemini sends a request that AgentPier does not support, THEN AgentPier shall refuse it.
-- **REQ-14 — Connection lost:** IF the `agy` process ends during a turn, THEN AgentPier shall show the reason in its tab.
-- **REQ-15 — After a restart:** WHEN AgentPier opens again, AgentPier shall restore each Gemini tab with its conversation.
-- **REQ-16 — Permission level:** WHEN Mansour picks a permission level in a Gemini tab, AgentPier shall run that tab with it.
+- **REQ-05 — Google account only:** Gorge shall start `agy` without any inherited Google API key or cloud credential.
+- **REQ-06 — CLI missing:** IF `agy` is not installed, THEN Gorge shall say so in the new session view.
+- **REQ-07 — Not allowed:** IF Google refuses the request, THEN Gorge shall show Google's reason in the tab.
+- **REQ-08 — Live text:** WHILE Gemini writes an answer, Gorge shall show the text as it arrives.
+- **REQ-09 — Same choices:** Gorge shall run each Gemini tab with the model, effort and folder shown in that tab.
+- **REQ-10 — Stop:** WHEN Mansour presses Stop, Gorge shall end the current Gemini turn.
+- **REQ-11 — Ask first:** WHEN Gemini requests an approval, Gorge shall show the approval card in its tab.
+- **REQ-12 — Pass on the answer:** WHEN Mansour answers an approval, Gorge shall send that answer to Gemini.
+- **REQ-13 — Unknown request:** IF Gemini sends a request that Gorge does not support, THEN Gorge shall refuse it.
+- **REQ-14 — Connection lost:** IF the `agy` process ends during a turn, THEN Gorge shall show the reason in its tab.
+- **REQ-15 — After a restart:** WHEN Gorge opens again, Gorge shall restore each Gemini tab with its conversation.
+- **REQ-16 — Permission level:** WHEN Mansour picks a permission level in a Gemini tab, Gorge shall run that tab with it.
 - **REQ-17 — cmux button:** WHEN Mansour presses the cmux Gemini button, the button shall start `agy`.
 
 ## Invariants & Boundaries
@@ -63,9 +63,9 @@ Mansour chooses Gemini for a tab, signs it in from AgentPier, and works with it 
 | REQ-16 | Pick each level, then ask for a file change | Gemini asks, or does not ask, as the level says | By hand in a test project |
 | REQ-17, INV-5 | `./install.sh --yes --home "$(mktemp -d)"`, then look at the cmux files | The Gemini button starts `agy` | By hand |
 
-Self-check means `cd composer && swift run AgentPier --self-check`.
+Self-check means `cd composer && swift run Gorge --self-check`.
 
-Verify: Sign in from AgentPier, open a Gemini tab, pick a model and a level, have it make a small code change, restart, and continue.
+Verify: Sign in from Gorge, open a Gemini tab, pick a model and a level, have it make a small code change, restart, and continue.
 
 ## References
 
@@ -89,7 +89,7 @@ Verify: Sign in from AgentPier, open a Gemini tab, pick a model and a level, hav
 - Decision: 2026-12-31 — The cmux button fix is part of this story. Stated by Mansour.
 - Decision: 2026-12-31 — `agy` is signed in with the Pro account. Stated by Mansour.
 - Checked 2026-12-31: `agy` 1.6.6 answers `agy acp` with protocol version 1, can load sessions, and offers Google sign-in, API key and Vertex sign-in. No message was sent to a model.
-- Assumption: REQ-05, AgentPier uses the Google sign-in only, never an API key or Vertex.
+- Assumption: REQ-05, Gorge uses the Google sign-in only, never an API key or Vertex.
 - Open question: Which models, effort levels and permission levels does `agy` offer over ACP? The builder reads them first.
 - High-risk check: with `agy` signed out and `GEMINI_API_KEY` set, no answer arrives.
 - For the builder: Copilot already has an ACP chat and provider to share. Many places treat every account that is not Claude or Copilot as Codex.

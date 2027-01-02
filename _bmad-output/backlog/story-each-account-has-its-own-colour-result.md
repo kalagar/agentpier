@@ -11,11 +11,11 @@ baseline_revision: "6b79cd8bee5eb5504a50c2f02119ce68c1b35317"
 
 Each account has its own colour everywhere in the app, and Settings has a menu of seven colours per account. The built-in Claude accounts are named "Claude Personal" and "Claude Work".
 
-"Live" means the scratch app with its own home folder and stub agents in place of `claude` and `codex`. No real account was used. "Self-check" means `AgentPier --self-check`: passed on the final code. After the live checks, the review fixes changed the starting colour of removed accounts, the Settings layout and the scrolling of the menu. Only Settings was then checked live again.
+"Live" means the scratch app with its own home folder and stub agents in place of `claude` and `codex`. No real account was used. "Self-check" means `Gorge --self-check`: passed on the final code. After the live checks, the review fixes changed the starting colour of removed accounts, the Settings layout and the scrolling of the menu. Only Settings was then checked live again.
 
 ## Verification & AC Proof
 
-Paths are below `composer/Sources/AgentPier/` unless they start at the root.
+Paths are below `composer/Sources/Gorge/` unless they start at the root.
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 |---|---|---|---|
@@ -39,7 +39,7 @@ Paths are below `composer/Sources/AgentPier/` unless they start at the root.
 | REQ-14 | `Agents/AccountColour.swift:24` | Self-check | The starting colours of the requirement, also for a removed account |
 | REQ-15 | `Agents/AccountColour.swift:76` | Self-check; live | Both Claude accounts in Orange, no warning |
 | INV-2 | none | Reading the code | No login, token, Keychain item or `.claude.json` is touched |
-| INV-3 | `Preferences/PreferencesStore.swift:153` | Checksums of the scratch home's Claude and Codex settings | Unchanged. The choice is in AgentPier's own `preferences.json` |
+| INV-3 | `Preferences/PreferencesStore.swift:153` | Checksums of the scratch home's Claude and Codex settings | Unchanged. The choice is in Gorge's own `preferences.json` |
 | INV-5 | none | Live, started with `--agent claude-work`, then each account chosen | It opens, with the new names and colours. Started from cmux: NOT VERIFIED |
 | INV-6 | none | Live, Claude Work after its colour was changed; the stub reports `CLAUDE_CONFIG_DIR` | The work folder. With the real agent: NOT VERIFIED |
 

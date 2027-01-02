@@ -1,6 +1,6 @@
 <!-- Verified 2026-12-26 against 6f7422e. -->
 
-# AgentPier
+# Gorge
 
 macOS 15+ launcher and workspace for Claude Code and Codex. A Swift 6 package in
 `composer/` (SwiftUI, AppKit, SwiftTerm) plus zsh and jq installers for cmux.
@@ -17,9 +17,9 @@ macOS 15+ launcher and workspace for Claude Code and Codex. A Swift 6 package in
 
 ## Where things are
 
-- Entry point and mode selection: `composer/Sources/AgentPier/App/main.swift`,
-  `composer/Support/agentpier`.
-- Changing colours or other UI tokens: `composer/Sources/AgentPier/DesignSystem/Theme.swift`.
+- Entry point and mode selection: `composer/Sources/Gorge/App/main.swift`,
+  `composer/Support/gorge`.
+- Changing colours or other UI tokens: `composer/Sources/Gorge/DesignSystem/Theme.swift`.
 - Changing how the Changes tab draws diffs (`@pierre/diffs`): `composer/diff-viewer/viewer.js`,
   then `npm ci --ignore-scripts && npm run build` there. The output in `composer/Support/DiffViewer` is committed.
 - Changing account defaults: `config/presets.json`.
@@ -30,7 +30,7 @@ macOS 15+ launcher and workspace for Claude Code and Codex. A Swift 6 package in
 
 - Compile check: `cd composer && swift build`.
 - Self-check of parsers, tabs, search and approvals (about 30 s):
-  `cd composer && swift run AgentPier --self-check`.
+  `cd composer && swift run Gorge --self-check`.
 - Run the code beside the installed app, with its own home folder:
   `./composer/scripts/scratch-app.sh`.
 - App bundle without installing: `./composer/scripts/build.sh --no-install`.

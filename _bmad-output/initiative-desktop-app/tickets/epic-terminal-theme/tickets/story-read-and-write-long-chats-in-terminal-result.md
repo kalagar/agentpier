@@ -9,7 +9,7 @@ baseline_revision: "f7155536fe16b515d86f29d9a12820b298caf6fa"
 
 ## Verification & AC Proof
 
-Ran `swift build` and `swift run AgentPier --self-check` in composer. Both exited 0. The suite logged a sandbox extension warning and passed. Rendered MarkdownText, PromptEditor, AgentTile and IconButtonStyle offscreen from a temporary copy of the package, switching Default, Terminal, Default. The shell has no screen recording or accessibility permission, so the scratch app was not driven.
+Ran `swift build` and `swift run Gorge --self-check` in composer. Both exited 0. The suite logged a sandbox extension warning and passed. Rendered MarkdownText, PromptEditor, AgentTile and IconButtonStyle offscreen from a temporary copy of the package, switching Default, Terminal, Default. The shell has no screen recording or accessibility permission, so the scratch app was not driven.
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 | --- | --- | --- | --- |

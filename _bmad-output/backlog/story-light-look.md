@@ -1,7 +1,7 @@
 ---
 id: 5
 type: story
-title: "AgentPier has a light look"
+title: "Gorge has a light look"
 invariants: ["INV-5"]
 context: ["_bmad-output/initiative-desktop-app/initiative-desktop-app.md"]
 after: []
@@ -10,17 +10,17 @@ hitl: true
 risk: low
 ---
 
-# AgentPier has a light look
+# Gorge has a light look
 
 ## Description
 
-AgentPier can be light, as Figma draws the main workspace. Today the app is always dark. Mansour compares the result with Figma before the ticket is done.
+Gorge can be light, as Figma draws the main workspace. Today the app is always dark. Mansour compares the result with Figma before the ticket is done.
 
 ## Requirements
 
 - **REQ-01 — Light colours:** WHILE the light look is on, the workspace shall use the Light colours of the Figma file.
-- **REQ-02 — Whole app:** WHILE the light look is on, every AgentPier window shall be light.
-- **REQ-03 — Dark stays:** WHILE the dark look is on, AgentPier shall look as it did before this change.
+- **REQ-02 — Whole app:** WHILE the light look is on, every Gorge window shall be light.
+- **REQ-03 — Dark stays:** WHILE the dark look is on, Gorge shall look as it did before this change.
 - **REQ-04 — Readable:** Text shall have a contrast of at least 4.5 to 1 in both looks.
 
 ## Invariants & Boundaries

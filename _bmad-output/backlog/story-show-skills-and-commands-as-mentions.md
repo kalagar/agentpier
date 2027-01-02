@@ -7,10 +7,10 @@ refined: true
 hitl: false
 risk: low # display only; the message text does not change
 context:
-  - composer/Sources/AgentPier/Composer/Mentions.swift
-  - composer/Sources/AgentPier/Composer/PromptEditor.swift
-  - composer/Sources/AgentPier/Workspace/MarkdownView.swift
-  - composer/Sources/AgentPier/DesignSystem/TextDirection.swift
+  - composer/Sources/Gorge/Composer/Mentions.swift
+  - composer/Sources/Gorge/Composer/PromptEditor.swift
+  - composer/Sources/Gorge/Workspace/MarkdownView.swift
+  - composer/Sources/Gorge/DesignSystem/TextDirection.swift
 ---
 
 # Show skills and commands as mentions
@@ -30,7 +30,7 @@ A `$skill` or `/command` in a message shows as a coloured name with a cube icon,
 
 ## Verification
 
-Verify: `cd composer && swift build && swift run AgentPier --self-check`.
+Verify: `cd composer && swift build && swift run Gorge --self-check`.
 
 ## Notes
 

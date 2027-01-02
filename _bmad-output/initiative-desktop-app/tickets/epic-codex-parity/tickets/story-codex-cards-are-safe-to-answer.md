@@ -24,14 +24,14 @@ Only a card that was on screen long enough to read can be allowed, and no waitin
 
 ## Requirements
 
-- **E02-REQ-17 — Pause before Allow:** WHEN an approval card appears or its content changes, AgentPier shall ignore Allow and Always Allow for one second.
-- **E02-REQ-18 — Closing the window:** WHEN Mansour closes the window while a Codex card is open, AgentPier shall ask for confirmation.
-- **E02-REQ-19 — Closing a tab or quitting:** WHEN Mansour closes a tab or quits while its Codex card is open, AgentPier shall ask for confirmation.
-- **E02-REQ-20 — Subagent at work:** WHILE a Codex subagent works, AgentPier shall treat its tab as working.
-- **E02-REQ-21 — Stop a subagent:** WHEN Mansour presses Stop, AgentPier shall end every subagent of that tab.
-- **E02-REQ-22 — Lost with a card open:** IF the Codex process ends while a card is open, THEN AgentPier shall show the reason in its tab.
-- **E02-REQ-23 — Failed turn:** IF a Codex turn fails, THEN AgentPier shall mark its tab as "Stopped".
-- **E02-REQ-24 — Typed answer:** WHILE Mansour types an answer, AgentPier shall keep the text exactly as typed.
+- **E02-REQ-17 — Pause before Allow:** WHEN an approval card appears or its content changes, Gorge shall ignore Allow and Always Allow for one second.
+- **E02-REQ-18 — Closing the window:** WHEN Mansour closes the window while a Codex card is open, Gorge shall ask for confirmation.
+- **E02-REQ-19 — Closing a tab or quitting:** WHEN Mansour closes a tab or quits while its Codex card is open, Gorge shall ask for confirmation.
+- **E02-REQ-20 — Subagent at work:** WHILE a Codex subagent works, Gorge shall treat its tab as working.
+- **E02-REQ-21 — Stop a subagent:** WHEN Mansour presses Stop, Gorge shall end every subagent of that tab.
+- **E02-REQ-22 — Lost with a card open:** IF the Codex process ends while a card is open, THEN Gorge shall show the reason in its tab.
+- **E02-REQ-23 — Failed turn:** IF a Codex turn fails, THEN Gorge shall mark its tab as "Stopped".
+- **E02-REQ-24 — Typed answer:** WHILE Mansour types an answer, Gorge shall keep the text exactly as typed.
 
 ## Invariants & Boundaries
 
@@ -63,14 +63,14 @@ Only a card that was on screen long enough to read can be allowed, and no waitin
 | E02-REQ-24 | A question offers "Tea". Type "Tea with milk" and press Answer | The field keeps every letter, and the agent gets "Tea with milk" | By hand, in a Codex and a Claude tab |
 | E02-REQ-24, choice | Type an answer, then select a choice, then press Answer | The agent gets the choice | By hand in the app |
 | Always Allow rules | Each reason that hides Always Allow, one at a time | The button is hidden each time | Self-check |
-| Withdrawn request | Codex withdraws a request, then its button is pressed | AgentPier sends no reply | Self-check |
+| Withdrawn request | Codex withdraws a request, then its button is pressed | Gorge sends no reply | Self-check |
 | Message beside a card | Send a normal message while an approval is open | The message goes to Codex, and the approval stays open | Self-check |
 | INV-6, tab to process | Start Codex from a tab with a chosen account, model and saved conversation | The process gets exactly these, and an open card marks the tab "Needs you" | Self-check |
 | INV-5 | Run the installer with a temporary home. Start a Codex session from the launcher | The installer finishes, and the session starts | By hand |
 
-Self-check means `cd composer && swift run AgentPier --self-check`, with these cases added. A new case counts only if it fails when its rule is removed.
+Self-check means `cd composer && swift run Gorge --self-check`, with these cases added. A new case counts only if it fails when its rule is removed.
 
-Verify: Let Codex ask for two approvals and double-click Allow: the second card stays. Then let it ask a question, and close the window: AgentPier asks first.
+Verify: Let Codex ask for two approvals and double-click Allow: the second card stays. Then let it ask a question, and close the window: Gorge asks first.
 
 ## References
 

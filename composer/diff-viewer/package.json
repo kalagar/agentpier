@@ -1,5 +1,5 @@
 {
-  "name": "agentpier-diff-viewer",
+  "name": "gorge-diff-viewer",
   "private": true,
   "type": "module",
   "scripts": { "build": "node build.mjs" },

@@ -1,0 +1,30 @@
+#!/bin/zsh
+# gorge            terminal composer (any terminal): pick account, project,
+#                      model, effort, prompt; the agent starts right here.
+# gorge claude-work  same, with the account preselected.
+# gorge --gui [agent]  native composer window (used by the cmux toolbar);
+#                      starts the session in a new cmux workspace / ZenTerm tab.
+# gorge --app      open the desktop app (full workspace).
+app="$HOME/Applications/Gorge.app/Contents/MacOS/Gorge"
+zen=/Applications/ZenTerm.app/Contents/MacOS/zen
+if [[ ! -x $app ]]; then print -u2 "Gorge is not installed at: $app"; exit 1; fi
+mkdir -p "$HOME/.cache/gorge"
+
+case ${1:-} in
+  -h|--help)
+    sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  --app)
+    # open passes our environment on; with a pane's ID the app would act as the launcher.
+    exec env -u CMUX_SURFACE_ID -u HC_TERMINAL_ID open "$HOME/Applications/Gorge.app" ;;
+  --gui|-g)
+    shift
+    agent=${1:-}
+    clear
+    "$app" ${agent:+--agent "$agent"} >/dev/null 2>>"$HOME/.cache/gorge/composer.log"
+    # Close this temporary helper tab whether or not a session was started.
+    [[ -n $CMUX_SURFACE_ID ]] && cmux close-surface --force --surface "$CMUX_SURFACE_ID" >/dev/null 2>&1
+    [[ -n $HC_TERMINAL_ID && -x $zen ]] && "$zen" pane close --force >/dev/null 2>&1
+    exit 0 ;;
+  *)
+    exec "$app" --cli "$@" ;;
+esac

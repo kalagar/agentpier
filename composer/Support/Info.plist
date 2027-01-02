@@ -3,13 +3,13 @@
 <plist version="1.0">
     <dict>
         <key>CFBundleName</key>
-        <string>AgentPier</string>
+        <string>Gorge</string>
         <key>CFBundleDisplayName</key>
-        <string>AgentPier</string>
+        <string>Gorge</string>
         <key>CFBundleIdentifier</key>
-        <string>net.kalagar.agentpier</string>
+        <string>net.kalagar.gorge</string>
         <key>CFBundleExecutable</key>
-        <string>AgentPier</string>
+        <string>Gorge</string>
         <key>CFBundleIconFile</key>
         <string>AppIcon</string>
         <key>CFBundlePackageType</key>

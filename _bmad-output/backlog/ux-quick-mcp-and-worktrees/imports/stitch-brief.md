@@ -1,4 +1,4 @@
-Use only the Stitch MCP tools. Work in the existing Stitch project 8417505198568377442 ("AgentPier for Mac: full app redesign"). Do not change or delete existing screens. Do not edit local files or run other tools.
+Use only the Stitch MCP tools. Work in the existing Stitch project 8417505198568377442 ("Gorge for Mac: full app redesign"). Do not change or delete existing screens. Do not edit local files or run other tools.
 
 First look at the project's existing screens and design system (for example "Permission Menu (Codex, running chat)", id cbde92d8705047e28c46b56d2e02e16b) and match them. Then make sure the project has these three new desktop screens. An earlier run already created screen 1, the MCP side panel, and may have created screen 2: call list_screens first, reuse what is there, and generate only what is missing, each at most once. The three screens are, 1280 x 1024, dark native macOS app, calm and compact, no marketing style, no gradients on panels.
 

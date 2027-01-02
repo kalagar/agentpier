@@ -1,4 +1,4 @@
-# Two Claude accounts in AgentPier
+# Two Claude accounts in Gorge
 
 ## The idea
 
@@ -31,7 +31,7 @@ CLAUDE_CONFIG_DIR="$HOME/.claude-work" claude auth status
    asks for 1 or 2 Claude accounts and writes `~/.config/cmux-kit/accounts.json`
    (`id`, `provider`, `label`, `home`, colours).
 2. **The app reads that list once per launch.** `AccountRegistry` in
-   `composer/Sources/AgentPier/Agents/Agent.swift`. If the file is missing, it
+   `composer/Sources/Gorge/Agents/Agent.swift`. If the file is missing, it
    uses built-in defaults.
 3. **One place builds the command.** `AgentID.executablePrefix` (same file) is
    used for terminal launches, chats, side chats and sign-in.

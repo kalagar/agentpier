@@ -14,7 +14,7 @@
   summary: The retrospective's findings marked "Defer" are open: F12 to F15, F18 to F25, F28 and F30 to F32.
   evidence: Listed with their sources in the retrospective, section Findings.
 - source_plan: `_bmad-output/initiative-desktop-app/tickets/epic-codex-parity/tickets/story-codex-cards-are-safe-to-answer-result.md`
-  summary: A command can go on after its subagent was interrupted by the agent that started it, and AgentPier then shows no Stop and does not ask before closing.
+  summary: A command can go on after its subagent was interrupted by the agent that started it, and Gorge then shows no Stop and does not ask before closing.
   evidence: Recorded with codex-cli 0.180.0: the subagent's turn ends as `interrupted` while its shell command keeps running. Closing the tab ends it.
 - source_plan: `_bmad-output/initiative-desktop-app/tickets/epic-codex-parity/tickets/story-codex-cards-are-safe-to-answer-result.md`
   summary: Closing a Claude tab might lose an open card without naming it, if Claude ever asks while idle.

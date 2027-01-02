@@ -39,18 +39,18 @@ Seen on 2026-12-27 with Claude Code 2.1.358 and codex-cli 0.180.0: the status co
 
 From reading the code, none confirmed:
 
-- **Sign-in:** nothing checks the accounts again when the sign-in window closes. The page checks when it opens, on Refresh, and when AgentPier comes to the front. If Mansour returns from the browser before the login command has finished, the row can stay on "Signed out".
+- **Sign-in:** nothing checks the accounts again when the sign-in window closes. The page checks when it opens, on Refresh, and when Gorge comes to the front. If Mansour returns from the browser before the login command has finished, the row can stay on "Signed out".
 - **Sign-out, no error:** the result of the logout command is thrown away. If it fails or takes over 15 seconds, the row goes back to "Signed in" without a reason.
 - **Sign-out, old answer:** a check that was already running can finish after the sign-out and put "Signed in" back for a moment.
 
 ## Acceptance Criteria
 
-- **BUG-01 — Sign out:** WHEN Mansour confirms "Sign out", AgentPier shall sign that account out through its CLI.
+- **BUG-01 — Sign out:** WHEN Mansour confirms "Sign out", Gorge shall sign that account out through its CLI.
 - **BUG-02 — Signed-out state:** WHEN the sign-out has finished, Settings shall show the account as signed out.
 - **BUG-03 — Sign in:** WHEN Mansour finishes the login that "Sign in" started, the account shall be signed in for its CLI.
 - **BUG-04 — Signed-in state:** WHEN the login command has finished, Settings shall show the account's current state without a click on Refresh.
-- **BUG-05 — Failure:** IF a sign-in or sign-out fails, THEN AgentPier shall show the reason.
-- **BUG-06 — Only this account:** WHEN Mansour signs one account in or out, AgentPier shall leave the sign-in of every other account unchanged.
+- **BUG-05 — Failure:** IF a sign-in or sign-out fails, THEN Gorge shall show the reason.
+- **BUG-06 — Only this account:** WHEN Mansour signs one account in or out, Gorge shall leave the sign-in of every other account unchanged.
 - **BUG-07 — No-change proof:** IF the steps above work on the current code, THEN the implementer shall record the proof in the result file.
 
 Verify: Mansour signs one Claude account and one Codex account out and in again from Settings. After each step the row matches the CLI's own status command, and the other accounts stay signed in.

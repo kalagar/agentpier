@@ -14,13 +14,13 @@ Each chat owns a row of terminals in the side panel. Main tabs are only chats.
 
 ## How it was checked
 
-- **Self-check:** `composer/.build/debug/AgentPier --self-check` on the final code, exit 0. The cases of this story are in `SelfCheckSidePanel.swift`.
+- **Self-check:** `composer/.build/debug/Gorge --self-check` on the final code, exit 0. The cases of this story are in `SelfCheckSidePanel.swift`.
 - **Live:** the real app in a scratch copy with its own home folder and stub agents. A driver inside that copy sent keys and clicks and read the state. The driver is not in the repository.
 - **Live, after the merge:** checked again: opening, closing with a running command, showing and hiding, cursor, both zoom levels, missing folder, and clicks on both rows. The other live rows below ran before the merge. The merge did not change the code behind them.
 
 ## Verification & AC Proof
 
-All source files are in `composer/Sources/AgentPier/Workspace/`.
+All source files are in `composer/Sources/Gorge/Workspace/`.
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 |---|---|---|---|

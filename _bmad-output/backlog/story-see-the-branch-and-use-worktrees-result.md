@@ -7,7 +7,7 @@ baseline_revision: "3f9dc43"
 
 ## Verification
 
-`swift build` and `swift run AgentPier --self-check` passed after the last edit.
+`swift build` and `swift run Gorge --self-check` passed after the last edit.
 
 | ID | Checked by | Result |
 |---|---|---|
@@ -19,7 +19,7 @@ baseline_revision: "3f9dc43"
 
 ## Rulings
 
-- Worktrees are created in `~/Library/Application Support/AgentPier/Worktrees`; only those are offered for removal.
+- Worktrees are created in `~/Library/Application Support/Gorge/Worktrees`; only those are offered for removal.
 - Ignored files do not count as unsaved work, so removing a worktree deletes them.
 
 ## Done

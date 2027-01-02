@@ -50,17 +50,17 @@ afterwards. The harness answered the cards; nobody clicked in the app's window.
 ## Checks
 
 - `swift build`: passed.
-- `swift run AgentPier --self-check`: passed.
+- `swift run Gorge --self-check`: passed.
 - `./install.sh --yes --home "$(mktemp -d)"`: exit 0.
 - Not verified: the cards in the app's window and a run of `scripts/scratch-app.sh` (its own home
   folder has no Codex or Copilot sign-in); in Assisted, a call that Copilot's reviewer allows by
-  itself (it asked for every call here; the self-check covers AgentPier's own card for that).
+  itself (it asked for every call here; the self-check covers Gorge's own card for that).
 
 ## Rulings
 
-- AgentPier's browser cards for Codex and Copilot offer no "Always allow", which would end the asking
+- Gorge's browser cards for Codex and Copilot offer no "Always allow", which would end the asking
   that the story wants.
-- In Assisted, if Copilot lets a call through by itself, AgentPier shows its own card. That card is
+- In Assisted, if Copilot lets a call through by itself, Gorge shows its own card. That card is
   open only as long as Copilot waits for the call.
 - A Codex chat that started before this story gets no browser (decision 2026-12-31).
 - Side chats and Gemini chats get no browser.

@@ -24,18 +24,18 @@ Risk is high because a worktree can hold work that is not committed, and removin
 
 ## Requirements
 
-- **REQ-05 — No repository:** IF the folder is not in a Git repository, THEN AgentPier shall show neither a branch nor the worktree switch.
-- **REQ-06 — On:** WHEN Mansour starts a chat with worktrees on, AgentPier shall run that chat in a new worktree.
-- **REQ-07 — Off:** WHEN Mansour starts a chat with worktrees off, AgentPier shall run that chat in the project folder.
-- **REQ-08 — Not created:** IF the worktree cannot be created, THEN AgentPier shall show the reason without starting the chat.
-- **REQ-11 — No lost work:** AgentPier shall not remove a worktree that has uncommitted files or commits of its own.
-- **REQ-12 — Per chat:** WHEN Mansour changes the worktree switch, AgentPier shall apply it only to that new chat.
-- **REQ-13 — Off at first:** WHEN Mansour opens a new chat, AgentPier shall show the worktree switch as off.
-- **REQ-14 — Offer to remove:** WHEN Mansour closes a worktree chat whose worktree has no uncommitted files or commits of its own, AgentPier shall offer to remove the worktree.
-- **REQ-17 — Only its own:** AgentPier shall offer to remove only a worktree that it created and that no other open chat uses.
-- **REQ-18 — Picked wins:** WHILE an existing worktree is picked in a new chat, AgentPier shall show the worktree switch as off and unavailable.
-- **REQ-15 — Only on yes:** IF Mansour declines the offer, THEN AgentPier shall keep the worktree.
-- **REQ-16 — Work inside:** WHEN Mansour closes a worktree chat whose worktree has uncommitted files or commits of its own, AgentPier shall say that the worktree stays.
+- **REQ-05 — No repository:** IF the folder is not in a Git repository, THEN Gorge shall show neither a branch nor the worktree switch.
+- **REQ-06 — On:** WHEN Mansour starts a chat with worktrees on, Gorge shall run that chat in a new worktree.
+- **REQ-07 — Off:** WHEN Mansour starts a chat with worktrees off, Gorge shall run that chat in the project folder.
+- **REQ-08 — Not created:** IF the worktree cannot be created, THEN Gorge shall show the reason without starting the chat.
+- **REQ-11 — No lost work:** Gorge shall not remove a worktree that has uncommitted files or commits of its own.
+- **REQ-12 — Per chat:** WHEN Mansour changes the worktree switch, Gorge shall apply it only to that new chat.
+- **REQ-13 — Off at first:** WHEN Mansour opens a new chat, Gorge shall show the worktree switch as off.
+- **REQ-14 — Offer to remove:** WHEN Mansour closes a worktree chat whose worktree has no uncommitted files or commits of its own, Gorge shall offer to remove the worktree.
+- **REQ-17 — Only its own:** Gorge shall offer to remove only a worktree that it created and that no other open chat uses.
+- **REQ-18 — Picked wins:** WHILE an existing worktree is picked in a new chat, Gorge shall show the worktree switch as off and unavailable.
+- **REQ-15 — Only on yes:** IF Mansour declines the offer, THEN Gorge shall keep the worktree.
+- **REQ-16 — Work inside:** WHEN Mansour closes a worktree chat whose worktree has uncommitted files or commits of its own, Gorge shall say that the worktree stays.
 
 ## Invariants & Boundaries
 
@@ -81,12 +81,12 @@ Verify: In a Claude and a Codex chat with worktrees on, change a file, and see t
 - Decision: 2026-12-27 — The branch and the switch are in the row under the message box. The look is Figma frames 03d, 04c and 04d. Approved by Mansour.
 - Decision: 2026-12-27 — A new worktree starts from the current branch of the project folder. Stated by Mansour. `claude --worktree` starts from the default branch unless its settings say otherwise, so the builder needs another way.
 - Decision: 2026-12-27 — Closing a worktree chat offers to remove its worktree. Stated by Mansour.
-- Decision: 2026-12-27 — The offer shows only when no work would be lost. Quitting AgentPier makes no offer, because the chat comes back. Confirmed by Mansour.
+- Decision: 2026-12-27 — The offer shows only when no work would be lost. Quitting Gorge makes no offer, because the chat comes back. Confirmed by Mansour.
 - Decision: 2026-12-27 — Past conversations of worktree chats show under their main project. For worktrees this replaces the decision of 2026-12-26 in epic-history-and-resume, that a conversation belongs only to its exact folder. Subfolders stay as they are. Stated by Mansour.
 - Decision: 2026-12-27 — After its worktree is removed, a past conversation can be read but not continued (REQ-12 of "Switch branch and worktree from a chat"). Confirmed by Mansour.
-- Decision: 2026-12-31 — The offer to remove covers only worktrees AgentPier created and no other open chat uses. Stated by Mansour.
+- Decision: 2026-12-31 — The offer to remove covers only worktrees Gorge created and no other open chat uses. Stated by Mansour.
 - Decision: 2026-12-31 — A picked existing worktree wins over the switch. Stated by Mansour.
 - Assumption: The on/off switch counts only for new chats.
-- Known from the documentation, not tried: `claude --worktree` creates the worktree in `.claude/worktrees/` with a branch `worktree-<name>`, from the default branch of the remote and not from the current one. With `-p`, which AgentPier uses, it is never cleaned up.
-- Checked, not tried: codex-cli 0.180.0 has `--worktree` in its terminal command, but the connection AgentPier uses shows no worktree request. AgentPier may have to create the worktree itself with Git and start both providers there.
-- Extra check for the high risk: force-quit AgentPier while an agent changes files in a worktree, and see that the worktree and its files are still there.
+- Known from the documentation, not tried: `claude --worktree` creates the worktree in `.claude/worktrees/` with a branch `worktree-<name>`, from the default branch of the remote and not from the current one. With `-p`, which Gorge uses, it is never cleaned up.
+- Checked, not tried: codex-cli 0.180.0 has `--worktree` in its terminal command, but the connection Gorge uses shows no worktree request. Gorge may have to create the worktree itself with Git and start both providers there.
+- Extra check for the high risk: force-quit Gorge while an agent changes files in a worktree, and see that the worktree and its files are still there.

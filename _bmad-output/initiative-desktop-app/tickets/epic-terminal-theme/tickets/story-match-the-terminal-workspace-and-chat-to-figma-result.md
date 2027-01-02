@@ -9,9 +9,9 @@ baseline_revision: "f012d5361d1c1bd09eb4b7a3956698d42d871a22"
 
 ## Verification & AC Proof
 
-Ran `swift build` and `swift run AgentPier --self-check` in composer after the last edit. Both passed. The self-check logged one sandbox extension warning.
+Ran `swift build` and `swift run Gorge --self-check` in composer after the last edit. Both passed. The self-check logged one sandbox extension warning.
 
-"Render" means an offscreen render in Terminal from a temporary copy of the package. It covered the status labels, two picker rows, card and send buttons, Settings with signed-out accounts, and the new chat composer. The shell has no screen capture or accessibility permission, so the app was not driven. All paths are under `composer/Sources/AgentPier`.
+"Render" means an offscreen render in Terminal from a temporary copy of the package. It covered the status labels, two picker rows, card and send buttons, Settings with signed-out accounts, and the new chat composer. The shell has no screen capture or accessibility permission, so the app was not driven. All paths are under `composer/Sources/Gorge`.
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 | --- | --- | --- | --- |

@@ -67,7 +67,7 @@ context: ["AGENTS.md", "_bmad-output/initiative-desktop-app/tickets/epic-codex-p
 
 ## Code Map
 
-Paths under `composer/Sources/AgentPier/`.
+Paths under `composer/Sources/Gorge/`.
 
 - `Workspace/CodexChat.swift` -- `permissions`, `permissionNote`, `handle` (refuses all requests today; drops other threads), `replied` (`.start`, `.resume`), `notified`, `send`, `interrupt`, `finishStop`, `fail`, `disconnected`, `stop`, `allow`, `deny`.
 - `Workspace/ClaudeChat.swift` -- `ApprovalRequest`; `allow`, `deny` and the process code must not change.
@@ -136,7 +136,7 @@ Pass 1: 0 high, 0 medium, 7 low, 1 false, 0 maybe-false.
 
 **Commands** (in `composer/`):
 - `swift build` -- expected: no errors
-- `swift run AgentPier --self-check` -- expected: `Self-check passed.`
+- `swift run Gorge --self-check` -- expected: `Self-check passed.`
 - `./scripts/build.sh --no-install` -- expected: bundle built
 - `../install.sh --yes --home "$(mktemp -d)"` -- expected: finishes
 

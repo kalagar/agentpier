@@ -13,14 +13,14 @@ The side panel has a third type of tab, "Browser". It shows the page at the addr
 
 ## How it was checked
 
-- **Self-check:** `composer/.build/debug/AgentPier --self-check` on the final code: "Self-check passed." The cases of this story are in `SelfCheckBrowser.swift`. They load real pages from a small server inside the check. Of 16 deliberate faults in the code, 15 made them fail. The one that did not removes the guard against a late error of an older load (`BrowserPage.swift:221`).
+- **Self-check:** `composer/.build/debug/Gorge --self-check` on the final code: "Self-check passed." The cases of this story are in `SelfCheckBrowser.swift`. They load real pages from a small server inside the check. Of 16 deliberate faults in the code, 15 made them fail. The one that did not removes the guard against a late error of an older load (`BrowserPage.swift:221`).
 - **Live:** the real app in a scratch copy with its own home folder and stub agents. A driver inside that copy sent keys and clicks. The driver is not in the repository.
 - **Dialogs and file choosers, added later:** the self-check passes on the final code. All 22 deliberate faults in this part made it fail. Not tried live.
 - **After the review fixes:** the live check was repeated only for opening a page, a stopped server and ⌘W. The other live results are from before those fixes.
 
 ## Verification & AC Proof
 
-Source files without a folder are in `composer/Sources/AgentPier/Workspace/`.
+Source files without a folder are in `composer/Sources/Gorge/Workspace/`.
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 |---|---|---|---|
@@ -33,7 +33,7 @@ Source files without a folder are in `composer/Sources/AgentPier/Workspace/`.
 | E07-REQ-19, certificate | `BrowserPage.swift:242` | Live: local server with its own certificate | "The certificate of localhost:8443 is not trusted." |
 | E07-REQ-19, offline | `BrowserPage.swift:242` | Self-check of the text only | The Mac was not taken offline |
 | E07-REQ-18, after a restart: address | `SavedState.swift:94`, `BrowserPage.swift:113` | Self-check; live: quit and reopen | The tabs are back; a tab loads its address when it comes on screen. A file without an address still loads |
-| E07-REQ-18, after a restart: signed in | `BrowserPage.swift:11` | A test app with the same storage call and `Info.plist`, without its own home folder | Still signed in, also after quitting at once. `NOT VERIFIED` in AgentPier itself: with the home folder of `scratch-app.sh`, WebKit writes no cookie file, so the scratch app was signed out |
+| E07-REQ-18, after a restart: signed in | `BrowserPage.swift:11` | A test app with the same storage call and `Info.plist`, without its own home folder | Still signed in, also after quitting at once. `NOT VERIFIED` in Gorge itself: with the home folder of `scratch-app.sh`, WebKit writes no cookie file, so the scratch app was signed out |
 | E07-REQ-18, default browser | `BrowserPage.swift:145` | Live | Chrome requested the page |
 | New tab, loading, stop | `BrowserView.swift:38` | Live | As in frame 12 |
 | Dialogs of a page (asked for later) | `BrowserDialogs.swift:75` | Self-check with real sheets | The page gets the answer to `alert()`, `confirm()` and `prompt()`. `NOT VERIFIED` by hand in the app |

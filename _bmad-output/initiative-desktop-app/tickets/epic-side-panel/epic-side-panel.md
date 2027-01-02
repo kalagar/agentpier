@@ -20,21 +20,21 @@ The right side panel becomes a container for tabs. Beside each chat, Mansour ope
 
 ## Outcome
 
-Mansour runs commands, checks edits, looks at pages and asks side questions beside a chat, without leaving AgentPier (OKR-1, Good; OKR-2, Good).
+Mansour runs commands, checks edits, looks at pages and asks side questions beside a chat, without leaving Gorge (OKR-1, Good; OKR-2, Good).
 
 ## OKRs
 
 | ID | Measure | Baseline | Passable | Good | Excellent | How Measured | Owning Stories |
 |---|---|---|---|---|---|---|---|
-| OKR-1 | Working days in a row with all Claude and Codex work done in AgentPier | Not measured | 5 | 10 | 30 | A daily tally by Mansour, read weekly | S1, S2, S3, S4 |
+| OKR-1 | Working days in a row with all Claude and Codex work done in Gorge | Not measured | 5 | 10 | 30 | A daily tally by Mansour, read weekly | S1, S2, S3, S4 |
 | OKR-2 | Tabs or conversations lost after an accidental close, over the same days | Every tab is lost | 0 | 0 | 0 | Same tally, plus a forced quit before each release | S1 |
 
 ## Invariants
 
-- **INV-1 — No stored prompts:** AgentPier shall not store prompt text in preferences.
-- **INV-2 — Hands off logins:** AgentPier shall not directly read or change tokens, Keychain items or `.claude.json`. Sign-in and sign-out go through each CLI.
+- **INV-1 — No stored prompts:** Gorge shall not store prompt text in preferences.
+- **INV-2 — Hands off logins:** Gorge shall not directly read or change tokens, Keychain items or `.claude.json`. Sign-in and sign-out go through each CLI.
 - **INV-3 — Agent settings are read-only:** The app shall not write to agent settings files.
-- **INV-4 — Close is safe:** IF the app closes while an agent is working, THEN AgentPier shall reopen the same tabs and offer to resume each conversation.
+- **INV-4 — Close is safe:** IF the app closes while an agent is working, THEN Gorge shall reopen the same tabs and offer to resume each conversation.
 - **INV-5 — Launcher keeps working:** Every epic shall leave the cmux launcher and installer working.
 - **INV-6 — Right account, right folder:** A chat shall run only under the account and folder its tab shows.
 - **INV-7 — Resume waits for you:** Resuming a conversation shall not send a message or run a command until Mansour presses Return.
@@ -42,43 +42,43 @@ Mansour runs commands, checks edits, looks at pages and asks side questions besi
 ## Requirements
 **The container**
 
-- **E07-REQ-01 — Choose a type:** WHEN Mansour clicks "+" in the side panel, AgentPier shall show a menu of the tab types side chat, terminal, changes, browser and MCP.
-- **E07-REQ-02 — Open:** WHEN Mansour chooses a type, AgentPier shall open a new side panel tab of that type.
-- **E07-REQ-03 — Any number:** AgentPier shall allow any number of side panel tabs of each type.
-- **E07-REQ-04 — Mixed row:** AgentPier shall show side panel tabs of all types in one row.
-- **E07-REQ-05 — Scroll:** WHILE the side panel tabs do not fit the width of the side panel, AgentPier shall let Mansour scroll their row.
-- **E07-REQ-06 — Close:** WHEN Mansour closes a side panel tab, AgentPier shall remove that tab from the row.
-- **E07-REQ-07 — Terminals only here:** AgentPier shall open each new terminal as a side panel tab.
+- **E07-REQ-01 — Choose a type:** WHEN Mansour clicks "+" in the side panel, Gorge shall show a menu of the tab types side chat, terminal, changes, browser and MCP.
+- **E07-REQ-02 — Open:** WHEN Mansour chooses a type, Gorge shall open a new side panel tab of that type.
+- **E07-REQ-03 — Any number:** Gorge shall allow any number of side panel tabs of each type.
+- **E07-REQ-04 — Mixed row:** Gorge shall show side panel tabs of all types in one row.
+- **E07-REQ-05 — Scroll:** WHILE the side panel tabs do not fit the width of the side panel, Gorge shall let Mansour scroll their row.
+- **E07-REQ-06 — Close:** WHEN Mansour closes a side panel tab, Gorge shall remove that tab from the row.
+- **E07-REQ-07 — Terminals only here:** Gorge shall open each new terminal as a side panel tab.
 
 **Tabs belong to a chat**
 
-- **E07-REQ-08 — Own row:** WHEN Mansour selects a main chat, AgentPier shall show only the side panel tabs of that chat.
-- **E07-REQ-09 — Keeps running:** WHILE a terminal belongs to a chat that is not selected, AgentPier shall keep that terminal running.
-- **E07-REQ-10 — Closed with the chat:** WHEN Mansour closes a main chat, AgentPier shall close the side panel tabs of that chat.
-- **E07-REQ-11 — Warn first:** IF closing a tab or chat would end a running terminal command, THEN AgentPier shall ask for confirmation.
-- **E07-REQ-12 (OKR-2) — Restore:** WHEN AgentPier opens, AgentPier shall restore the side panel tabs of each restored chat, except side chats.
-- **E07-REQ-21 (OKR-2) — Restore count:** WHEN AgentPier opens, AgentPier shall log how many side panel tabs it restored and how many failed.
+- **E07-REQ-08 — Own row:** WHEN Mansour selects a main chat, Gorge shall show only the side panel tabs of that chat.
+- **E07-REQ-09 — Keeps running:** WHILE a terminal belongs to a chat that is not selected, Gorge shall keep that terminal running.
+- **E07-REQ-10 — Closed with the chat:** WHEN Mansour closes a main chat, Gorge shall close the side panel tabs of that chat.
+- **E07-REQ-11 — Warn first:** IF closing a tab or chat would end a running terminal command, THEN Gorge shall ask for confirmation.
+- **E07-REQ-12 (OKR-2) — Restore:** WHEN Gorge opens, Gorge shall restore the side panel tabs of each restored chat, except side chats.
+- **E07-REQ-21 (OKR-2) — Restore count:** WHEN Gorge opens, Gorge shall log how many side panel tabs it restored and how many failed.
 
 **Side chat**
 
-- **E07-REQ-13 — Knows the chat:** WHEN Mansour asks a question in a side chat, AgentPier shall answer with the conversation of its main chat as context.
-- **E07-REQ-14 — Adds nothing:** AgentPier shall not add side chat messages to the main chat.
-- **E07-REQ-15 — No interruption:** WHILE the agent of the main chat is working, AgentPier shall answer side chat questions without stopping that agent.
-- **E07-REQ-16 — Changes no files:** AgentPier shall prevent a side chat from changing files.
-- **E07-REQ-28 — Runs no commands:** AgentPier shall prevent a side chat from running commands.
-- **E07-REQ-22 — Same account:** AgentPier shall run a side chat under the account of its main chat.
-- **E07-REQ-23 — Not under Earlier:** AgentPier shall not list side chats as past conversations.
-- **E07-REQ-26 — No answer:** IF a side chat cannot answer, THEN AgentPier shall show the reason in the side chat.
+- **E07-REQ-13 — Knows the chat:** WHEN Mansour asks a question in a side chat, Gorge shall answer with the conversation of its main chat as context.
+- **E07-REQ-14 — Adds nothing:** Gorge shall not add side chat messages to the main chat.
+- **E07-REQ-15 — No interruption:** WHILE the agent of the main chat is working, Gorge shall answer side chat questions without stopping that agent.
+- **E07-REQ-16 — Changes no files:** Gorge shall prevent a side chat from changing files.
+- **E07-REQ-28 — Runs no commands:** Gorge shall prevent a side chat from running commands.
+- **E07-REQ-22 — Same account:** Gorge shall run a side chat under the account of its main chat.
+- **E07-REQ-23 — Not under Earlier:** Gorge shall not list side chats as past conversations.
+- **E07-REQ-26 — No answer:** IF a side chat cannot answer, THEN Gorge shall show the reason in the side chat.
 
 **Changes, browser and terminal**
 
 - **E07-REQ-17 — This chat's edits:** A changes tab shall show each file that the agent of its chat edited, with the diff.
-- **E07-REQ-18 — Browser:** WHEN Mansour enters an address in a browser tab, AgentPier shall show that page in the tab.
-- **E07-REQ-19 — Page fails:** IF a page cannot be loaded, THEN AgentPier shall show the reason in the browser tab.
-- **E07-REQ-20 — Terminal folder:** WHEN Mansour opens a terminal, AgentPier shall start their login shell in the folder in which the chat works.
-- **E07-REQ-27 — Terminal shortcut:** WHEN Mansour presses ⌘T with a chat selected, AgentPier shall open a terminal in the side panel of that chat.
-- **E07-REQ-25 — No chat open:** WHEN Mansour presses ⌘T in a project without an open chat, AgentPier shall open a new chat with a terminal in its side panel.
-- **E07-REQ-24 — Old terminal tabs:** WHEN AgentPier finds a saved main terminal tab from an earlier version, AgentPier shall reopen it in the side panel of the last selected chat of that project, or of a new chat if the project has none.
+- **E07-REQ-18 — Browser:** WHEN Mansour enters an address in a browser tab, Gorge shall show that page in the tab.
+- **E07-REQ-19 — Page fails:** IF a page cannot be loaded, THEN Gorge shall show the reason in the browser tab.
+- **E07-REQ-20 — Terminal folder:** WHEN Mansour opens a terminal, Gorge shall start their login shell in the folder in which the chat works.
+- **E07-REQ-27 — Terminal shortcut:** WHEN Mansour presses ⌘T with a chat selected, Gorge shall open a terminal in the side panel of that chat.
+- **E07-REQ-25 — No chat open:** WHEN Mansour presses ⌘T in a project without an open chat, Gorge shall open a new chat with a terminal in its side panel.
+- **E07-REQ-24 — Old terminal tabs:** WHEN Gorge finds a saved main terminal tab from an earlier version, Gorge shall reopen it in the side panel of the last selected chat of that project, or of a new chat if the project has none.
 
 ## Story Coverage Matrix
 

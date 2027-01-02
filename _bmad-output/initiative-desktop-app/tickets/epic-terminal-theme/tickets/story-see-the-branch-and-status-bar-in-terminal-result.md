@@ -13,7 +13,7 @@ Both themes show the git branch and changed count of the chat's folder. Terminal
 
 ## Verification & AC Proof
 
-`B` = `cd composer && swift build` (passed). `S` = `swift run AgentPier --self-check` (passed, also on the committed tree alone). `G` = temporary `GitState.read` on real dirty, clean, detached and non-git folders. `R` = temporary offscreen renders at 900 and 220 points. `C` = live `claude -p` control request, no prompt sent. `X` = `codex app-server generate-json-schema`.
+`B` = `cd composer && swift build` (passed). `S` = `swift run Gorge --self-check` (passed, also on the committed tree alone). `G` = temporary `GitState.read` on real dirty, clean, detached and non-git folders. `R` = temporary offscreen renders at 900 and 220 points. `C` = live `claude -p` control request, no prompt sent. `X` = `codex app-server generate-json-schema`.
 
 | ID | Implementation | Command | Observed |
 |----|----------------|---------|----------|

@@ -13,7 +13,7 @@ Built: sign-in, sign-out and their state, live model and effort lists, the level
 
 ## Verification & AC Proof
 
-Paths are under `composer/Sources/AgentPier/`. "SC" is `swift run AgentPier --self-check`, passed. "Live" is a direct ACP probe of Copilot CLI 1.0.129, not the app window.
+Paths are under `composer/Sources/Gorge/`. "SC" is `swift run Gorge --self-check`, passed. "Live" is a direct ACP probe of Copilot CLI 1.0.129, not the app window.
 
 | ID | Implementation | Executed test | Observed result |
 |---|---|---|---|
@@ -46,7 +46,7 @@ Also run: `swift build`, `./composer/scripts/build.sh --no-install`.
 
 - Ruling: the sign-in check loads a conversation that does not exist. A new session per check would leave folders in Copilot's history. Cost if wrong: a later CLI answers differently and the state reads "Could not check".
 - Ruling: the ticket's Accounts line was the footer in Figma frame 1-2605, which the app did not have. It was added. Cost if wrong: one extra line.
-- Ruling: built in the worktree `../agentpier-story-6.2`, because another session was editing and committing in the main tree.
+- Ruling: built in the worktree `../gorge-story-6.2`, because another session was editing and committing in the main tree.
 
 ## Review
 

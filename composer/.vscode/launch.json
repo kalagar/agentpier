@@ -5,20 +5,20 @@
             "request": "launch",
             "args": [],
             "cwd": "${workspaceFolder:composer}",
-            "name": "Debug AgentPier",
-            "target": "AgentPier",
+            "name": "Debug Gorge",
+            "target": "Gorge",
             "configuration": "debug",
-            "preLaunchTask": "swift: Build Debug AgentPier"
+            "preLaunchTask": "swift: Build Debug Gorge"
         },
         {
             "type": "swift",
             "request": "launch",
             "args": [],
             "cwd": "${workspaceFolder:composer}",
-            "name": "Release AgentPier",
-            "target": "AgentPier",
+            "name": "Release Gorge",
+            "target": "Gorge",
             "configuration": "release",
-            "preLaunchTask": "swift: Build Release AgentPier"
+            "preLaunchTask": "swift: Build Release Gorge"
         }
     ]
 }

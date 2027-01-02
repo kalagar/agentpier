@@ -17,7 +17,7 @@ risk: medium
 
 ## Description
 
-Mansour can install or remove a skill, or switch tabs, without restarting AgentPier and without sending a skill that is no longer there.
+Mansour can install or remove a skill, or switch tabs, without restarting Gorge and without sending a skill that is no longer there.
 
 - **Today.** A list older than 10 seconds is read again when it is opened. Codex's change notice is ignored. Only the Terminal theme shows loading and failure. A chosen skill is not checked before sending.
 - **After.** The list follows changes and has a refresh button. Both themes show a failure. A message with a stale skill is held.
@@ -25,31 +25,31 @@ Mansour can install or remove a skill, or switch tabs, without restarting AgentP
 
 ## Requirements
 
-- **E09-REQ-10 — Change notice:** WHEN Codex reports `skills/changed`, AgentPier shall read the affected list again.
+- **E09-REQ-10 — Change notice:** WHEN Codex reports `skills/changed`, Gorge shall read the affected list again.
 - **E09-REQ-10 — Refresh button:** The list at the cursor shall have a refresh button, in both themes.
-- **E09-REQ-10 — Codex refresh:** WHEN Mansour presses refresh in a Codex chat, AgentPier shall ask Codex with `forceReload`.
-- **E09-REQ-10 — Claude refresh:** WHEN Mansour presses refresh in a Claude chat, AgentPier shall discover the commands again.
-- **E09-REQ-10 — Say new session:** IF a provider needs a new session to use a change, THEN AgentPier shall say so.
-- **E09-REQ-10 — Keep the chat:** IF a provider needs a new session to use a change, THEN AgentPier shall keep the current chat open.
-- **E09-REQ-11 — Own list:** AgentPier shall show a tab only the results for its own account and folder.
-- **E09-REQ-11 — Late reply:** IF a reply arrives for an older request, THEN AgentPier shall discard it.
-- **E09-REQ-11 — One question:** WHILE a lookup runs for an account and folder, AgentPier shall reuse it for the same account and folder.
-- **E09-REQ-11 — Typing:** AgentPier shall not send a provider request for each keystroke.
-- **E09-REQ-12 — Failure:** IF discovery fails, THEN AgentPier shall show a failure with "try again", in both themes.
-- **E09-REQ-12 — Empty:** IF discovery returns no items, THEN AgentPier shall say that none were found, not that it failed.
-- **E09-REQ-12 — Unsupported:** IF a provider has no discovery, THEN AgentPier shall say so.
-- **E09-REQ-12 — No stand-in:** IF a provider has no discovery, THEN AgentPier shall not ask Codex in its place.
-- **E09-REQ-12 — Plain chat:** IF discovery fails, THEN AgentPier shall still send plain messages.
-- **E09-REQ-13 — What is checked:** WHEN Mansour presses Return, AgentPier shall check the chosen skills against the last list it read.
-- **E09-REQ-13 — Hold:** IF a chosen skill is missing, disabled or changed, THEN AgentPier shall send nothing when Mansour presses Return.
-- **E09-REQ-13 — Keep the draft:** WHEN AgentPier holds a message, it shall keep the draft.
-- **E09-REQ-13 — Say why:** WHEN AgentPier holds a message, it shall show a line that names the skill.
-- **E09-REQ-13 — Way out:** WHEN Mansour chooses the skill again or deletes its name, AgentPier shall let the message be sent.
-- **E09-REQ-13 — Remember names:** AgentPier shall save the names of a draft's chosen skills, without their paths, with the draft.
-- **E09-REQ-13 — After relaunch:** WHEN Mansour presses Return on a restored draft with a saved skill name, AgentPier shall hold the message until that skill is chosen again or its name is deleted.
-- **E09-REQ-13 — Nothing by itself:** WHEN AgentPier restores a tab, it shall send nothing.
-- **E09-REQ-13 — Waiting message:** IF a waiting message holds a stale skill, THEN AgentPier shall return it to the draft unsent.
-- **E09-REQ-13 — Cannot check:** IF chosen skills cannot be checked, THEN AgentPier shall hold the message and show the failure.
+- **E09-REQ-10 — Codex refresh:** WHEN Mansour presses refresh in a Codex chat, Gorge shall ask Codex with `forceReload`.
+- **E09-REQ-10 — Claude refresh:** WHEN Mansour presses refresh in a Claude chat, Gorge shall discover the commands again.
+- **E09-REQ-10 — Say new session:** IF a provider needs a new session to use a change, THEN Gorge shall say so.
+- **E09-REQ-10 — Keep the chat:** IF a provider needs a new session to use a change, THEN Gorge shall keep the current chat open.
+- **E09-REQ-11 — Own list:** Gorge shall show a tab only the results for its own account and folder.
+- **E09-REQ-11 — Late reply:** IF a reply arrives for an older request, THEN Gorge shall discard it.
+- **E09-REQ-11 — One question:** WHILE a lookup runs for an account and folder, Gorge shall reuse it for the same account and folder.
+- **E09-REQ-11 — Typing:** Gorge shall not send a provider request for each keystroke.
+- **E09-REQ-12 — Failure:** IF discovery fails, THEN Gorge shall show a failure with "try again", in both themes.
+- **E09-REQ-12 — Empty:** IF discovery returns no items, THEN Gorge shall say that none were found, not that it failed.
+- **E09-REQ-12 — Unsupported:** IF a provider has no discovery, THEN Gorge shall say so.
+- **E09-REQ-12 — No stand-in:** IF a provider has no discovery, THEN Gorge shall not ask Codex in its place.
+- **E09-REQ-12 — Plain chat:** IF discovery fails, THEN Gorge shall still send plain messages.
+- **E09-REQ-13 — What is checked:** WHEN Mansour presses Return, Gorge shall check the chosen skills against the last list it read.
+- **E09-REQ-13 — Hold:** IF a chosen skill is missing, disabled or changed, THEN Gorge shall send nothing when Mansour presses Return.
+- **E09-REQ-13 — Keep the draft:** WHEN Gorge holds a message, it shall keep the draft.
+- **E09-REQ-13 — Say why:** WHEN Gorge holds a message, it shall show a line that names the skill.
+- **E09-REQ-13 — Way out:** WHEN Mansour chooses the skill again or deletes its name, Gorge shall let the message be sent.
+- **E09-REQ-13 — Remember names:** Gorge shall save the names of a draft's chosen skills, without their paths, with the draft.
+- **E09-REQ-13 — After relaunch:** WHEN Mansour presses Return on a restored draft with a saved skill name, Gorge shall hold the message until that skill is chosen again or its name is deleted.
+- **E09-REQ-13 — Nothing by itself:** WHEN Gorge restores a tab, it shall send nothing.
+- **E09-REQ-13 — Waiting message:** IF a waiting message holds a stale skill, THEN Gorge shall return it to the draft unsent.
+- **E09-REQ-13 — Cannot check:** IF chosen skills cannot be checked, THEN Gorge shall hold the message and show the failure.
 
 ## Invariants & Boundaries
 
@@ -74,7 +74,7 @@ Mansour can install or remove a skill, or switch tabs, without restarting AgentP
 | E09-REQ-10, new session | A provider reply that needs a new session | A line says so; the chat stays open | Self-check |
 | E09-REQ-13, waiting | Remove the skill of a waiting message | It is back in the draft, unsent | Self-check |
 
-Self-check means `cd composer && swift run AgentPier --self-check`, with these cases added.
+Self-check means `cd composer && swift run Gorge --self-check`, with these cases added.
 
 Verify: Delay project A, switch to B, then finish A. Check B stays correct. Add a skill, refresh, remove it and try to send the old draft. Simulate timeout, empty results and recovery. Confirm ordinary text works and restoring a tab sends zero turns.
 
@@ -94,7 +94,7 @@ Verify: Delay project A, switch to B, then finish A. Check B stays correct. Add 
 - Decision: 2026-12-30 — Mansour approved: a skill is "changed" when its name is no longer at the chosen path. An edited description does not count.
 - Decision: 2026-12-30 — Mansour approved: a waiting message with a stale skill returns to the draft.
 - Decision: 2026-12-30 — Mansour approved: a message with chosen skills is held when they cannot be checked.
-- For the builder: `SuggestionCatalog.load` asks Codex for every provider that is not Claude, Copilot too (composer/Sources/AgentPier/Workspace/Suggestions.swift).
+- For the builder: `SuggestionCatalog.load` asks Codex for every provider that is not Claude, Copilot too (composer/Sources/Gorge/Workspace/Suggestions.swift).
 - Decision: 2026-12-30 — Mansour: after a relaunch, a chosen skill holds the message until it is chosen again. Only its name is saved.
 - Decision: 2026-12-30 — Mansour: the new button and lines have no design. The builder follows the app's Terminal list wording and existing colours.
 - Decision: 2026-12-30 — Mansour: the launcher gets no refresh button.

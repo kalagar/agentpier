@@ -13,7 +13,7 @@ A Claude chat sends a slash command once, with its arguments. A terminal-only co
 
 ## Verification & AC Proof
 
-Paths are under `composer/Sources/AgentPier/Workspace`. "Self-check" is `cd composer && swift run AgentPier --self-check` (exit 0, "Self-check passed."); the new cases are in `SelfCheck/SelfCheckSlash.swift`. "Real Claude" is Claude Code 2.1.358 driven by `ClaudeChat` in an empty temporary home without a sign-in, through a temporary hook that was removed.
+Paths are under `composer/Sources/Gorge/Workspace`. "Self-check" is `cd composer && swift run Gorge --self-check` (exit 0, "Self-check passed."); the new cases are in `SelfCheck/SelfCheckSlash.swift`. "Real Claude" is Claude Code 2.1.358 driven by `ClaudeChat` in an empty temporary home without a sign-in, through a temporary hook that was removed.
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 |---|---|---|---|

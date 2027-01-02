@@ -1,5 +1,5 @@
 ---
-title: "AgentPier UI migration plan"
+title: "Gorge UI migration plan"
 template: migration-plan
 version: 1.0.0
 status: final
@@ -9,15 +9,15 @@ sources:
   - ../initiative-desktop-app.md
   - ../tickets/tickets.toml
   - ../tickets/epic-native-agent-integration-and-universal-composer/tickets/tickets.toml
-  - ../../../composer/Sources/AgentPier/DesignSystem/Theme.swift
-  - ../../../composer/Sources/AgentPier/Workspace/ChangesView.swift
-  - ../../../composer/Sources/AgentPier/Workspace/DiffPage.swift
+  - ../../../composer/Sources/Gorge/DesignSystem/Theme.swift
+  - ../../../composer/Sources/Gorge/Workspace/ChangesView.swift
+  - ../../../composer/Sources/Gorge/Workspace/DiffPage.swift
   - ../../../composer/diff-viewer/viewer.js
   - ../../../composer/diff-viewer/package.json
   - ../../../composer/scripts/build.sh
 ---
 
-# AgentPier UI migration plan
+# Gorge UI migration plan
 
 ## Table of Contents
 
@@ -37,7 +37,7 @@ No Electron. A theme can change colours and spacing cheaply. A new layout still 
 
 ## Scope and blast radius
 
-At revision `0065e65` with local edits, [Theme.swift](../../../composer/Sources/AgentPier/Workspace/../DesignSystem/Theme.swift) defines named dark colours. [ChangesView](../../../composer/Sources/AgentPier/Workspace/ChangesView.swift) draws the list, counts and retry button in Swift. [DiffPage](../../../composer/Sources/AgentPier/Workspace/DiffPage.swift) sends file and patch data to a local WKWebView, blocks navigation and reloads after a crash. The [viewer](../../../composer/diff-viewer/viewer.js) uses a fixed dark theme and @pierre/diffs. The [build](../../../composer/scripts/build.sh) copies the bundled viewer into the app. This proves local display works as a design pattern. It gives no evidence about typing speed or whole-app memory use.
+At revision `0065e65` with local edits, [Theme.swift](../../../composer/Sources/Gorge/Workspace/../DesignSystem/Theme.swift) defines named dark colours. [ChangesView](../../../composer/Sources/Gorge/Workspace/ChangesView.swift) draws the list, counts and retry button in Swift. [DiffPage](../../../composer/Sources/Gorge/Workspace/DiffPage.swift) sends file and patch data to a local WKWebView, blocks navigation and reloads after a crash. The [viewer](../../../composer/diff-viewer/viewer.js) uses a fixed dark theme and @pierre/diffs. The [build](../../../composer/scripts/build.sh) copies the bundled viewer into the app. This proves local display works as a design pattern. It gives no evidence about typing speed or whole-app memory use.
 
 Keep the [daily use and recovery goals](../initiative-desktop-app.md#okrs) and [all seven rules](../initiative-desktop-app.md#invariants). Plan for zero lost tabs, conversations or drafts during a view switch. No data move or planned downtime. Keep main tabs for chats and side tabs for tools.
 
@@ -64,7 +64,7 @@ Before changing a screen, save its current results on the same Mac with fake dat
 | Speed | Run 10 warm opens with 100 files and 10,000 changed lines. Compare median time to first useful content and total app plus web memory with five tabs. Pause if either grows over 20%. Test the largest real local workload too. |
 | Safety | Try text that looks like HTML, unknown actions, stale tab IDs and repeated events. Expect zero network loads, commands, approvals or cross-tab updates. Kill the web view mid-reply. Expect one current reply and no resend. |
 
-Run `swift build` and `swift run AgentPier --self-check` in `composer`. Include [edit checks](../../../composer/Sources/AgentPier/Workspace/SelfCheck/SelfCheckChanges.swift). Check the bundle offline with `./composer/scripts/build.sh --no-install` and test in `./composer/scripts/scratch-app.sh`. Force quit and reopen. Compare tab IDs, accounts and folders. Resume must wait for Return. Record only test case IDs, counts and timings. Fix each mismatch and repeat before moving on.
+Run `swift build` and `swift run Gorge --self-check` in `composer`. Include [edit checks](../../../composer/Sources/Gorge/Workspace/SelfCheck/SelfCheckChanges.swift). Check the bundle offline with `./composer/scripts/build.sh --no-install` and test in `./composer/scripts/scratch-app.sh`. Force quit and reopen. Compare tab IDs, accounts and folders. Resume must wait for Return. Record only test case IDs, counts and timings. Fix each mismatch and repeat before moving on.
 
 ## Rollback and point of no return
 

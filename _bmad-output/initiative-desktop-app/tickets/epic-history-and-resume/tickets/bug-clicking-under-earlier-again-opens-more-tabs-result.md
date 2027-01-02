@@ -6,7 +6,7 @@ status: done
 
 # Clicking under Earlier again opens more tabs: result
 
-Self-check is `cd composer && swift run AgentPier --self-check`. Source paths are relative to `composer/Sources/AgentPier/`.
+Self-check is `cd composer && swift run Gorge --self-check`. Source paths are relative to `composer/Sources/Gorge/`.
 
 | ID | Implementation | Check | Observed Result |
 |---|---|---|---|

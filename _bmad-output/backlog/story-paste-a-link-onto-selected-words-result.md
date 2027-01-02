@@ -14,9 +14,9 @@ The side chat box now uses the same editor as the other message boxes.
 
 ## Verification & AC Proof
 
-Commands: `cd composer && swift build` and `swift run AgentPier --self-check` (both passed after the last edit).
-"Check" means `composer/Sources/AgentPier/Workspace/SelfCheck/SelfCheckLinks.swift`.
-Paths below are under `composer/Sources/AgentPier/`. Nobody has used the running app by hand.
+Commands: `cd composer && swift build` and `swift run Gorge --self-check` (both passed after the last edit).
+"Check" means `composer/Sources/Gorge/Workspace/SelfCheck/SelfCheckLinks.swift`.
+Paths below are under `composer/Sources/Gorge/`. Nobody has used the running app by hand.
 
 | ID | Implementation | Test | Observed result |
 |---|---|---|---|

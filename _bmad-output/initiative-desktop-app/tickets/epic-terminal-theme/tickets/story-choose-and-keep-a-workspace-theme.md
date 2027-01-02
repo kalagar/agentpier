@@ -6,7 +6,7 @@ parent: epic-terminal-theme
 covers: ["E10-REQ-01","E10-REQ-02","E10-REQ-03","E10-REQ-04","E10-REQ-05","E10-REQ-06"]
 okrs: ["OKR-1", "OKR-2"]
 invariants: ["INV-1","INV-2","INV-3","INV-4","INV-5","INV-6","INV-7"]
-context: ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/AgentPier/DesignSystem/Theme.swift","composer/Sources/AgentPier/Preferences/PreferencesStore.swift","composer/Sources/AgentPier/Workspace/SettingsView.swift","composer/Sources/AgentPier/Workspace/WorkspaceView.swift"]
+context: ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/Gorge/DesignSystem/Theme.swift","composer/Sources/Gorge/Preferences/PreferencesStore.swift","composer/Sources/Gorge/Workspace/SettingsView.swift","composer/Sources/Gorge/Workspace/WorkspaceView.swift"]
 after: []
 refined: true
 hitl: false

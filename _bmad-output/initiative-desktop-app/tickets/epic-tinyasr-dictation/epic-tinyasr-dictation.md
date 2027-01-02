@@ -20,17 +20,17 @@ TinyASR joins macOS Dictation and Whisper as a choice for the mic button, for En
 
 ## Outcome
 
-Mansour dictates messages in English, German or Persian inside AgentPier and sees the words while speaking (OKR-1).
+Mansour dictates messages in English, German or Persian inside Gorge and sees the words while speaking (OKR-1).
 
 ## OKRs
 
 | ID | Measure | Baseline | Passable | Good | Excellent | How Measured | Owning Stories |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| OKR-1 | Working days in a row with all Claude and Codex work done in AgentPier | Not measured | 5 | 10 | 30 | A daily tally by Mansour, read weekly | S2, S3 |
+| OKR-1 | Working days in a row with all Claude and Codex work done in Gorge | Not measured | 5 | 10 | 30 | A daily tally by Mansour, read weekly | S2, S3 |
 
 ## Invariants
 
-- **INV-1 — No stored prompts:** AgentPier shall not store prompt text in preferences.
+- **INV-1 — No stored prompts:** Gorge shall not store prompt text in preferences.
 - **INV-3 — Agent settings are read-only:** The app shall not write to agent settings files.
 - **INV-5 — Launcher keeps working:** Every epic shall leave the cmux launcher and installer working.
 
@@ -39,14 +39,14 @@ Mansour dictates messages in English, German or Persian inside AgentPier and see
 - **E11-REQ-01 — Choice:** The Voice Settings screen shall offer TinyASR beside macOS Dictation and Whisper.
 - **E11-REQ-02 — Language:** The Voice Settings screen shall let the user pick English, German or Persian as the TinyASR language.
 - **E11-REQ-03 — Models:** The Voice Settings screen shall let the user download and delete the model for each offered language.
-- **E11-REQ-04 — Failed download:** IF a model download fails or is cancelled, THEN AgentPier shall not offer that language as installed.
-- **E11-REQ-05 (OKR-1) — Dictate:** WHEN the user records with TinyASR, AgentPier shall put the recognized text into the message box where recording started.
-- **E11-REQ-06 — On this Mac:** While TinyASR recognizes speech, AgentPier shall keep the audio on this Mac.
-- **E11-REQ-07 (OKR-1) — Live words:** While the user speaks, AgentPier shall show the recognized words in the message box.
-- **E11-REQ-08 — Settled text:** WHEN recording stops, AgentPier shall replace the live words with the final text once.
-- **E11-REQ-09 — Failure:** IF recording or recognition fails, THEN AgentPier shall show the reason and keep the text that was in the message box before.
-- **E11-REQ-10 — No Rust needed:** The install and update scripts shall build AgentPier with TinyASR on a Mac without Rust.
-- **E11-REQ-11 — Notices:** AgentPier shall ship the licence and credit notices for TinyASR and its parts.
+- **E11-REQ-04 — Failed download:** IF a model download fails or is cancelled, THEN Gorge shall not offer that language as installed.
+- **E11-REQ-05 (OKR-1) — Dictate:** WHEN the user records with TinyASR, Gorge shall put the recognized text into the message box where recording started.
+- **E11-REQ-06 — On this Mac:** While TinyASR recognizes speech, Gorge shall keep the audio on this Mac.
+- **E11-REQ-07 (OKR-1) — Live words:** While the user speaks, Gorge shall show the recognized words in the message box.
+- **E11-REQ-08 — Settled text:** WHEN recording stops, Gorge shall replace the live words with the final text once.
+- **E11-REQ-09 — Failure:** IF recording or recognition fails, THEN Gorge shall show the reason and keep the text that was in the message box before.
+- **E11-REQ-10 — No Rust needed:** The install and update scripts shall build Gorge with TinyASR on a Mac without Rust.
+- **E11-REQ-11 — Notices:** Gorge shall ship the licence and credit notices for TinyASR and its parts.
 
 ## Story Coverage Matrix
 

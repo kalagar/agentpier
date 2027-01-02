@@ -1,4 +1,4 @@
-// The page of a changes tab. AgentPier calls `showDiffs`; nothing is loaded from the network.
+// The page of a changes tab. Gorge calls `showDiffs`; nothing is loaded from the network.
 import { CodeView, parsePatchFiles } from '@pierre/diffs';
 
 const root = document.getElementById('root');

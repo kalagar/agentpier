@@ -27,23 +27,23 @@ Terminals leave the main area and open as tabs in the right side panel. Each cha
 
 ## Requirements
 
-- **E07-REQ-01 — Choose a type:** WHEN Mansour clicks "+" in the side panel, AgentPier shall show a menu of the tab types side chat, terminal, changes, browser and MCP.
-- **E07-REQ-02 — Open:** WHEN Mansour chooses a type, AgentPier shall open a new side panel tab of that type.
-- **E07-REQ-03 — Any number:** AgentPier shall allow any number of side panel tabs of each type.
-- **E07-REQ-04 — Mixed row:** AgentPier shall show side panel tabs of all types in one row.
-- **E07-REQ-05 — Scroll:** WHILE the side panel tabs do not fit the width of the side panel, AgentPier shall let Mansour scroll their row.
-- **E07-REQ-06 — Close:** WHEN Mansour closes a side panel tab, AgentPier shall remove that tab from the row.
-- **E07-REQ-07 — Terminals only here:** AgentPier shall open each new terminal as a side panel tab.
-- **E07-REQ-08 — Own row:** WHEN Mansour selects a main chat, AgentPier shall show only the side panel tabs of that chat.
-- **E07-REQ-09 — Keeps running:** WHILE a terminal belongs to a chat that is not selected, AgentPier shall keep that terminal running.
-- **E07-REQ-10 — Closed with the chat:** WHEN Mansour closes a main chat, AgentPier shall close the side panel tabs of that chat.
-- **E07-REQ-11 — Warn first:** IF closing a tab or chat would end a running terminal command, THEN AgentPier shall ask for confirmation.
-- **E07-REQ-12 (OKR-2) — Restore:** WHEN AgentPier opens, AgentPier shall restore the side panel tabs of each restored chat, except side chats.
-- **E07-REQ-21 (OKR-2) — Restore count:** WHEN AgentPier opens, AgentPier shall log how many side panel tabs it restored and how many failed.
-- **E07-REQ-20 — Terminal folder:** WHEN Mansour opens a terminal, AgentPier shall start their login shell in the folder in which the chat works.
-- **E07-REQ-27 — Terminal shortcut:** WHEN Mansour presses ⌘T with a chat selected, AgentPier shall open a terminal in the side panel of that chat.
-- **E07-REQ-25 — No chat open:** WHEN Mansour presses ⌘T in a project without an open chat, AgentPier shall open a new chat with a terminal in its side panel.
-- **E07-REQ-24 — Old terminal tabs:** WHEN AgentPier finds a saved main terminal tab from an earlier version, AgentPier shall reopen it in the side panel of the last selected chat of that project, or of a new chat if the project has none.
+- **E07-REQ-01 — Choose a type:** WHEN Mansour clicks "+" in the side panel, Gorge shall show a menu of the tab types side chat, terminal, changes, browser and MCP.
+- **E07-REQ-02 — Open:** WHEN Mansour chooses a type, Gorge shall open a new side panel tab of that type.
+- **E07-REQ-03 — Any number:** Gorge shall allow any number of side panel tabs of each type.
+- **E07-REQ-04 — Mixed row:** Gorge shall show side panel tabs of all types in one row.
+- **E07-REQ-05 — Scroll:** WHILE the side panel tabs do not fit the width of the side panel, Gorge shall let Mansour scroll their row.
+- **E07-REQ-06 — Close:** WHEN Mansour closes a side panel tab, Gorge shall remove that tab from the row.
+- **E07-REQ-07 — Terminals only here:** Gorge shall open each new terminal as a side panel tab.
+- **E07-REQ-08 — Own row:** WHEN Mansour selects a main chat, Gorge shall show only the side panel tabs of that chat.
+- **E07-REQ-09 — Keeps running:** WHILE a terminal belongs to a chat that is not selected, Gorge shall keep that terminal running.
+- **E07-REQ-10 — Closed with the chat:** WHEN Mansour closes a main chat, Gorge shall close the side panel tabs of that chat.
+- **E07-REQ-11 — Warn first:** IF closing a tab or chat would end a running terminal command, THEN Gorge shall ask for confirmation.
+- **E07-REQ-12 (OKR-2) — Restore:** WHEN Gorge opens, Gorge shall restore the side panel tabs of each restored chat, except side chats.
+- **E07-REQ-21 (OKR-2) — Restore count:** WHEN Gorge opens, Gorge shall log how many side panel tabs it restored and how many failed.
+- **E07-REQ-20 — Terminal folder:** WHEN Mansour opens a terminal, Gorge shall start their login shell in the folder in which the chat works.
+- **E07-REQ-27 — Terminal shortcut:** WHEN Mansour presses ⌘T with a chat selected, Gorge shall open a terminal in the side panel of that chat.
+- **E07-REQ-25 — No chat open:** WHEN Mansour presses ⌘T in a project without an open chat, Gorge shall open a new chat with a terminal in its side panel.
+- **E07-REQ-24 — Old terminal tabs:** WHEN Gorge finds a saved main terminal tab from an earlier version, Gorge shall reopen it in the side panel of the last selected chat of that project, or of a new chat if the project has none.
 
 ## Invariants & Boundaries
 
@@ -51,7 +51,7 @@ Terminals leave the main area and open as tabs in the right side panel. Each cha
 - Must not change: ⌘J shows or hides the panel, and "Open in iTerm2" stays.
 - Must not change: the sign-in to an account opens in its own window.
 - IF the project folder is missing, THEN no terminal starts (E01-REQ-17).
-- Must not change: closing the window or quitting asks nothing because of a running terminal command, and the command ends. After the last agent finishes behind a closed window, AgentPier still quits by itself.
+- Must not change: closing the window or quitting asks nothing because of a running terminal command, and the command ends. After the last agent finishes behind a closed window, Gorge still quits by itself.
 - Must not change: selecting another project or chat does not move the cursor into a terminal.
 - IF a chat without messages has side panel tabs, THEN it does not count as unused: opening a past conversation does not replace it, and Esc does not close it.
 - Labels that name only a terminal, such as "Toggle Terminal Panel" and "Open a chat or a terminal in this project", change with the panel.
@@ -76,7 +76,7 @@ Terminals leave the main area and open as tabs in the right side panel. Each cha
 | E07-REQ-11 | Run `sleep 60`, close the tab, choose Cancel; then close the chat, choose Cancel | A question shows both times; after Cancel the command still runs | By hand in the app |
 | E07-REQ-11, idle | Close a terminal that waits at its prompt | No question | By hand in the app |
 | E07-REQ-11, project | Run `sleep 60` and remove the project | The question names the running command | By hand in the app |
-| Quit, unchanged | Run `sleep 60` with no agent working and close the window | AgentPier quits without a question | By hand in the app |
+| Quit, unchanged | Run `sleep 60` with no agent working and close the window | Gorge quits without a question | By hand in the app |
 | Unused chat | Press ⌘T in a project without a chat, run `sleep 60`, open a conversation under Earlier; repeat and press Esc in the message box | The chat and its terminal stay both times | By hand in the app |
 | Cursor | Select another chat whose side panel shows a terminal | The cursor is not in the terminal | By hand in the app |
 | E07-REQ-12, INV-4 | Two chats with two and three terminals; force-quit and reopen | Each chat has its tabs in the same order with fresh shells; no earlier command runs | By hand in the app |
@@ -93,7 +93,7 @@ Terminals leave the main area and open as tabs in the right side panel. Each cha
 | INV-7 | Restore a chat with terminals and wait | No message is sent, and no command runs | By hand in the app |
 | INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"` and open the launcher from a `--no-install` build | Both work as before | By hand |
 
-Self-check means `cd composer && swift run AgentPier --self-check`, with these cases added.
+Self-check means `cd composer && swift run Gorge --self-check`, with these cases added.
 
 Verify: In a chat open three terminals, start a long command, switch to a second chat and back, then force-quit and reopen: the tabs are back, and the main area has no terminal.
 

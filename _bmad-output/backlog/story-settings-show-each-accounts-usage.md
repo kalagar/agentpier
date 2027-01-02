@@ -21,14 +21,14 @@ Mansour opens Settings and sees how much of its limits each account has used, as
 
 ## Requirements
 
-- **REQ-01 — Usage per account:** WHEN Mansour opens Settings, AgentPier shall show the usage of each signed-in account.
-- **REQ-02 — Limits:** AgentPier shall show the percentage used of each limit the provider reports for the account.
-- **REQ-03 — Reset:** AgentPier shall show the reset time of each limit for which the provider reports one.
-- **REQ-04 — Refresh:** WHEN Mansour clicks Refresh, AgentPier shall read the usage of each signed-in account again.
-- **REQ-05 — Usage unavailable:** IF the usage of an account cannot be read, THEN AgentPier shall say so on that account.
-- **REQ-06 — Signed out:** WHILE an account is signed out, AgentPier shall show no usage for it.
-- **REQ-07 — Usage in the row:** AgentPier shall show the usage below the account's name in its row, with the bars, texts and warning of Figma frame 08a.
-- **REQ-08 — Reading:** WHILE the usage of an account is read for the first time, AgentPier shall show "Reading usage…" in its row.
+- **REQ-01 — Usage per account:** WHEN Mansour opens Settings, Gorge shall show the usage of each signed-in account.
+- **REQ-02 — Limits:** Gorge shall show the percentage used of each limit the provider reports for the account.
+- **REQ-03 — Reset:** Gorge shall show the reset time of each limit for which the provider reports one.
+- **REQ-04 — Refresh:** WHEN Mansour clicks Refresh, Gorge shall read the usage of each signed-in account again.
+- **REQ-05 — Usage unavailable:** IF the usage of an account cannot be read, THEN Gorge shall say so on that account.
+- **REQ-06 — Signed out:** WHILE an account is signed out, Gorge shall show no usage for it.
+- **REQ-07 — Usage in the row:** Gorge shall show the usage below the account's name in its row, with the bars, texts and warning of Figma frame 08a.
+- **REQ-08 — Reading:** WHILE the usage of an account is read for the first time, Gorge shall show "Reading usage…" in its row.
 
 ## Invariants & Boundaries
 
@@ -76,4 +76,4 @@ Verify: Open Settings and compare the usage of every account with what its own C
 - Answered in Figma, 2026-12-27: usage goes in each account's row, and an account without usage says "Usage is not available right now." (frame 08a).
 - Decision: 2026-12-28 — "Reading usage…" is the loading text, as in the `/usage` window. Figma's frame 08a does not show loading.
 - Answered in code, 2026-12-28: commit c925782 (#27) reads the usage of Claude and Codex through each account's own CLI, without reading a token or sending a message. It built the `/usage` window; this story can use the same reading.
-- For the builder: today's page checks the sign-in again each time AgentPier becomes active. Usage needs reading only on opening Settings and on Refresh.
+- For the builder: today's page checks the sign-in again each time Gorge becomes active. Usage needs reading only on opening Settings and on Refresh.

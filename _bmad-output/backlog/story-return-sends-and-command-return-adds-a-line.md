@@ -23,12 +23,12 @@ In every message box, Return sends and Command-Return starts a new line.
 
 ## Requirements
 
-- **REQ-01 — Start a chat:** WHEN Mansour presses Return in the message box of the New chat screen, AgentPier shall start the chat.
-- **REQ-02 — Send:** WHEN Mansour presses Return in the message box of a running chat or a side chat, AgentPier shall send the message.
-- **REQ-03 — New line:** WHEN Mansour presses Command-Return in any of these message boxes, AgentPier shall insert a new line at the cursor.
-- **REQ-04 — Nothing sent:** WHEN Mansour presses Command-Return in any of these message boxes, AgentPier shall send nothing.
-- **REQ-05 — Unfinished accent:** IF an accent or dictation is unfinished, THEN AgentPier shall not send on Return.
-- **REQ-06 — Hints:** AgentPier shall name Return as the send key in every hint, tooltip and accessibility text of these message boxes.
+- **REQ-01 — Start a chat:** WHEN Mansour presses Return in the message box of the New chat screen, Gorge shall start the chat.
+- **REQ-02 — Send:** WHEN Mansour presses Return in the message box of a running chat or a side chat, Gorge shall send the message.
+- **REQ-03 — New line:** WHEN Mansour presses Command-Return in any of these message boxes, Gorge shall insert a new line at the cursor.
+- **REQ-04 — Nothing sent:** WHEN Mansour presses Command-Return in any of these message boxes, Gorge shall send nothing.
+- **REQ-05 — Unfinished accent:** IF an accent or dictation is unfinished, THEN Gorge shall not send on Return.
+- **REQ-06 — Hints:** Gorge shall name Return as the send key in every hint, tooltip and accessibility text of these message boxes.
 
 ## Invariants & Boundaries
 

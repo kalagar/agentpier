@@ -6,7 +6,7 @@ parent: epic-terminal-theme
 covers: ["E10-REQ-11","E10-REQ-12","E10-REQ-13"]
 okrs: ["OKR-1", "OKR-2"]
 invariants: ["INV-1","INV-2","INV-3","INV-4","INV-5","INV-6","INV-7"]
-context: ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/AgentPier/DesignSystem/Theme.swift","composer/Sources/AgentPier/Workspace/SidePanel.swift","composer/Sources/AgentPier/Workspace/WorkspaceView.swift","_bmad-output/initiative-desktop-app/tickets/epic-side-panel/ux-epic-side-panel/EXPERIENCE.md","composer/Sources/AgentPier/Workspace/ChangesView.swift","composer/Sources/AgentPier/Workspace/TerminalHost.swift","composer/Sources/AgentPier/Workspace/BrowserView.swift","composer/Sources/AgentPier/Workspace/SideChatView.swift","composer/Sources/AgentPier/Workspace/McpView.swift"]
+context: ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/Gorge/DesignSystem/Theme.swift","composer/Sources/Gorge/Workspace/SidePanel.swift","composer/Sources/Gorge/Workspace/WorkspaceView.swift","_bmad-output/initiative-desktop-app/tickets/epic-side-panel/ux-epic-side-panel/EXPERIENCE.md","composer/Sources/Gorge/Workspace/ChangesView.swift","composer/Sources/Gorge/Workspace/TerminalHost.swift","composer/Sources/Gorge/Workspace/BrowserView.swift","composer/Sources/Gorge/Workspace/SideChatView.swift","composer/Sources/Gorge/Workspace/McpView.swift"]
 after: [2]
 refined: true
 hitl: false
@@ -19,7 +19,7 @@ risk: medium
 
 Use the existing panel. Match the app controls in these Figma views. Keep the current panel behavior.
 
-[Terminal Workspace v2](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-4806) · [Codex & Terminal v2](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-5905) · [Inspector MCP](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-6469) · [Inspector Browser](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-6814) · [Inspector Side Chat](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-7193)
+[Terminal Workspace v2](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-4806) · [Codex & Terminal v2](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-5905) · [Inspector MCP](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-6469) · [Inspector Browser](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-6814) · [Inspector Side Chat](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-7193)
 
 ## Requirements
 

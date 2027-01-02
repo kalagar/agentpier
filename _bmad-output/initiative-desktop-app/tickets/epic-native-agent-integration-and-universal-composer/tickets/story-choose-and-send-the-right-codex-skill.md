@@ -19,28 +19,28 @@ risk: medium
 
 In a Codex chat, Mansour types `$`, picks a skill and sends it, and Codex receives exactly that skill. This works in the first message of a new chat and in later messages.
 
-- **The list comes from Codex.** Today AgentPier searches three folders itself. It misses plugin skills, shows folder names instead of skill names, and shows skills that are turned off.
+- **The list comes from Codex.** Today Gorge searches three folders itself. It misses plugin skills, shows folder names instead of skill names, and shows skills that are turned off.
 - **Same names stay apart.** Today only one of two skills with the same name shows. Both must show, with enough detail to choose.
 - **The choice is sent, not guessed.** Today only the text `$name` goes to Codex. The message must also carry the name and path of the chosen skill.
 
 ## Requirements
 
-- **E09-REQ-01 — List from Codex:** WHEN Mansour types `$` at the start of a Codex message, AgentPier shall list the skills that Codex returns for the account and folder of that tab.
-- **E09-REQ-01 — Turned off:** AgentPier shall leave out of the list each skill that Codex reports as disabled.
-- **E09-REQ-01 — Plugin skills:** AgentPier shall list each enabled plugin skill that Codex returns.
-- **E09-REQ-01 — Names:** AgentPier shall show the name and description that Codex returns for each skill.
-- **E09-REQ-01 — First message:** WHEN a new Codex chat has no conversation yet, AgentPier shall offer the same list.
-- **E09-REQ-02 — Same name:** WHEN two listed skills have the same name, AgentPier shall show for each a source or path that differs from the other.
-- **E09-REQ-02 — Keep the pair:** WHEN Mansour chooses a skill, AgentPier shall keep its name together with its path until the message is sent.
-- **E09-REQ-02 — No guess:** IF a typed name matches several skills and none was chosen, THEN AgentPier shall send no skill reference.
-- **E09-REQ-02 — Name removed:** IF the text no longer starts with the chosen name as a whole word, THEN AgentPier shall send no skill reference.
-- **E09-REQ-02 — Other account or folder:** IF the account or folder of the tab changes after a skill was chosen, THEN AgentPier shall send no reference to that skill.
-- **E09-REQ-03 (OKR-1) — Send the skill:** WHEN Mansour sends a message with a chosen skill, AgentPier shall send the visible text and one skill reference with the chosen name and path in the same turn.
-- **E09-REQ-03 — Attachments:** WHEN that message has attachments, AgentPier shall send them in the same turn.
-- **E09-REQ-03 — Approvals:** WHEN AgentPier sends a skill, AgentPier shall use the permission level that the tab shows.
-- **E09-REQ-03 — Looking is free:** WHEN the list opens, AgentPier shall start no turn.
-- **E09-REQ-03 — Comes back:** IF a message returns to the message box unsent, THEN AgentPier shall restore its text, its attachments and its chosen skill together.
-- **E09-REQ-03 — Several come back:** IF several messages return as one text, THEN AgentPier shall keep only the skill reference of the name at the start of that text.
+- **E09-REQ-01 — List from Codex:** WHEN Mansour types `$` at the start of a Codex message, Gorge shall list the skills that Codex returns for the account and folder of that tab.
+- **E09-REQ-01 — Turned off:** Gorge shall leave out of the list each skill that Codex reports as disabled.
+- **E09-REQ-01 — Plugin skills:** Gorge shall list each enabled plugin skill that Codex returns.
+- **E09-REQ-01 — Names:** Gorge shall show the name and description that Codex returns for each skill.
+- **E09-REQ-01 — First message:** WHEN a new Codex chat has no conversation yet, Gorge shall offer the same list.
+- **E09-REQ-02 — Same name:** WHEN two listed skills have the same name, Gorge shall show for each a source or path that differs from the other.
+- **E09-REQ-02 — Keep the pair:** WHEN Mansour chooses a skill, Gorge shall keep its name together with its path until the message is sent.
+- **E09-REQ-02 — No guess:** IF a typed name matches several skills and none was chosen, THEN Gorge shall send no skill reference.
+- **E09-REQ-02 — Name removed:** IF the text no longer starts with the chosen name as a whole word, THEN Gorge shall send no skill reference.
+- **E09-REQ-02 — Other account or folder:** IF the account or folder of the tab changes after a skill was chosen, THEN Gorge shall send no reference to that skill.
+- **E09-REQ-03 (OKR-1) — Send the skill:** WHEN Mansour sends a message with a chosen skill, Gorge shall send the visible text and one skill reference with the chosen name and path in the same turn.
+- **E09-REQ-03 — Attachments:** WHEN that message has attachments, Gorge shall send them in the same turn.
+- **E09-REQ-03 — Approvals:** WHEN Gorge sends a skill, Gorge shall use the permission level that the tab shows.
+- **E09-REQ-03 — Looking is free:** WHEN the list opens, Gorge shall start no turn.
+- **E09-REQ-03 — Comes back:** IF a message returns to the message box unsent, THEN Gorge shall restore its text, its attachments and its chosen skill together.
+- **E09-REQ-03 — Several come back:** IF several messages return as one text, THEN Gorge shall keep only the skill reference of the name at the start of that text.
 
 ## Invariants & Boundaries
 
@@ -73,11 +73,11 @@ In a Codex chat, Mansour types `$`, picks a skill and sends it, and Codex receiv
 | E09-REQ-03, several return | Two waiting messages with different skills come back together | One text with both messages; only the skill at its start is sent as a reference | Self-check |
 | INV-1 | Choose a skill, write a made-up word and quit; search the preferences for the word | No match | By hand |
 | INV-2, INV-3 | Compare the settings files of all accounts before and after | Unchanged | By hand |
-| INV-4, INV-7 | Force AgentPier to quit with an unsent skill message, then reopen | The tab and its text are back, and nothing is sent | By hand in the scratch app |
+| INV-4, INV-7 | Force Gorge to quit with an unsent skill message, then reopen | The tab and its text are back, and nothing is sent | By hand in the scratch app |
 | INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`, then open the launcher from a build made with `--no-install` | The installer finishes, and a chosen skill still arrives as text | By hand |
 | INV-6 | Open tabs for two Codex accounts with different skills | Each tab lists only the skills of its own account and folder | Self-check, and by hand in a `--no-install` build with two real accounts |
 
-Self-check means `cd composer && swift run AgentPier --self-check`, with these cases added. It uses simulated Codex replies and no real prompts.
+Self-check means `cd composer && swift run Gorge --self-check`, with these cases added. It uses simulated Codex replies and no real prompts.
 
 Verify: On a new Codex tab, choose the second of two skills with the same name, add text and an image, and send. The captured turn holds that skill's exact path, the text and the image.
 

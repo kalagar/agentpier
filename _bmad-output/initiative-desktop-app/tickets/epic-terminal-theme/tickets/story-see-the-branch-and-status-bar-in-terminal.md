@@ -6,7 +6,7 @@ parent: epic-terminal-theme
 covers: ["E10-REQ-25","E10-REQ-26"]
 okrs: ["OKR-1", "OKR-2"]
 invariants: ["INV-1","INV-2","INV-3","INV-4","INV-5","INV-6","INV-7"]
-context: ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/AgentPier/DesignSystem/Theme.swift","composer/Sources/AgentPier/Workspace/WorkspaceView.swift","composer/Sources/AgentPier/Workspace/ChatView.swift","composer/Sources/AgentPier/Composer/ComposerView.swift","composer/Sources/AgentPier/Providers/Usage.swift","composer/Sources/AgentPier/Workspace/ClaudeChat.swift","composer/Sources/AgentPier/Workspace/CodexChat.swift"]
+context: ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/Gorge/DesignSystem/Theme.swift","composer/Sources/Gorge/Workspace/WorkspaceView.swift","composer/Sources/Gorge/Workspace/ChatView.swift","composer/Sources/Gorge/Composer/ComposerView.swift","composer/Sources/Gorge/Providers/Usage.swift","composer/Sources/Gorge/Workspace/ClaudeChat.swift","composer/Sources/Gorge/Workspace/CodexChat.swift"]
 after: [6]
 hitl: false
 risk: "medium"
@@ -19,8 +19,8 @@ refined: true
 
 See the branch, context use and limit of the current chat.
 
-[Terminal Workspace v2, status bar and branch](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-4806)
-[Default new chat, branch below the composer](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=55-2065)
+[Terminal Workspace v2, status bar and branch](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-4806)
+[Default new chat, branch below the composer](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=55-2065)
 
 ## Requirements
 

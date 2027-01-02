@@ -17,7 +17,7 @@ risk: medium
 
 ## Description
 
-Mansour makes everything in AgentPier larger or smaller with ⌘+, ⌘− or the buttons in the title bar. ⌘0 goes back to 100%.
+Mansour makes everything in Gorge larger or smaller with ⌘+, ⌘− or the buttons in the title bar. ⌘0 goes back to 100%.
 
 - **What scales:** text, icons, controls and spacing, in chats, terminals, menus, settings, the sign-in window and the launcher.
 - **Steps:** 10 points each, from 70% to 200%.
@@ -28,10 +28,10 @@ Mansour makes everything in AgentPier larger or smaller with ⌘+, ⌘− or the
 
 ## Requirements
 
-- **E01-REQ-39 — Zoom in:** WHEN Mansour presses ⌘+ or clicks plus, AgentPier shall increase the app scale by one step.
-- **E01-REQ-40 — Zoom out:** WHEN Mansour presses ⌘− or clicks minus, AgentPier shall decrease the app scale by one step.
-- **E01-REQ-41 — Reset:** WHEN Mansour presses ⌘0, AgentPier shall return to 100% across the app.
-- **E01-REQ-42 — Shared scale:** AgentPier shall use the same scale in all current and newly opened app windows, show the current percentage in the workspace and keep controls reachable without losing focus, draft text or terminal input.
+- **E01-REQ-39 — Zoom in:** WHEN Mansour presses ⌘+ or clicks plus, Gorge shall increase the app scale by one step.
+- **E01-REQ-40 — Zoom out:** WHEN Mansour presses ⌘− or clicks minus, Gorge shall decrease the app scale by one step.
+- **E01-REQ-41 — Reset:** WHEN Mansour presses ⌘0, Gorge shall return to 100% across the app.
+- **E01-REQ-42 — Shared scale:** Gorge shall use the same scale in all current and newly opened app windows, show the current percentage in the workspace and keep controls reachable without losing focus, draft text or terminal input.
 
 ## Invariants & Boundaries
 
@@ -77,9 +77,9 @@ Mansour makes everything in AgentPier larger or smaller with ⌘+, ⌘− or the
 | Other shortcuts | At 130% use ⌘1, ⌘N, ⌘T, ⌘W, ⌘ with the comma key, and ⌘↩ | They work as before | By hand in the app |
 | INV-1 | Type a made-up word in a draft, zoom, quit, then search `preferences.json` in `~/.config/session-composer/` for it | No match. The file holds only the zoom as a new entry | By hand |
 | INV-6 | Zoom in a Codex tab and in a terminal tab, then ask for the account and the folder | Both are the ones the tab shows | By hand in the app |
-| INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit AgentPier, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/AgentPier.app/Contents/MacOS/AgentPier --agent codex` | The installer finishes. The launcher opens with Codex chosen, at the saved zoom, and can start a session | By hand |
+| INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit Gorge, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/Gorge.app/Contents/MacOS/Gorge --agent codex` | The installer finishes. The launcher opens with Codex chosen, at the saved zoom, and can start a session | By hand |
 
-Self-check means `cd composer && swift run AgentPier --self-check`, with these cases added.
+Self-check means `cd composer && swift run Gorge --self-check`, with these cases added.
 
 Verify: Mansour checks by hand. Try ⌘+ and ⌘− repeatedly with focus in a draft, transcript and terminal. Check the percentage and buttons agree across tabs, projects, settings and launcher. Open another window. Press ⌘0 and verify 100% everywhere. No input reaches the shell or changes the draft.
 
@@ -93,7 +93,7 @@ Verify: Mansour checks by hand. Try ⌘+ and ⌘− repeatedly with focus in a d
 ## Notes
 
 - Decision: 2026-12-26 — The zoom has steps of 10 points, from 70% to 200%. The frames show only 100%.
-- Decision: 2026-12-26 — The zoom is remembered after a restart, in AgentPier's preferences file. The launcher and the workspace never run at the same time, so they can share it only if it is saved.
+- Decision: 2026-12-26 — The zoom is remembered after a restart, in Gorge's preferences file. The launcher and the workspace never run at the same time, so they can share it only if it is saved.
 - Decision: 2026-12-26 — The Mac's own parts and the text version of the launcher are not scaled.
 - Checked in the code: ⌘+, ⌘− and ⌘0 are free. On the U.S. keyboard + needs Shift, so ⌘ with the = key must work too.
 - Checked in the code: the launcher has its own shortcut handling and menu, separate from the workspace.

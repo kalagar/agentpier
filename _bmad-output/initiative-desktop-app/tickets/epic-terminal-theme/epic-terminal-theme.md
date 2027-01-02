@@ -5,7 +5,7 @@ parent: initiative-desktop-app
 covers: ["CAP-10"]
 okrs: ["OKR-1", "OKR-2"]
 invariants: ["INV-1","INV-2","INV-3","INV-4","INV-5","INV-6","INV-7"]
-sources: ["https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=0-1"]
+sources: ["https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=0-1"]
 after: []
 refined: true
 risk: medium
@@ -15,7 +15,7 @@ risk: medium
 
 ## Description
 
-Choose Terminal for a compact desktop and return to the current Default look at any time. This decision replaces the hybrid proposal. Keep Swift, SwiftUI, AppKit and SwiftTerm. The current app decides where each element sits and how it works. The [Figma Terminal frames](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=0-1) replace Stitch for visual checks. Use the exact frame links in stories 10.3 to 10.6.
+Choose Terminal for a compact desktop and return to the current Default look at any time. This decision replaces the hybrid proposal. Keep Swift, SwiftUI, AppKit and SwiftTerm. The current app decides where each element sits and how it works. The [Figma Terminal frames](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=0-1) replace Stitch for visual checks. Use the exact frame links in stories 10.3 to 10.6.
 
 ## Outcome
 

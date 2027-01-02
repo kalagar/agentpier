@@ -16,11 +16,11 @@ risk: medium
 
 ## Outcome
 
-Mansour can install a supported skill, find it and send it from the correct chat without asking for an app change. This supports OKR-1, ten working days using AgentPier for all Claude and Codex work. Use the initiative’s daily tally.
+Mansour can install a supported skill, find it and send it from the correct chat without asking for an app change. This supports OKR-1, ten working days using Gorge for all Claude and Codex work. Use the initiative’s daily tally.
 
 ## Scope
 
-Mansour reported repeated fixes for individual slash commands and dollar mentions. In composer/Sources/AgentPier/Workspace, Suggestions.swift scans three Codex folders, caches results until quit and matches only a single word. CodexChat.swift sends text and images. ClaudeChat.swift already handles local command replies. Reuse the native editor, its @ cursor handling and the existing provider connections.
+Mansour reported repeated fixes for individual slash commands and dollar mentions. In composer/Sources/Gorge/Workspace, Suggestions.swift scans three Codex folders, caches results until quit and matches only a single word. CodexChat.swift sends text and images. ClaudeChat.swift already handles local command replies. Reuse the native editor, its @ cursor handling and the existing provider connections.
 
 Keep the current SwiftUI app. The scope covers native Claude and Codex prompts. Preserve the cmux launcher and other providers. Skill installation, a terminal emulator for interactive commands, MCP management, worktrees and chat redesign are separate work.
 
@@ -62,7 +62,7 @@ I can add several skills while writing without replacing the rest of my message.
 
 ### 9.4 Keep suggestions current across accounts and projects
 
-I can install or remove skills and switch tabs without restarting AgentPier or sending a stale selection.
+I can install or remove skills and switch tabs without restarting Gorge or sending a stale selection.
 
 - **E09-REQ-10 (OKR-1)** — When Codex reports skills/changed, reload the affected list. On explicit refresh use forceReload for Codex and repeat discovery for Claude. If a provider needs a new session, explain that without closing the current chat.
 - **E09-REQ-11 (OKR-1)** — When a tab, account or folder changes, use only its own results. Discard late replies from older requests. Reuse an in-flight lookup for the same context and avoid a provider request per keystroke.
@@ -73,7 +73,7 @@ I can install or remove skills and switch tabs without restarting AgentPier or s
 
 ## Verification
 
-Add repeatable checks to AgentPier’s self-check for each story. Use simulated provider replies and capture requests without real prompts or credentials. Run swift build and swift run AgentPier --self-check in composer. Check the keyboard flow in the scratch app. Record provider versions and any live checks skipped. A successful send means the provider received the intended input. It cannot guarantee the model follows every instruction.
+Add repeatable checks to Gorge’s self-check for each story. Use simulated provider replies and capture requests without real prompts or credentials. Run swift build and swift run Gorge --self-check in composer. Check the keyboard flow in the scratch app. Record provider versions and any live checks skipped. A successful send means the provider received the intended input. It cannot guarantee the model follows every instruction.
 
 ## Implementation references
 

@@ -29,7 +29,7 @@ context: ["AGENTS.md", "_bmad-output/initiative-desktop-app/tickets/epic-project
 
 **Always:**
 - INV-4, INV-5, INV-6, INV-7 hold.
-- End a process only if its number and start time match the record and the AgentPier that started it is gone. In doubt, leave it alone.
+- End a process only if its number and start time match the record and the Gorge that started it is gone. In doubt, leave it alone.
 - Leftovers are gone, or their tabs are blocked, before any message can be sent.
 - Records hold no prompt text. Conversation files are only read.
 - Figma decides the look. Colours come from `Theme`.
@@ -51,15 +51,15 @@ context: ["AGENTS.md", "_bmad-output/initiative-desktop-app/tickets/epic-project
 | E01-REQ-12 | Gone at start | Conversation file missing | Reason and a "New Chat" button | Folder or account missing: names that, no button |
 | E01-REQ-12 | Gone at send | Agent says that it cannot resume | Agent's reason, button, message back in the input before any newer text | Other errors: as today, no button |
 | E01-REQ-12 | New Chat | Button clicked | New unstarted tab: same project, account, model, effort; unsent text moves there; nothing is sent | Old tab stays readable |
-| E01-REQ-30 | Leftover | Recorded agent runs, its AgentPier is gone | Agent and all its child processes end before the window opens | Force after 5 s |
-| E01-REQ-30 | Not ours | Outside agent, reused number, or a living second AgentPier | Keeps running | Record of a dead or reused number is deleted |
+| E01-REQ-30 | Leftover | Recorded agent runs, its Gorge is gone | Agent and all its child processes end before the window opens | Force after 5 s |
+| E01-REQ-30 | Not ours | Outside agent, reused number, or a living second Gorge | Keeps running | Record of a dead or reused number is deleted |
 | E01-REQ-30 | Cannot end | Still there after the forced end | Tab says why, sends nothing, no button, text stays; record stays | Next start tries again |
 
 </frozen-after-approval>
 
 ## Code Map
 
-Paths under `composer/Sources/AgentPier/Workspace/`.
+Paths under `composer/Sources/Gorge/Workspace/`.
 
 - `ClaudeChat.swift` -- one process per chat. `finish()` runs at stdout EOF; stderr arrives separately, so its text can come later.
 - `CodexChat.swift` -- `AgentChat` protocol; one process per turn in `run`; `turnEnded()`.
@@ -89,8 +89,8 @@ Measured 2026-12-26 (Claude 2.1.358, codex-cli 0.180.0):
 
 **Acceptance Criteria:**
 - E01-REQ-30: WHEN no leftover runs, the workspace shall open without a delay.
-- INV-5: WHEN AgentPier starts with `--agent`, it shall neither read nor end recorded processes.
-- INV-7: WHEN a stopped tab is shown, AgentPier shall start no agent until Return is pressed.
+- INV-5: WHEN Gorge starts with `--agent`, it shall neither read nor end recorded processes.
+- INV-7: WHEN a stopped tab is shown, Gorge shall start no agent until Return is pressed.
 - OKR-2: WHEN the workspace opens after a force-quit, it shall restore every tab and text as before.
 
 ## Implementation Notes
@@ -161,7 +161,7 @@ Measured 2026-12-26 (Claude 2.1.358, codex-cli 0.180.0):
 
 **Commands** (in `composer/`):
 - `swift build` -- expected: no errors
-- `swift run AgentPier --self-check` -- expected: `Self-check passed.`
+- `swift run Gorge --self-check` -- expected: `Self-check passed.`
 - `./scripts/build.sh --no-install` -- expected: bundle built
 - `../install.sh --yes --home "$(mktemp -d)"` -- expected: finishes
 

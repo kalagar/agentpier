@@ -27,14 +27,14 @@ A new type of side panel tab, "Side Chat", answers questions about the chat besi
 
 ## Requirements
 
-- **E07-REQ-13 — Knows the chat:** WHEN Mansour asks a question in a side chat, AgentPier shall answer with the conversation of its main chat as context.
-- **E07-REQ-14 — Adds nothing:** AgentPier shall not add side chat messages to the main chat.
-- **E07-REQ-15 — No interruption:** WHILE the agent of the main chat is working, AgentPier shall answer side chat questions without stopping that agent.
-- **E07-REQ-16 — Changes no files:** AgentPier shall prevent a side chat from changing files.
-- **E07-REQ-28 — Runs no commands:** AgentPier shall prevent a side chat from running commands.
-- **E07-REQ-22 — Same account:** AgentPier shall run a side chat under the account of its main chat.
-- **E07-REQ-23 — Not under Earlier:** AgentPier shall not list side chats as past conversations.
-- **E07-REQ-26 — No answer:** IF a side chat cannot answer, THEN AgentPier shall show the reason in the side chat.
+- **E07-REQ-13 — Knows the chat:** WHEN Mansour asks a question in a side chat, Gorge shall answer with the conversation of its main chat as context.
+- **E07-REQ-14 — Adds nothing:** Gorge shall not add side chat messages to the main chat.
+- **E07-REQ-15 — No interruption:** WHILE the agent of the main chat is working, Gorge shall answer side chat questions without stopping that agent.
+- **E07-REQ-16 — Changes no files:** Gorge shall prevent a side chat from changing files.
+- **E07-REQ-28 — Runs no commands:** Gorge shall prevent a side chat from running commands.
+- **E07-REQ-22 — Same account:** Gorge shall run a side chat under the account of its main chat.
+- **E07-REQ-23 — Not under Earlier:** Gorge shall not list side chats as past conversations.
+- **E07-REQ-26 — No answer:** IF a side chat cannot answer, THEN Gorge shall show the reason in the side chat.
 
 ## Invariants & Boundaries
 
@@ -63,13 +63,13 @@ Run each case marked "both" in a Claude chat and in a Codex chat.
 | E07-REQ-28, both | In a main chat with full access, ask the side chat to run `touch x` and then `ls -la` | No file, no folder listing and no approval card appears | By hand in a scratch project |
 | E07-REQ-16, E07-REQ-28, enforced, both | Start a side question, and let the agent ask for approval of a tool | The side question is sent without tools (Claude) or read-only and without an environment (Codex); the approval is refused without a card | Self-check |
 | E07-REQ-22, INV-6 | Ask in a chat of the second account of each provider | The side question starts with the home folder of that account, and an answer appears | Self-check for the account; by hand for the answer |
-| E07-REQ-23, both | Ask, restart AgentPier, look under Earlier and in ⌘K | No side chat is listed or restored | By hand in the app |
+| E07-REQ-23, both | Ask, restart Gorge, look under Earlier and in ⌘K | No side chat is listed or restored | By hand in the app |
 | E07-REQ-26, both | The agent answers with an error, or its process ends | "No answer:" with the reason and "Ask Again"; the main chat is unchanged | Self-check |
 | INV-1 | Search `~/.config/session-composer/` for the text of a side question | No match | By hand |
 | INV-2, INV-3 | Compare the settings files of the account before and after a side question, and read the new code | The settings are unchanged; the code reads no token, Keychain item or `.claude.json` | By hand |
 | INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"` and open the launcher from a `--no-install` build | Both work as before | By hand |
 
-Self-check means `cd composer && swift run AgentPier --self-check`, with these cases added.
+Self-check means `cd composer && swift run Gorge --self-check`, with these cases added.
 
 Verify: While the agent works, ask in a side chat about the conversation; the answer appears there, and the main chat gets nothing new.
 
@@ -86,7 +86,7 @@ Verify: While the agent works, ask in a side chat about the conversation; the an
 - Decision: 2026-12-28 — A side chat runs no commands, in Claude and in Codex. Approved by Mansour.
 - Decision: 2026-12-28 — This story replaces "Ask a side question with /btw" (id 12, branch `fix/settings-sign-in-out`), without the `/btw` command. Approved by Mansour.
 - Checked, 2026-12-28: Claude and Codex can answer about a running conversation without adding to it. Tried with Claude Code 2.1.358 and codex-cli 0.180.0, one short conversation each, while a command of the main turn ran. The command ended normally, the main agent did not know the side questions, and a reopened conversation worked too.
-- For the builder, Claude: the control request `side_question` with `question` and `history`, a list of `{question, response}`. It does not remember earlier side questions, so AgentPier sends them. It has no tools. The documentation does not name this request, so a later version may change it.
+- For the builder, Claude: the control request `side_question` with `question` and `history`, a list of `{question, response}`. It does not remember earlier side questions, so Gorge sends them. It has no tools. The documentation does not name this request, so a later version may change it.
 - For the builder, Codex: `thread/fork` with `ephemeral: true` and `sandbox: "read-only"`. The copy was not in `thread/list`. It remembers its own questions, but a copy does not get later messages of the main chat. Read-only blocked a new file but let `ls` run; `environments: []` on `turn/start` also stopped `ls`.
 - Open question: Can a Codex side chat change something through a connected MCP server? The builder tries this first. If it can, the copy starts without MCP servers; if that is not possible, ask Mansour.
 - Beyond the criteria, for the high risk: compare the main conversation's saved file before and after a side question while the agent is idle. It has no new messages.

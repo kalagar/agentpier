@@ -26,7 +26,7 @@ Stated by Mansour, 2026-12-31:
 
 ## Verification & AC Proof
 
-Paths are in `composer/Sources/AgentPier/Workspace/`.
+Paths are in `composer/Sources/Gorge/Workspace/`.
 
 | ID | Implementation | Executed Test / Command | Observed Result |
 |---|---|---|---|
@@ -42,7 +42,7 @@ Paths are in `composer/Sources/AgentPier/Workspace/`.
 | INV-6 Right account, folder | `WorkspaceController.openChat` | by hand in the app | NOT VERIFIED |
 | INV-7 Resume waits | no change to restore | by hand after restart | NOT VERIFIED |
 
-`swift build` and `swift run AgentPier --self-check`: passed.
+`swift build` and `swift run Gorge --self-check`: passed.
 Claude Code 2.1.358 and codex-cli 0.180.0 each called the tool in a protocol probe; Codex also after a resume.
 
 ## Review

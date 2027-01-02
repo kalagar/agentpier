@@ -16,19 +16,19 @@ risk: medium
 
 Mansour can tell the agent to start something "in a fresh session", "in a new session" or "in a new chat". The agent then opens a new chat tab in the main area, and the work continues there.
 
-- **Today:** the agent cannot open tabs in AgentPier. Mansour opens a new session and explains the task again.
-- **Needed:** AgentPier gives the agent an ability to open a new chat, and the permission to use it.
+- **Today:** the agent cannot open tabs in Gorge. Mansour opens a new session and explains the task again.
+- **Needed:** Gorge gives the agent an ability to open a new chat, and the permission to use it.
 - **When:** this is for the future. It is not part of the current build order.
 
 ## Requirements
 
-- **REQ-01 — New tab:** WHEN Mansour asks the agent to start or continue something in a new chat, AgentPier shall open a new chat tab in the main area.
-- **REQ-02 — Continues there:** WHEN the agent opens a new chat, AgentPier shall start the requested task in that chat, with a first message from the agent that describes it.
+- **REQ-01 — New tab:** WHEN Mansour asks the agent to start or continue something in a new chat, Gorge shall open a new chat tab in the main area.
+- **REQ-02 — Continues there:** WHEN the agent opens a new chat, Gorge shall start the requested task in that chat, with a first message from the agent that describes it.
 - **REQ-03 — Own words:** The agent shall recognize the request from its meaning, without a fixed command.
 - **REQ-04 — Only when asked:** The agent shall not open a new chat that Mansour did not ask for.
-- **REQ-05 — Same place:** AgentPier shall start the new chat with the project folder and account of the chat that opened it.
-- **REQ-06 — Old chat stays:** WHEN the agent opens a new chat, AgentPier shall keep the first chat open and unchanged.
-- **REQ-07 — Failure:** IF the new chat cannot start, THEN AgentPier shall show the reason, and the agent shall learn that it did not start.
+- **REQ-05 — Same place:** Gorge shall start the new chat with the project folder and account of the chat that opened it.
+- **REQ-06 — Old chat stays:** WHEN the agent opens a new chat, Gorge shall keep the first chat open and unchanged.
+- **REQ-07 — Failure:** IF the new chat cannot start, THEN Gorge shall show the reason, and the agent shall learn that it did not start.
 
 ## Invariants & Boundaries
 
@@ -48,7 +48,7 @@ Mansour can tell the agent to start something "in a fresh session", "in a new se
 | REQ-07 | Ask while the new chat cannot start | The reason shows, and the agent does not claim success | By hand in the app |
 | INV-1 | Search the preferences for the text of the first message | No match | By hand |
 | INV-3 | Compare the agent settings files before and after | No change | By hand |
-| INV-7 | Restart AgentPier and reopen the new chat | Nothing is sent until Mansour presses Return | By hand in the app |
+| INV-7 | Restart Gorge and reopen the new chat | Nothing is sent until Mansour presses Return | By hand in the app |
 
 Verify: In a chat, say "start this in a fresh session" and see that a new tab opens and the work continues there.
 

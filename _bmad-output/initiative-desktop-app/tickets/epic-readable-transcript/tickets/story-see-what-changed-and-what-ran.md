@@ -28,22 +28,22 @@ Every edit, command and file read of an agent shows in the chat as a card that M
 
 ## Requirements
 
-- **E05-REQ-12 — Edit card:** WHEN an agent edits a file, AgentPier shall show its path and the number of added and removed lines.
+- **E05-REQ-12 — Edit card:** WHEN an agent edits a file, Gorge shall show its path and the number of added and removed lines.
 - **E05-REQ-13 — Real diff:** The edit card shall show the changed lines with line numbers and some unchanged lines around them.
 - **E05-REQ-14 — Long diffs:** IF a diff has more than 20 lines, THEN the edit card shall show the first 20 and a control for the rest.
 - **E05-REQ-15 — No diff:** IF the agent sends no diff, THEN the edit card shall show the path alone.
 - **E05-REQ-16 — Command card:** Each command shall show its text and one state: running, done, failed or stopped.
 - **E05-REQ-17 — Failed command:** IF a command fails, THEN its card shall show the output without a click.
-- **E05-REQ-18 — Grouped reads:** AgentPier shall combine consecutive file reads and searches in one row that opens on a click.
-- **E05-REQ-19 — Time taken:** WHEN a turn finishes in an open chat, AgentPier shall show how long it took.
-- **E05-REQ-20 — Restored chats:** AgentPier shall show restored messages, edits and commands in the same form as live ones.
+- **E05-REQ-18 — Grouped reads:** Gorge shall combine consecutive file reads and searches in one row that opens on a click.
+- **E05-REQ-19 — Time taken:** WHEN a turn finishes in an open chat, Gorge shall show how long it took.
+- **E05-REQ-20 — Restored chats:** Gorge shall show restored messages, edits and commands in the same form as live ones.
 
 ## Invariants & Boundaries
 
 - Binding invariants: `INV-1` (No stored prompts), `INV-3` (Agent settings are read-only), `INV-5` (Launcher keeps working)
 - Must not change: approval and question cards, and the formatting of answers.
 - Must not change: cards of other tools, such as a web search or a connected tool.
-- Diffs come from the agents. AgentPier does not read the changed files or run Git to make one.
+- Diffs come from the agents. Gorge does not read the changed files or run Git to make one.
 - IF an edit failed or was refused, THEN its card must not look as if the file changed.
 
 ## Verification
@@ -65,7 +65,7 @@ Every edit, command and file read of an agent shows in the chat as a card that M
 | E05-REQ-16, running | Ask each agent to run `sleep 20 && echo ready` | The card shows the command and "Running", then "Done" | By hand in the app |
 | E05-REQ-16, output | Click the finished card | It opens and shows "ready"; a second click closes it | By hand in the app |
 | E05-REQ-16, stopped | Press Stop while `sleep 60` runs, in a Claude and a Codex tab | The card says "Stopped", not "Failed" or "Running" | By hand in the app |
-| E05-REQ-16, crash | Force-quit AgentPier while `sleep 60` runs, then reopen | The card says "Stopped" | By hand in the app |
+| E05-REQ-16, crash | Force-quit Gorge while `sleep 60` runs, then reopen | The card says "Stopped" | By hand in the app |
 | E05-REQ-16, long command | A command of 30 lines | The card shows its start; opening the card shows all of it | By hand in the app |
 | E05-REQ-17 | Ask each agent to run `ls /no-such-folder` | The card says "Failed" and shows the error without a click | By hand in the app |
 | E05-REQ-17, long output | Ask each agent to run `seq 1 500; exit 3` | The card says "Failed" and shows the last 20 lines that the agent sent, with a control for the earlier ones | By hand in the app |
@@ -86,9 +86,9 @@ Every edit, command and file read of an agent shows in the chat as a card that M
 | Both agents | Compare a Claude and a Codex chat after the same request | The same kinds of cards, words and colours | By hand in the app |
 | INV-1 | Have an agent write a made-up word to a file, quit, then search `~/.config/session-composer/` for the word | No match | By hand |
 | INV-3 | Compare checksums of the agents' settings files before and after a session with edits and commands | The files are the same | By hand |
-| INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit AgentPier, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/AgentPier.app/Contents/MacOS/AgentPier --agent claude` | The installer finishes and the launcher window of the new build opens | By hand |
+| INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit Gorge, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/Gorge.app/Contents/MacOS/Gorge --agent claude` | The installer finishes and the launcher window of the new build opens | By hand |
 
-Self-check means `cd composer && swift run AgentPier --self-check`, with these cases added from recorded messages of both agents. The recordings hold made-up text only.
+Self-check means `cd composer && swift run Gorge --self-check`, with these cases added from recorded messages of both agents. The recordings hold made-up text only.
 
 Verify: Ask Claude and Codex to change a file and run its tests. Review both diffs in the chat, restart, and see the same cards.
 

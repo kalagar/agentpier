@@ -9,7 +9,7 @@ baseline_revision: "0fd9c8a"
 
 ## Verification & AC Proof
 
-`swift build` and `swift run AgentPier --self-check` passed. A scratch copy without
+`swift build` and `swift run Gorge --self-check` passed. A scratch copy without
 projects, with a stub `claude`, was captured and compared with Figma frame 07.
 
 | ID | Implementation | Executed test | Observed result |

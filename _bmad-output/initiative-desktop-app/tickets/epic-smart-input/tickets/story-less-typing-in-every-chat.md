@@ -21,16 +21,16 @@ Mansour presses ↑ in an empty message box and gets the last message back, to c
 
 - **↑ and ↓** go through the messages Mansour sent in this conversation, like in a terminal. After the newest one, ↓ gives the empty box back.
 - **Own text is safe:** as soon as Mansour typed or changed something, the arrows only move the cursor.
-- **Restored chats** work too: the messages come from the conversation shown in the tab. AgentPier keeps no list of its own.
+- **Restored chats** work too: the messages come from the conversation shown in the tab. Gorge keeps no list of its own.
 - **Nothing is sent** until Mansour presses Return.
 
 Suggestions from Codex are not part of this story. Codex does not offer them yet; they wait in "Codex suggests a reply".
 
 ## Requirements
 
-- **E04-REQ-04 — Recall:** WHEN Mansour presses ↑ in an empty input, AgentPier shall place their last message of that conversation in the input.
+- **E04-REQ-04 — Recall:** WHEN Mansour presses ↑ in an empty input, Gorge shall place their last message of that conversation in the input.
 - **E04-REQ-05 — Move through messages:** WHILE a recalled message is unchanged, ↑ and ↓ shall move to the message before or after it.
-- **E04-REQ-06 — Back to empty:** WHEN Mansour presses ↓ on the newest recalled message, AgentPier shall empty the input.
+- **E04-REQ-06 — Back to empty:** WHEN Mansour presses ↓ on the newest recalled message, Gorge shall empty the input.
 - **E04-REQ-07 — Own text is safe:** IF the input holds text that Mansour typed or changed, THEN ↑ and ↓ shall only move the cursor.
 
 ## Invariants & Boundaries
@@ -45,7 +45,7 @@ Suggestions from Codex are not part of this story. Codex does not offer them yet
 | Case / ID | Input / Condition | Expected Observable Output | Check Method |
 |---|---|---|---|
 | E04-REQ-04 | In a Claude and in a Codex tab, send three messages, then press ↑ in the empty input | The third message is in the input, with the cursor at its end. Nothing is sent | By hand in the app |
-| E04-REQ-04, restored chat | Reopen AgentPier and press ↑ in a restored Claude and Codex tab | The last message of that conversation, as Mansour typed it | By hand in the app |
+| E04-REQ-04, restored chat | Reopen Gorge and press ↑ in a restored Claude and Codex tab | The last message of that conversation, as Mansour typed it | By hand in the app |
 | E04-REQ-04, own messages only | A saved conversation with commands, tool results, subagents and texts the agent added itself | Only Mansour's messages are recalled. A typed command such as `/cost` is one of them | Self-check |
 | E04-REQ-04, several lines | Recall a message with line breaks, code and an emoji | It is the same, character for character | Self-check |
 | E04-REQ-04, no message yet | Press ↑ in a new tab before the first message | Nothing happens | By hand in the app |
@@ -66,7 +66,7 @@ Suggestions from Codex are not part of this story. Codex does not offer them yet
 | E04-REQ-07, changed and changed back | Recall a message, add a letter, delete it again, then press ↑ | It counts as Mansour's own text, and the cursor moves | Self-check |
 | E04-REQ-07, only spaces | Type a space and press ↑ | The space stays, and nothing is recalled | Self-check |
 | E04-REQ-07, undo | Recall a message and press ⌘Z | The input is as it was before the recall | By hand in the app |
-| E04-REQ-07, unsent text comes back | Close AgentPier with a half-written text, reopen, and press ↑ | The text stays | By hand in the app |
+| E04-REQ-07, unsent text comes back | Close Gorge with a half-written text, reopen, and press ↑ | The text stays | By hand in the app |
 | Other keys | Recall a message and use ⇧↑, ⌥↑ and ⌘↑ | They select or move as in any Mac text field; no other message shows | By hand in the app |
 | Command menu | Type `/` and press ↑ and ↓; then recall a message that begins with `/` | The arrows move in the menu. For the recalled message no menu opens, and ↑ goes further back | By hand in the app |
 | Input method | Choose an accent from the menu that a long press of the letter e opens, using ↑ and ↓ | Nothing is recalled | By hand in the app |
@@ -74,9 +74,9 @@ Suggestions from Codex are not part of this story. Codex does not offer them yet
 | VoiceOver | Press ↑ and ↓ with VoiceOver on | It reads the recalled message | By hand in the app |
 | INV-1 | Recall a message without changing it and quit. Search `preferences.json` in `~/.config/session-composer/` for its text | No match | By hand |
 | INV-7 | Recall a message in a restored tab and wait one minute | No agent starts, and nothing is sent before Return | By hand in the app |
-| INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit AgentPier, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/AgentPier.app/Contents/MacOS/AgentPier --agent codex` | The installer finishes. In the launcher ↑ and ↓ only move the cursor, as before | By hand |
+| INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit Gorge, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/Gorge.app/Contents/MacOS/Gorge --agent codex` | The installer finishes. In the launcher ↑ and ↓ only move the cursor, as before | By hand |
 
-Self-check means `cd composer && swift run AgentPier --self-check`, with these cases added.
+Self-check means `cd composer && swift run Gorge --self-check`, with these cases added.
 
 Verify: In a Claude and a Codex tab, press the up arrow twice, edit the message and send it.
 

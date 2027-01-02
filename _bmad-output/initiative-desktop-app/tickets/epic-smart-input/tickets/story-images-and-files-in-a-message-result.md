@@ -11,11 +11,11 @@ baseline_revision: "c0b62174c61f3aa2628a619963303f4d04b18494"
 
 A message takes pasted images, files from the paperclip and dropped files, in new and running chats of Claude and Codex. `@` lists the files of the project.
 
-"Live" means a scratch copy of the app with its own home folder, connected to the real Claude (Haiku) and Codex. A small library inside the test process sent the keys, clicks and drops, with a private clipboard. Drops used the lookup that macOS uses to find the target, not a real mouse. "Self-check" means `AgentPier --self-check`: passed on the final code.
+"Live" means a scratch copy of the app with its own home folder, connected to the real Claude (Haiku) and Codex. A small library inside the test process sent the keys, clicks and drops, with a private clipboard. Drops used the lookup that macOS uses to find the target, not a real mouse. "Self-check" means `Gorge --self-check`: passed on the final code.
 
 ## Verification & AC Proof
 
-Paths are below `composer/Sources/AgentPier/`.
+Paths are below `composer/Sources/Gorge/`.
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 |---|---|---|---|
@@ -48,7 +48,7 @@ Accepted: 2026-12-27 — Mansour tried the installed version (`ce7279b`), report
 
 ## Found while building
 
-- Codex 0.180.0 did not load a HEIC image; it converted it with shell commands. This differs from the note in the ticket. AgentPier now sends a JPEG copy.
+- Codex 0.180.0 did not load a HEIC image; it converted it with shell commands. This differs from the note in the ticket. Gorge now sends a JPEG copy.
 - Claude answers all messages that were sent during a turn in one following turn. Checked with two images.
 
 ## Rulings
@@ -73,4 +73,4 @@ Medium, two independent reviewers. They found nine problems; all were confirmed 
 - Fixed, medium: the open file list took keys from the terminal panel.
 - Fixed, medium: a choice with the cursor inside a path left the rest of the path.
 - Fixed, low: a message was lost if Claude's process did not start; text typed during a failed start was hidden; a dropped image left a temporary file; names in sent messages were too wide.
-- Changed: the reviewer wanted to keep other dropped files in AgentPier's own folder. They would be deleted at sending, before the agent reads them.
+- Changed: the reviewer wanted to keep other dropped files in Gorge's own folder. They would be deleted at sending, before the agent reads them.

@@ -13,7 +13,7 @@ A Codex message can now name several skills, each chosen at the cursor. Each nam
 
 ## Verification & AC Proof
 
-Paths are under `composer/Sources/AgentPier`. "Self-check" is `cd composer && swift run AgentPier --self-check`, which ends with "Self-check passed.". It uses a simulated Codex. No real turn was sent. The installed Codex is codex-cli 0.180.0. The scratch app was not used by hand.
+Paths are under `composer/Sources/Gorge`. "Self-check" is `cd composer && swift run Gorge --self-check`, which ends with "Self-check passed.". It uses a simulated Codex. No real turn was sent. The installed Codex is codex-cli 0.180.0. The scratch app was not used by hand.
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 |---|---|---|---|
@@ -63,9 +63,9 @@ Paths are under `composer/Sources/AgentPier`. "Self-check" is `cd composer && sw
 
 ## Follow-up: files after an account switch
 
-Mansour asked for this fix, which is outside the story's requirements. A new tab that opened on Copilot and was switched to another account took no pasted or dropped files (composer/Sources/AgentPier/Composer/PromptEditor.swift, `connectFiles`). The self-check failed before the fix and passes after it: drop types are registered, a pasted image is attached, and Copilot takes none again. A real drag by hand: NOT VERIFIED. Review: read by the author only.
+Mansour asked for this fix, which is outside the story's requirements. A new tab that opened on Copilot and was switched to another account took no pasted or dropped files (composer/Sources/Gorge/Composer/PromptEditor.swift, `connectFiles`). The self-check failed before the fix and passes after it: drop types are registered, a pasted image is attached, and Copilot takes none again. A real drag by hand: NOT VERIFIED. Review: read by the author only.
 
 ## Hand check
 
 - 2026-12-30: Mansour ran the seven hand checks (skill click, send with skills and files, Cmd+Z, same name, cut and paste, quit and reopen, switched new tab) on a build of main and reported "All passed". This covers the NOT VERIFIED items above.
-- Correction, 2026-12-30: chosen skills are not saved across a quit, only the text is (`SavedDraft.skills`, composer/Sources/AgentPier/Workspace/SavedState.swift). The quit and reopen check as written expected both skills back, so it proves only that no path is saved. "Keep suggestions current across accounts and projects" handles the relaunch.
+- Correction, 2026-12-30: chosen skills are not saved across a quit, only the text is (`SavedDraft.skills`, composer/Sources/Gorge/Workspace/SavedState.swift). The quit and reopen check as written expected both skills back, so it proves only that no path is saved. "Keep suggestions current across accounts and projects" handles the relaunch.

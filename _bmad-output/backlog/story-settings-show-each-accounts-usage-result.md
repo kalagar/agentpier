@@ -11,11 +11,11 @@ baseline_revision: "0bb9c1a483bd8882be32155967ff05db17b808a4"
 
 Each signed-in account in Settings shows its plan limits as bars below its name. The rest of the page stays as in frame 08d.
 
-"Rendered" means the real Settings view in a window of a throwaway copy of the app, with its own home folder and stub agents in place of `claude` and `codex`, saved as images. macOS did not allow clicks or screenshots of the running app. No real account was used. "Self-check" means `AgentPier --self-check`: passed on the committed code. The images were made before the two review fixes, which do not change the view.
+"Rendered" means the real Settings view in a window of a throwaway copy of the app, with its own home folder and stub agents in place of `claude` and `codex`, saved as images. macOS did not allow clicks or screenshots of the running app. No real account was used. "Self-check" means `Gorge --self-check`: passed on the committed code. The images were made before the two review fixes, which do not change the view.
 
 ## Verification & AC Proof
 
-Paths are below `composer/Sources/AgentPier/` unless they start at the root.
+Paths are below `composer/Sources/Gorge/` unless they start at the root.
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 |---|---|---|---|
@@ -46,7 +46,7 @@ Mansour checked the installed app with the real accounts on 2026-12-28: "it work
 
 ## Known limits
 
-- After a switch to another Codex person outside AgentPier while Settings is open, the old usage stays until Refresh. Codex reports only "ChatGPT", not who is signed in.
+- After a switch to another Codex person outside Gorge while Settings is open, the old usage stays until Refresh. Codex reports only "ChatGPT", not who is signed in.
 
 ## Review
 

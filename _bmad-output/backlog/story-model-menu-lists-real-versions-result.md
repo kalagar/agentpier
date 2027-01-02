@@ -11,11 +11,11 @@ baseline_revision: "d3c98862a97ebd52a3b0e8151a598d597283b4ce"
 
 The model menu shows the versions that Claude Code reports. A picked version is saved by its exact name and used for all new chats of that account.
 
-"Stub run" means the app's own code in a debug copy with its own home folder, two Claude accounts and a stub in place of `claude` that logs how it is started. Key events went to the real menu view in a hidden window. "Self-check" means `AgentPier --self-check`: passed on the final code.
+"Stub run" means the app's own code in a debug copy with its own home folder, two Claude accounts and a stub in place of `claude` that logs how it is started. Key events went to the real menu view in a hidden window. "Self-check" means `Gorge --self-check`: passed on the final code.
 
 ## Verification & AC Proof
 
-Paths are below `composer/Sources/AgentPier/`.
+Paths are below `composer/Sources/Gorge/`.
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 |---|---|---|---|
@@ -31,7 +31,7 @@ Paths are below `composer/Sources/AgentPier/`.
 | REQ-10 | `Providers/ModelCatalog.swift:54` | Self-check; stub run where Opus 5.7 appears | 5.6 stays selected, 5.7 is in the menu |
 | REQ-11 | `Preferences/PreferencesStore.swift:46` | Stub run: an open tab and a saved conversation with 5.5, after 5.6 was picked | Both run `claude-opus-5-5`; the choice for new chats stays 5.6 |
 | REQ-12 | `Preferences/PreferencesStore.swift:111` | Self-check; stub run with a saved `opus` | Saved as `claude-opus-5-6` after the first live list |
-| INV-2 | none | Reading the code | No token, Keychain item or `.claude.json` is opened by AgentPier |
+| INV-2 | none | Reading the code | No token, Keychain item or `.claude.json` is opened by Gorge |
 | INV-3 | none | Checksums before and after: both Claude `settings.json` over all checks, Codex `config.toml` around the model request | Unchanged. Over all checks, Codex's file did change once, while the ChatGPT app and `codex app-server` were running; the cause was not found |
 | INV-5 | `Terminal/TerminalComposer.swift` | `./install.sh --yes --home "$(mktemp -d)"`, `./composer/scripts/build.sh --no-install`, `--cli` with the stub | Exit 0; a model can be chosen. The launcher window from cmux: NOT VERIFIED |
 | INV-6 | `Composer/ComposerModel.swift:290` | Stub log | Each list was read with that account's own folder |
@@ -41,12 +41,12 @@ Accepted: 2026-12-27 — Mansour confirmed that it works. The rows marked NOT VE
 ## Rulings
 
 - Ruling: a start does not change the choice, only a pick does - an old tab may start with an older version - none known.
-- Ruling: `agentpier --cli --model X` counts for that start only - it is an option, not a pick - a script that relied on it being remembered must pass it each time.
+- Ruling: `gorge --cli --model X` counts for that start only - it is an option, not a pick - a script that relied on it being remembered must pass it each time.
 - Ruling: an effort left over from a project is dropped if the version does not have it - otherwise the new chat is blocked - the effort must be chosen again.
 
 ## Known limit
 
-- A conversation started by an older AgentPier with only "opus" still continues with the latest Opus. Its version was not saved in the tab.
+- A conversation started by an older Gorge with only "opus" still continues with the latest Opus. Its version was not saved in the tab.
 
 ## Review
 

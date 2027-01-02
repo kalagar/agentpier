@@ -11,7 +11,7 @@ baseline_revision: "3c08ced03f9783bb08546251e7baa7382a236f57"
 
 ## How it was checked
 
-The app ran from a scratch copy with a separate home folder. A hook in that copy set the window size and sent clicks and keys; screenshots show the result. The hook is not in the repository. No message was sent to an agent. Source paths below are relative to `composer/Sources/AgentPier/`.
+The app ran from a scratch copy with a separate home folder. A hook in that copy set the window size and sent clicks and keys; screenshots show the result. The hook is not in the repository. No message was sent to an agent. Source paths below are relative to `composer/Sources/Gorge/`.
 
 ## Verification & AC Proof
 
@@ -32,7 +32,7 @@ The app ran from a scratch copy with a separate home folder. A hook in that copy
 | E01-REQ-33, long text | `Composer/ComposerView.swift:137` | 40 lines at 900 × 600 | The box stops growing and scrolls; its controls stay visible |
 | E01-REQ-33, notes | `Composer/ComposerView.swift:324` | Codex account | The permission note shows below the box. Account that is not signed in: NOT VERIFIED |
 | E01-REQ-33, key hints | `Composer/ComposerView.swift:413` | Esc in new chats | Only Start and Close are named. Close works; Start: NOT VERIFIED (sends a message) |
-| E01-REQ-34 | `DesignSystem/Components.swift:171` | `swift run AgentPier --self-check`; window at 640 | Controls move to a second line and are complete. A 40-character account name is shortened in the middle only when it is wider than the box |
+| E01-REQ-34 | `DesignSystem/Components.swift:171` | `swift run Gorge --self-check`; window at 640 | Controls move to a second line and are complete. A 40-character account name is shortened in the middle only when it is wider than the box |
 | E01-REQ-34, sizes | `Workspace/WorkspaceView.swift:60` | 1280, 900 and 640 wide; 600 high for the last two | Heading, box and controls are visible |
 | E01-REQ-34, side panel | same | Panel at 900 wide, also after the sidebar was widened to 360 | Nothing is cut; the sidebar gives way |
 | E01-REQ-34, hidden sidebar | same | Sidebar hidden and shown with the toolbar button | ⌘N works while hidden. ⌘, opened Settings after a click on the button; no screenshot confirms that the sidebar was hidden then |

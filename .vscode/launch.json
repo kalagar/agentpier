@@ -4,21 +4,21 @@
             "type": "swift",
             "request": "launch",
             "args": [],
-            "cwd": "${workspaceFolder:agentpier}/composer",
-            "name": "Debug AgentPier (composer)",
-            "target": "AgentPier",
+            "cwd": "${workspaceFolder}/composer",
+            "name": "Debug Gorge (composer)",
+            "target": "Gorge",
             "configuration": "debug",
-            "preLaunchTask": "swift: Build Debug AgentPier (composer)"
+            "preLaunchTask": "swift: Build Debug Gorge (composer)"
         },
         {
             "type": "swift",
             "request": "launch",
             "args": [],
-            "cwd": "${workspaceFolder:agentpier}/composer",
-            "name": "Release AgentPier (composer)",
-            "target": "AgentPier",
+            "cwd": "${workspaceFolder}/composer",
+            "name": "Release Gorge (composer)",
+            "target": "Gorge",
             "configuration": "release",
-            "preLaunchTask": "swift: Build Release AgentPier (composer)"
+            "preLaunchTask": "swift: Build Release Gorge (composer)"
         }
     ]
 }

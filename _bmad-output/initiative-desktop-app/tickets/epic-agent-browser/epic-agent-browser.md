@@ -26,33 +26,33 @@ An agent checks a page in the built-in browser under permission rules that Manso
 
 | ID | Measure | Baseline | Passable | Good | Excellent | How Measured | Owning Stories |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| OKR-1 | Working days in a row with all Claude and Codex work done in AgentPier | Not measured | 5 | 10 | 30 | A daily tally by Mansour, read weekly | S1, S2, S3 |
+| OKR-1 | Working days in a row with all Claude and Codex work done in Gorge | Not measured | 5 | 10 | 30 | A daily tally by Mansour, read weekly | S1, S2, S3 |
 
 ## Invariants
 
-- **INV-2 — Hands off logins:** AgentPier shall not directly read or change tokens, Keychain items or `.claude.json`. Sign-in and sign-out go through each CLI.
+- **INV-2 — Hands off logins:** Gorge shall not directly read or change tokens, Keychain items or `.claude.json`. Sign-in and sign-out go through each CLI.
 - **INV-3 — Agent settings are read-only:** The app shall not write to agent settings files.
 - **INV-5 — Launcher keeps working:** Every epic shall leave the cmux launcher and installer working.
 - **INV-6 — Right account, right folder:** A chat shall run only under the account and folder its tab shows.
 
 ## Requirements
 
-- **E08-REQ-01 (OKR-1) — Open a page:** WHEN the agent of a chat asks to open a web address, AgentPier shall load it in a browser tab of the side panel.
-- **E08-REQ-02 — Read the page:** WHEN the agent asks to read the page, AgentPier shall give it the address, the title, the visible text and the elements that can be clicked or typed in.
-- **E08-REQ-03 — See the page:** WHEN the agent asks for a picture of the page, AgentPier shall give it an image of what the tab shows.
-- **E08-REQ-04 — Any address:** AgentPier shall let the agent open any http or https address.
-- **E08-REQ-05 — Own tab:** AgentPier shall let an agent read and act only in the browser tab that AgentPier opened for its chat.
+- **E08-REQ-01 (OKR-1) — Open a page:** WHEN the agent of a chat asks to open a web address, Gorge shall load it in a browser tab of the side panel.
+- **E08-REQ-02 — Read the page:** WHEN the agent asks to read the page, Gorge shall give it the address, the title, the visible text and the elements that can be clicked or typed in.
+- **E08-REQ-03 — See the page:** WHEN the agent asks for a picture of the page, Gorge shall give it an image of what the tab shows.
+- **E08-REQ-04 — Any address:** Gorge shall let the agent open any http or https address.
+- **E08-REQ-05 — Own tab:** Gorge shall let an agent read and act only in the browser tab that Gorge opened for its chat.
 - **E08-REQ-06 — Visible work:** WHILE an agent uses a browser tab, the user shall be able to see that tab in the side panel.
-- **E08-REQ-07 — Page fails:** IF a page does not load, THEN AgentPier shall give the agent the reason that the tab shows.
-- **E08-REQ-08 — Ask first:** IF the chat's permission choice does not let the tool run without asking, THEN AgentPier shall show a permission card before the browser action.
-- **E08-REQ-09 — Denied:** IF the user denies the card, THEN AgentPier shall leave the page unchanged and tell the agent that the user declined.
-- **E08-REQ-10 (OKR-1) — Click:** WHEN the agent asks to click an element, AgentPier shall click that element in its tab.
-- **E08-REQ-11 — Type:** WHEN the agent asks to type text in a field, AgentPier shall put that text in the field.
-- **E08-REQ-12 — Element gone:** IF the element is no longer on the page, THEN AgentPier shall tell the agent and change nothing.
-- **E08-REQ-13 — Passwords:** AgentPier shall not give the agent the value of a password field.
-- **E08-REQ-14 (OKR-1) — Codex:** WHEN a Codex chat uses the browser, AgentPier shall behave as in E08-REQ-01 to E08-REQ-13.
-- **E08-REQ-15 — Copilot:** WHEN a Copilot chat uses the browser, AgentPier shall behave as in E08-REQ-01 to E08-REQ-13.
-- **E08-REQ-16 — Saved logins:** AgentPier shall give an agent's browser tab the saved logins of the side panel browser.
+- **E08-REQ-07 — Page fails:** IF a page does not load, THEN Gorge shall give the agent the reason that the tab shows.
+- **E08-REQ-08 — Ask first:** IF the chat's permission choice does not let the tool run without asking, THEN Gorge shall show a permission card before the browser action.
+- **E08-REQ-09 — Denied:** IF the user denies the card, THEN Gorge shall leave the page unchanged and tell the agent that the user declined.
+- **E08-REQ-10 (OKR-1) — Click:** WHEN the agent asks to click an element, Gorge shall click that element in its tab.
+- **E08-REQ-11 — Type:** WHEN the agent asks to type text in a field, Gorge shall put that text in the field.
+- **E08-REQ-12 — Element gone:** IF the element is no longer on the page, THEN Gorge shall tell the agent and change nothing.
+- **E08-REQ-13 — Passwords:** Gorge shall not give the agent the value of a password field.
+- **E08-REQ-14 (OKR-1) — Codex:** WHEN a Codex chat uses the browser, Gorge shall behave as in E08-REQ-01 to E08-REQ-13.
+- **E08-REQ-15 — Copilot:** WHEN a Copilot chat uses the browser, Gorge shall behave as in E08-REQ-01 to E08-REQ-13.
+- **E08-REQ-16 — Saved logins:** Gorge shall give an agent's browser tab the saved logins of the side panel browser.
 
 ## Story Coverage Matrix
 

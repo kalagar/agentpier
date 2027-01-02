@@ -20,38 +20,38 @@ Mansour types `/mcp` in a chat and controls the MCP servers of that chat, as in 
 - **Control:** turn a server on or off, connect it again, and sign in to it.
 - **Providers:** Claude and Codex now. Copilot follows with its own epic, so the view must not assume one provider.
 
-Risk is medium because turning a server off changes what the agent can do, and may change a file that AgentPier must leave alone.
+Risk is medium because turning a server off changes what the agent can do, and may change a file that Gorge must leave alone.
 
 ## Requirements
 
-- **REQ-01 — Open:** WHEN Mansour sends `/mcp` in a Claude or Codex chat, AgentPier shall show the side panel with an MCP tab of that chat selected.
+- **REQ-01 — Open:** WHEN Mansour sends `/mcp` in a Claude or Codex chat, Gorge shall show the side panel with an MCP tab of that chat selected.
 - **REQ-02 — In the menu:** The command menu shall list `/mcp` in Claude and Codex chats.
-- **REQ-03 — State:** AgentPier shall show for each server the state that the provider reports.
-- **REQ-04 — Turn off:** WHEN Mansour turns a server off, AgentPier shall make its tools unavailable to the agent of that chat.
-- **REQ-05 — Turn on:** WHEN Mansour turns a server on, AgentPier shall make its tools available to the agent of that chat.
-- **REQ-06 — Connect again:** WHEN Mansour chooses to reconnect a server, AgentPier shall ask the provider to connect to it again.
-- **REQ-07 — Sign in:** WHEN Mansour signs in to a server, AgentPier shall start the sign-in through the provider's CLI.
-- **REQ-08 — Failure:** IF an action on a server fails, THEN AgentPier shall show the reason on that server.
-- **REQ-09 — No servers:** IF the provider reports no server, THEN AgentPier shall say so.
-- **REQ-10 — Not a message:** AgentPier shall not send `/mcp` to the agent as a message.
-- **REQ-11 — Remembered:** WHEN Mansour turns a server on or off, AgentPier shall have the provider's CLI save that choice.
-- **REQ-12 — No direct write:** AgentPier shall not write the choice into `.claude.json` or `config.toml` itself.
-- **REQ-13 — Follows the chat:** WHEN Mansour selects another chat while the MCP tab is open, AgentPier shall show only the side panel tabs of the selected chat (E07-REQ-08).
-- **REQ-14 — In progress:** WHILE a change on a server is running, AgentPier shall disable the switch of that server.
-- **REQ-15 — Switch goes back:** IF turning a server on or off fails, THEN AgentPier shall return its switch to the earlier position.
-- **REQ-16 — No answer:** IF the provider does not answer the request for its servers, THEN AgentPier shall show "Cannot read the MCP servers" with a Try Again button.
-- **REQ-17 — Project's own Codex server:** WHILE a Codex server is defined in the project's own `.codex/config.toml`, AgentPier shall show its switch as unavailable with the reason.
+- **REQ-03 — State:** Gorge shall show for each server the state that the provider reports.
+- **REQ-04 — Turn off:** WHEN Mansour turns a server off, Gorge shall make its tools unavailable to the agent of that chat.
+- **REQ-05 — Turn on:** WHEN Mansour turns a server on, Gorge shall make its tools available to the agent of that chat.
+- **REQ-06 — Connect again:** WHEN Mansour chooses to reconnect a server, Gorge shall ask the provider to connect to it again.
+- **REQ-07 — Sign in:** WHEN Mansour signs in to a server, Gorge shall start the sign-in through the provider's CLI.
+- **REQ-08 — Failure:** IF an action on a server fails, THEN Gorge shall show the reason on that server.
+- **REQ-09 — No servers:** IF the provider reports no server, THEN Gorge shall say so.
+- **REQ-10 — Not a message:** Gorge shall not send `/mcp` to the agent as a message.
+- **REQ-11 — Remembered:** WHEN Mansour turns a server on or off, Gorge shall have the provider's CLI save that choice.
+- **REQ-12 — No direct write:** Gorge shall not write the choice into `.claude.json` or `config.toml` itself.
+- **REQ-13 — Follows the chat:** WHEN Mansour selects another chat while the MCP tab is open, Gorge shall show only the side panel tabs of the selected chat (E07-REQ-08).
+- **REQ-14 — In progress:** WHILE a change on a server is running, Gorge shall disable the switch of that server.
+- **REQ-15 — Switch goes back:** IF turning a server on or off fails, THEN Gorge shall return its switch to the earlier position.
+- **REQ-16 — No answer:** IF the provider does not answer the request for its servers, THEN Gorge shall show "Cannot read the MCP servers" with a Try Again button.
+- **REQ-17 — Project's own Codex server:** WHILE a Codex server is defined in the project's own `.codex/config.toml`, Gorge shall show its switch as unavailable with the reason.
 - **REQ-18 — Before the agent runs:** WHILE a chat has no running agent process, its MCP tab shall list the servers that the provider reports for the account and folder of that chat.
-- **REQ-19 — On, not started:** WHILE Codex reports a server as on but not started, AgentPier shall show the state "On".
+- **REQ-19 — On, not started:** WHILE Codex reports a server as on but not started, Gorge shall show the state "On".
 - **REQ-20 — In the "+" menu:** The "+" menu of the side panel shall list the tab type "MCP Servers" (E07-REQ-01).
 - **REQ-21 — List:** The MCP tab shall list every MCP server of its chat, connected or not.
-- **REQ-22 — Reading is silent:** WHEN AgentPier reads the list, AgentPier shall send no message to an agent.
-- **REQ-23 — Other Codex chats:** WHEN Mansour turns a Codex server on or off, AgentPier shall apply the choice at once to every other open Codex chat of that account that has a running agent process.
-- **REQ-24 — No trace:** WHEN AgentPier reads the list, AgentPier shall add no conversation under Earlier.
-- **REQ-25 — Several MCP tabs:** IF a chat has several MCP tabs, THEN AgentPier shall show the same states in each of them.
+- **REQ-22 — Reading is silent:** WHEN Gorge reads the list, Gorge shall send no message to an agent.
+- **REQ-23 — Other Codex chats:** WHEN Mansour turns a Codex server on or off, Gorge shall apply the choice at once to every other open Codex chat of that account that has a running agent process.
+- **REQ-24 — No trace:** WHEN Gorge reads the list, Gorge shall add no conversation under Earlier.
+- **REQ-25 — Several MCP tabs:** IF a chat has several MCP tabs, THEN Gorge shall show the same states in each of them.
 - **REQ-26 — Last used:** IF a chat has several MCP tabs, THEN `/mcp` shall select the one used last.
 - **REQ-27 — No tab yet:** IF the chat has no MCP tab, THEN `/mcp` shall open one.
-- **REQ-28 — Other Claude chats:** WHEN Mansour turns a Claude server on or off, AgentPier shall apply the choice at once to every other open Claude chat of the same account and project that has a running agent process.
+- **REQ-28 — Other Claude chats:** WHEN Mansour turns a Claude server on or off, Gorge shall apply the choice at once to every other open Claude chat of the same account and project that has a running agent process.
 
 ## Invariants & Boundaries
 
@@ -71,11 +71,11 @@ Risk is medium because turning a server off changes what the agent can do, and m
 | REQ-06 | Stop a local test server, start it again and reconnect | Failed, then connected | By hand, in both providers |
 | REQ-07 | Sign in to a server that needs it | The browser opens, then the server shows as connected | By hand, in both providers |
 | REQ-07, REQ-08 | Cancel a sign-in in the browser | The reason shows on that server, and Sign In is offered again | By hand, in both providers |
-| REQ-07, INV-2 | Read the code for the sign-in | The CLI starts it and keeps the tokens; AgentPier only opens the address | Code read |
+| REQ-07, INV-2 | Read the code for the sign-in | The CLI starts it and keeps the tokens; Gorge only opens the address | Code read |
 | REQ-08 | Reconnect a server whose command does not exist | The reason shows on that server | Self-check with a stub, and by hand |
 | REQ-09 | Open `/mcp` with a test account folder without servers | The tab says that there are none, with the text for Claude or for Codex | By hand in the scratch app, in both providers |
 | REQ-10 | Send `/mcp` and look at the conversation | No new message and no new turn | By hand in the app |
-| REQ-11 | Turn a server off, restart AgentPier and open a new chat in the same project and account | The server is still off | By hand, in both providers |
+| REQ-11 | Turn a server off, restart Gorge and open a new chat in the same project and account | The server is still off | By hand, in both providers |
 | REQ-11, reach | Turn a server off in one project, then open a new chat of the same account in another project | Claude: still on. Codex: off | By hand, in both providers |
 | REQ-23 | With two open Codex chats of one account, turn a server off in one, then on again | The other shows Off and cannot use its tools, then can again; its other servers stay connected | By hand in the app |
 | REQ-28 | With two open Claude chats of one account and project, turn a server off in one, then on again | The other shows Off and cannot use its tools, then can again; its other servers stay connected | By hand in the app |
@@ -111,12 +111,12 @@ Verify: In a Claude and a Codex chat, turn one server off with `/mcp`, see that 
 ## Notes
 
 - Source: Mansour, 2026-12-27: control MCP as with `/mcp` in Claude, also in Codex, and keep Copilot in mind for later.
-- Decision: 2026-12-27 — Turning a server on or off is remembered. The CLI saves it when AgentPier asks; AgentPier never writes the file itself. Stated by Mansour; the rule is in the initiative's Notes.
+- Decision: 2026-12-27 — Turning a server on or off is remembered. The CLI saves it when Gorge asks; Gorge never writes the file itself. Stated by Mansour; the rule is in the initiative's Notes.
 - Decision: 2026-12-27 — The list is one tab type of the right side panel, opened and closed like the others. This follows the decision in the initiative's Notes and replaces the fixed third tab. So this story waits for "Terminals move into side panel tabs" (7.1). The backlog cannot name a prerequisite in an epic, so this line does.
 - Decision: 2026-12-27 — The look is Figma frame 04m: the list approved in 04b, in the new tab row. Approved by Mansour.
 - Decision: 2026-12-27 — "Control" means see, turn on or off, reconnect and sign in. Adding and removing servers stays in the CLIs. Confirmed by Mansour.
 - Decision: 2026-12-27 — In Codex the saved choice counts for the whole account, so for every project. In Claude it counts for the project. Accepted by Mansour.
-- Decision: 2026-12-27 — Codex refuses to switch a server that is defined in the project's own `.codex/config.toml`. Its switch shows as unavailable, with the reason. AgentPier does not have that file changed. Stated by Mansour.
+- Decision: 2026-12-27 — Codex refuses to switch a server that is defined in the project's own `.codex/config.toml`. Its switch shows as unavailable, with the reason. Gorge does not have that file changed. Stated by Mansour.
 - Decision: 2026-12-27 — The MCP tab always shows the list of servers, connected and not connected, also in new and reopened chats before a message. Stated by Mansour. It replaces the decision that the list waits for the first message.
 - Decision: 2026-12-27 — Reading the list may start the MCP servers for a moment, because the provider has to connect to them. It does not resume the conversation, so INV-7 holds. Approved by Mansour.
 - Decision: 2026-12-27 — The switch is disabled during a change and goes back if the change fails. Several MCP tabs show the same states, and `/mcp` selects the one used last. Approved by Mansour with this ticket.
@@ -124,7 +124,7 @@ Verify: In a Claude and a Codex chat, turn one server off with `/mcp`, see that 
 - For the builder: in the trial, both CLIs gave the list before any message. A short-lived connection for the account and folder is enough, as the command menu already uses for Claude; resuming the conversation is not needed. Close it when the list is read and no sign-in or other action is running, and keep it out of the saved conversations.
 - Decision: 2026-12-27 — A Codex server that is on but starts only when first used shows "On". Stated by Mansour.
 - Tried 2026-12-27 with Claude Code 2.1.358 and codex-cli 0.180.0, in temporary account folders with a small local test server, without a login or a message to a model:
-  - Claude: `mcp_status`, `mcp_toggle` and `mcp_reconnect` work as control requests on the connection AgentPier uses. Status gives the state, the tools and the reason of a failure.
+  - Claude: `mcp_status`, `mcp_toggle` and `mcp_reconnect` work as control requests on the connection Gorge uses. Status gives the state, the tools and the reason of a failure.
   - Claude: the switch works at once. Claude saves it for that project, and it was still off after a restart.
   - Claude: another running chat of the same project keeps its old state. After the same `mcp_toggle` request in that chat too, it follows, and its other server stays connected. Tried without a turn running.
   - Codex: `mcpServerStatus/list` with the chat's thread id gives the state, the tools and the reason of a failure.

@@ -14,17 +14,17 @@ risk: low
 
 ## Description
 
-One accidental Command-Q no longer quits AgentPier. The first press shows a warning, and a second press quits, similar to the quit warning in Google Chrome.
+One accidental Command-Q no longer quits Gorge. The first press shows a warning, and a second press quits, similar to the quit warning in Google Chrome.
 
-- **Today:** AgentPier asks only when something would be lost: an agent is working, a card is open, or the tabs could not be saved. Otherwise Command-Q quits at once.
+- **Today:** Gorge asks only when something would be lost: an agent is working, a card is open, or the tabs could not be saved. Otherwise Command-Q quits at once.
 - **When:** this is for the future. It is not part of the current build order.
 
 ## Requirements
 
-- **REQ-01 — Warn first:** WHEN Mansour presses Command-Q once in the workspace, AgentPier shall show a warning that a second Command-Q quits.
-- **REQ-02 — Stay open:** IF no second Command-Q follows while the warning shows, THEN AgentPier shall stay open.
-- **REQ-03 — Press again:** WHEN Mansour presses Command-Q again while the warning shows, AgentPier shall start quitting.
-- **REQ-04 — Held key:** IF Mansour holds Command-Q down, THEN AgentPier shall count it as one press.
+- **REQ-01 — Warn first:** WHEN Mansour presses Command-Q once in the workspace, Gorge shall show a warning that a second Command-Q quits.
+- **REQ-02 — Stay open:** IF no second Command-Q follows while the warning shows, THEN Gorge shall stay open.
+- **REQ-03 — Press again:** WHEN Mansour presses Command-Q again while the warning shows, Gorge shall start quitting.
+- **REQ-04 — Held key:** IF Mansour holds Command-Q down, THEN Gorge shall count it as one press.
 
 ## Invariants & Boundaries
 
@@ -35,14 +35,14 @@ One accidental Command-Q no longer quits AgentPier. The first press shows a warn
 
 | Case / ID | Input / Condition | Expected Observable Output | Check Method |
 |---|---|---|---|
-| REQ-01, REQ-02 | With no agent working, press Command-Q once and wait | The warning shows, and AgentPier stays open | By hand in the app |
-| REQ-03 | With no agent working, press Command-Q twice | AgentPier quits | By hand in the app |
-| REQ-04 | Hold Command-Q for five seconds | AgentPier stays open | By hand in the app |
+| REQ-01, REQ-02 | With no agent working, press Command-Q once and wait | The warning shows, and Gorge stays open | By hand in the app |
+| REQ-03 | With no agent working, press Command-Q twice | Gorge quits | By hand in the app |
+| REQ-04 | Hold Command-Q for five seconds | Gorge stays open | By hand in the app |
 | INV-4 | Quit with two presses, then reopen | The same tabs are back | By hand in the app |
 | INV-5 | Open the launcher and press Command-Q once | The launcher closes as before | By hand in the app |
-| Unchanged | Close the window with no agent working | AgentPier quits as before | By hand in the app |
+| Unchanged | Close the window with no agent working | Gorge quits as before | By hand in the app |
 
-Verify: Press Command-Q once and see that AgentPier stays open, then press it twice and see that it quits.
+Verify: Press Command-Q once and see that Gorge stays open, then press it twice and see that it quits.
 
 ## References
 
@@ -55,4 +55,4 @@ Verify: Press Command-Q once and see that AgentPier stays open, then press it tw
 - Assumption: This covers the workspace only. The launcher closes on one Command-Q, as today.
 - Decision: 2026-12-31 — The warning is a short message that disappears after 2 seconds. Stated by Mansour.
 - Decision: 2026-12-31 — With work that would be lost, today's question still follows the second Command-Q. Stated by Mansour.
-- Decision: 2026-12-31 — "Quit AgentPier" chosen with the mouse quits without the warning. Stated by Mansour.
+- Decision: 2026-12-31 — "Quit Gorge" chosen with the mouse quits without the warning. Stated by Mansour.

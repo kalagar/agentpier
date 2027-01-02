@@ -1,4 +1,4 @@
-# AgentPier → desktop-class app: research brief
+# Gorge → desktop-class app: research brief
 
 2026-12-26. Checked against Claude Code 2.1.358, codex-cli 0.180.0, macOS 27.3, Swift 6.4.
 
@@ -40,7 +40,7 @@ against your plan.
 ```
 ┌──────────────┬───────────────────────────────────┬──────────────┐
 │ PROJECTS     │ [fix login •] [refactor] [zsh] +  │ Changes      │
-│ ▾ agentpier  ├───────────────────────────────────┤ Terminal     │
+│ ▾ gorge  ├───────────────────────────────────┤ Terminal     │
 │    open tabs │ transcript                        │ Files        │
 │    history   │   tool cards · diffs · approvals  │              │
 │ ▸ subtrack   ├───────────────────────────────────┤              │
@@ -91,7 +91,7 @@ Worth 30 minutes before building:
 | [omux](https://github.com/onurozcan/omux) | MIT, SwiftTerm, many Claude/Codex sessions, terminal-based |
 | [RxCode](https://github.com/rxtech-lab/rxcode) | SwiftUI, Claude + Codex + ACP, macOS 26 |
 
-Claude and Codex also ship their own desktop apps. AgentPier's edge: **both agents, several
+Claude and Codex also ship their own desktop apps. Gorge's edge: **both agents, several
 accounts, one native window, your workflow.** Read license terms before copying code.
 
 ## Decisions for you

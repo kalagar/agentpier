@@ -4,7 +4,7 @@
 id = 1
 slug = "epic-runs-in-any-terminal"
 title = "Runs in any terminal"
-description = "One command installs AgentPier on macOS, Linux and Windows, and a Claude chat with approvals works there in the Stitch look."
+description = "One command installs Gorge on macOS, Linux and Windows, and a Claude chat with approvals works there in the Stitch look."
 covers = ["CAP-1"]
 okrs = ["OKR-1", "OKR-2"]
 
@@ -48,7 +48,7 @@ after = [{ epic = 2, needs = "the skills and commands of both agents" }]
 id = 6
 slug = "epic-settings-and-usage"
 title = "Settings and usage"
-description = "Settings show each account, its usage and its sign-in state, and change how AgentPier looks and behaves."
+description = "Settings show each account, its usage and its sign-in state, and change how Gorge looks and behaves."
 covers = ["CAP-6"]
 okrs = ["OKR-1"]
 after = [{ epic = 2, needs = "the accounts" }]

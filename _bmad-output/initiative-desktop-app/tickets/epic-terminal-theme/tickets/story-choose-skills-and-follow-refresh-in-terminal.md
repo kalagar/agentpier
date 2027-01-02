@@ -6,7 +6,7 @@ parent: epic-terminal-theme
 covers: ["E10-REQ-22","E10-REQ-23","E10-REQ-24"]
 okrs: ["OKR-1", "OKR-2"]
 invariants: ["INV-1","INV-2","INV-3","INV-4","INV-5","INV-6","INV-7"]
-context: ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/AgentPier/DesignSystem/Theme.swift","composer/Sources/AgentPier/Workspace/Suggestions.swift","composer/Sources/AgentPier/Workspace/SelfCheck/SelfCheckSkills.swift","composer/Sources/AgentPier/Workspace/ChatView.swift","composer/Sources/AgentPier/Composer/ComposerView.swift"]
+context: ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/Gorge/DesignSystem/Theme.swift","composer/Sources/Gorge/Workspace/Suggestions.swift","composer/Sources/Gorge/Workspace/SelfCheck/SelfCheckSkills.swift","composer/Sources/Gorge/Workspace/ChatView.swift","composer/Sources/Gorge/Composer/ComposerView.swift"]
 after: [5]
 hitl: false
 risk: "medium"
@@ -19,7 +19,7 @@ refined: true
 
 Find the right skill for the current folder and tell when the list is still loading or out of date.
 
-[Skills List](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-7490) · [Skills List Refreshing](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-7728)
+[Skills List](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-7490) · [Skills List Refreshing](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-7728)
 
 ## Requirements
 

@@ -28,17 +28,17 @@ Answers from Claude and Codex appear in the chat as formatted text, so Mansour r
 
 ## Requirements
 
-- **E05-REQ-01 (OKR-1) — Text structure:** AgentPier shall show headings, paragraphs, quotes, bold, italic, links and inline code as formatted text.
-- **E05-REQ-02 — Lists:** AgentPier shall show bulleted, numbered and nested lists.
-- **E05-REQ-03 — Checked steps:** AgentPier shall show a task list with a mark for each done and open step.
-- **E05-REQ-04 — Tables:** AgentPier shall show a Markdown table with aligned columns and a header row.
-- **E05-REQ-05 — Wide content:** IF a table or code line is wider than the chat, THEN AgentPier shall let that block scroll sideways.
-- **E05-REQ-06 — Code blocks:** AgentPier shall show a code block with its language name, a Copy button and coloured syntax.
-- **E05-REQ-07 — Copy code:** WHEN Mansour clicks Copy, AgentPier shall put the full code of that block on the clipboard.
-- **E05-REQ-08 — While it is written:** WHILE an answer is being written, AgentPier shall show the part received so far as formatted text.
-- **E05-REQ-09 — Links:** WHEN Mansour clicks a web link, AgentPier shall open it in the default browser.
-- **E05-REQ-10 — No remote images:** AgentPier shall not load images that an answer links to.
-- **E05-REQ-11 — Unknown Markdown:** IF part of an answer cannot be formatted, THEN AgentPier shall show that part as plain text.
+- **E05-REQ-01 (OKR-1) — Text structure:** Gorge shall show headings, paragraphs, quotes, bold, italic, links and inline code as formatted text.
+- **E05-REQ-02 — Lists:** Gorge shall show bulleted, numbered and nested lists.
+- **E05-REQ-03 — Checked steps:** Gorge shall show a task list with a mark for each done and open step.
+- **E05-REQ-04 — Tables:** Gorge shall show a Markdown table with aligned columns and a header row.
+- **E05-REQ-05 — Wide content:** IF a table or code line is wider than the chat, THEN Gorge shall let that block scroll sideways.
+- **E05-REQ-06 — Code blocks:** Gorge shall show a code block with its language name, a Copy button and coloured syntax.
+- **E05-REQ-07 — Copy code:** WHEN Mansour clicks Copy, Gorge shall put the full code of that block on the clipboard.
+- **E05-REQ-08 — While it is written:** WHILE an answer is being written, Gorge shall show the part received so far as formatted text.
+- **E05-REQ-09 — Links:** WHEN Mansour clicks a web link, Gorge shall open it in the default browser.
+- **E05-REQ-10 — No remote images:** Gorge shall not load images that an answer links to.
+- **E05-REQ-11 — Unknown Markdown:** IF part of an answer cannot be formatted, THEN Gorge shall show that part as plain text.
 
 ## Invariants & Boundaries
 
@@ -60,7 +60,7 @@ Answers from Claude and Codex appear in the chat as formatted text, so Mansour r
 | E05-REQ-04 | A table row with fewer cells than the header | The table shows, and the missing cells are empty | Self-check |
 | E05-REQ-05 | A table with 12 columns and a code line of 300 characters, in a narrow window | Each block scrolls sideways by itself; the chat does not, and code lines do not wrap | By hand in the app |
 | E05-REQ-06 | A TypeScript code block | The bar shows "TypeScript" and Copy; keywords, strings, numbers and function names have their own colours, as in Figma | By hand in the app |
-| E05-REQ-06 | A code block without a language, and one in a language AgentPier does not colour | Both show the code in one colour with Copy; the first has no language name, the second shows the name as written | Self-check; look by hand |
+| E05-REQ-06 | A code block without a language, and one in a language Gorge does not colour | Both show the code in one colour with Copy; the first has no language name, the second shows the name as written | Self-check; look by hand |
 | E05-REQ-06 | A code block of 10,000 characters | All of it shows; nothing is cut | By hand in the app |
 | E05-REQ-07 | Click Copy on that long block, then paste into a text editor | The pasted text equals the code: indentation kept, no language name, no fence | By hand in the app |
 | E05-REQ-07 | Two code blocks in one answer; click Copy on the second | Only the second block is on the clipboard | By hand in the app |
@@ -74,9 +74,9 @@ Answers from Claude and Codex appear in the chat as formatted text, so Mansour r
 | Both agents | Ask Claude and Codex for the same table, list and code block | Both look the same | By hand in the app |
 | Light and dark | Look at one answer with every kind of block in both appearances | All text and code colours are readable in both | By hand in the app |
 | INV-1 | Send a message with a made-up word, get an answer that repeats it, copy its code, quit, then run `grep -r <word> ~/.config/session-composer/` | No match | By hand |
-| INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit AgentPier, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/AgentPier.app/Contents/MacOS/AgentPier --agent claude` | The installer finishes and the launcher window of the new build opens | By hand |
+| INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit Gorge, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/Gorge.app/Contents/MacOS/Gorge --agent claude` | The installer finishes and the launcher window of the new build opens | By hand |
 
-Self-check means `cd composer && swift run AgentPier --self-check`, with these cases added.
+Self-check means `cd composer && swift run Gorge --self-check`, with these cases added.
 
 Verify: Ask Claude and Codex for a comparison with a table, a nested list and a code block. Read it while it is written, then copy the code.
 

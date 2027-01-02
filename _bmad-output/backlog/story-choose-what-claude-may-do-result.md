@@ -11,11 +11,11 @@ baseline_revision: "cb09bcff9f3fed15cdb97cbe5faf91709270e921"
 
 A Claude chat shows its permission mode below the message box. A click opens the menu with the five modes, in a new chat and in a running one.
 
-"App run" means the app's own code in a debug copy with its own home folder and project, connected to the real Claude Code 2.1.358 with Haiku. The first account's settings named Plan, the second account had no settings. "Self-check" means `AgentPier --self-check`: passed on the final code.
+"App run" means the app's own code in a debug copy with its own home folder and project, connected to the real Claude Code 2.1.358 with Haiku. The first account's settings named Plan, the second account had no settings. "Self-check" means `Gorge --self-check`: passed on the final code.
 
 ## Verification & AC Proof
 
-Paths are below `composer/Sources/AgentPier/`.
+Paths are below `composer/Sources/Gorge/`.
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 |---|---|---|---|
@@ -42,7 +42,7 @@ Codex keeps its note and has no menu yet. NOT VERIFIED in the app: the number ke
 
 ## Rulings
 
-- Ruling: AgentPier always tells Claude which mode to use, so that the shown mode is the one that runs - a mode in a project's own Claude settings no longer counts for chats in AgentPier.
+- Ruling: Gorge always tells Claude which mode to use, so that the shown mode is the one that runs - a mode in a project's own Claude settings no longer counts for chats in Gorge.
 - Ruling: every Claude chat starts with `--allow-dangerously-skip-permissions` - without it, Claude refuses a later change to Bypass permissions - the option turns nothing on by itself.
 - Ruling: the menu stays open when a card arrives - otherwise a Return meant for the menu could allow the card.
 

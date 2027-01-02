@@ -15,11 +15,11 @@ How it was checked:
 
 - "App run": the app's own code in a debug copy with its own home folder, connected to the real Codex 0.180.0 and its real sandbox. The answers of the model came from a local stand-in that ran given commands, because Mansour's Codex account had reached its usage limit.
 - "Real Codex": scripts that sent real messages to Codex 0.180.0 with Mansour's account, in conversations that are not saved, before the limit was reached.
-- "Self-check": `AgentPier --self-check`, with a stub for Codex. It passed on the final code.
+- "Self-check": `Gorge --self-check`, with a stub for Codex. It passed on the final code.
 
 ## Verification & AC Proof
 
-Paths are below `composer/Sources/AgentPier/`.
+Paths are below `composer/Sources/Gorge/`.
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 |---|---|---|---|
@@ -59,7 +59,7 @@ NOT VERIFIED:
 ## Rulings
 
 - Ruling: a message with a newly picked level waits until the running answer ends - a message that joins a running answer gets the old level; in a test, a Read only message wrote a file that way.
-- Ruling: AgentPier asks Codex for the account's level with a conversation that is not saved - only Codex knows the result of its settings and the folder.
+- Ruling: Gorge asks Codex for the account's level with a conversation that is not saved - only Codex knows the result of its settings and the folder.
 - Ruling: a continued conversation is always given the account's level by name - without it, Codex goes on with the last one, even Full access.
 - Ruling: if Codex starts with another level than the chosen one, nothing is sent and the reported level shows - the next message goes with the level that shows.
 

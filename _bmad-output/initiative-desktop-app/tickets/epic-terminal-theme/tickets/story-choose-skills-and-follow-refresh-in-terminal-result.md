@@ -13,7 +13,7 @@ In Terminal the suggestions menu shows the skills list from Figma, with loading,
 
 ## Verification & AC Proof
 
-`B` = `cd composer && swift build` (passed). `S` = `swift run AgentPier --self-check` (passed). `T` = the skills keyboard check run once with Terminal on (passed, temporary change). `R` = temporary offscreen renders of the menu with stub Codex skills.
+`B` = `cd composer && swift build` (passed). `S` = `swift run Gorge --self-check` (passed). `T` = the skills keyboard check run once with Terminal on (passed, temporary change). `R` = temporary offscreen renders of the menu with stub Codex skills.
 
 | ID | Implementation | Command | Observed |
 |----|----------------|---------|----------|

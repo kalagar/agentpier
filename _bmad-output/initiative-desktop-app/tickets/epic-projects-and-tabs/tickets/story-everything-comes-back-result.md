@@ -19,7 +19,7 @@ All projects, tabs and unsent text come back after a quit, a closed window or a 
 
 ## Verification & AC Proof
 
-Paths are under `composer/Sources/AgentPier/`.
+Paths are under `composer/Sources/Gorge/`.
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 |---|---|---|---|

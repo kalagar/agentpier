@@ -74,7 +74,7 @@ context:
 
 ## Code Map
 
-All under `composer/Sources/AgentPier/` unless noted.
+All under `composer/Sources/Gorge/` unless noted.
 
 - `Workspace/ClaudeChat.swift:4` `ChatItem` -- today holds `toolName`, `input`, `output`, `failed`. `appendAssistant` and `applyToolResults` are shared by live and saved, but take only the message body.
 - `Workspace/ClaudeChat.swift` `handle`, `case "result"` -- carries `duration_ms`; tools without a result are never closed here or in `finish`, so a stopped one stays "running".
@@ -109,9 +109,9 @@ Shapes, checked on 2026-12-27 (Claude Code 2.1.358, codex-cli 0.180.0):
 **Acceptance Criteria:**
 - E05-REQ-13: WHERE a diff line is wider than the card, the edit card shall wrap it inside the card.
 - E05-REQ-14: WHEN a diff of 5,000 lines is open, typing in the message box shall stay as fast as in an idle chat.
-- E05-REQ-16: WHEN Mansour clicks a finished command card, AgentPier shall open or close its full command and output.
-- E05-REQ-18: WHEN Mansour clicks a grouped row, AgentPier shall list each file and pattern, and close the list on the next click.
-- E05-REQ-20: WHEN a chat saved before this change is opened, AgentPier shall show its edits, commands and reads as cards.
+- E05-REQ-16: WHEN Mansour clicks a finished command card, Gorge shall open or close its full command and output.
+- E05-REQ-18: WHEN Mansour clicks a grouped row, Gorge shall list each file and pattern, and close the list on the next click.
+- E05-REQ-20: WHEN a chat saved before this change is opened, Gorge shall show its edits, commands and reads as cards.
 - INV-1: WHEN an agent has written a made-up word to a file, a search of `~/.config/session-composer/` shall not find it.
 - OKR-1: Mansour's daily tally; not measurable in this build.
 
@@ -122,7 +122,7 @@ Shapes, checked on 2026-12-27 (Claude Code 2.1.358, codex-cli 0.180.0):
 - An edit that still runs, or was stopped, shows "Running" or "Stopped" in place of its counts.
 - A stopped read has its own card, like a failed one.
 - Accepted: 2026-12-27 — Mansour tried recorded Claude and Codex chats in the scratch app, said "it works" and asked to ship it. That was before the four review fixes. NOT VERIFIED: live chats with either agent (Running, Stop, "Finished in"), a force-quit, typing in the real message box with a long diff open, Codex's refused edit and stopped command, the search for a made-up word after a live chat (INV-1), and the checksums of the agents' settings (INV-3).
-- Observed on 2026-12-27, after the four review fixes and with `main` merged in (the code of `0d7cf9b`): `swift build` complete, `AgentPier --self-check` passed with exit 0, `./install.sh --yes --home <temporary folder>` exit 0, `./composer/scripts/build.sh --no-install` exit 0, and the bundle with `--agent claude` opened a window of 880 by 680 points. A start from cmux: NOT VERIFIED.
+- Observed on 2026-12-27, after the four review fixes and with `main` merged in (the code of `0d7cf9b`): `swift build` complete, `Gorge --self-check` passed with exit 0, `./install.sh --yes --home <temporary folder>` exit 0, `./composer/scripts/build.sh --no-install` exit 0, and the bundle with `--agent claude` opened a window of 880 by 680 points. A start from cmux: NOT VERIFIED.
 
 ## Plan Change Log
 
@@ -151,7 +151,7 @@ Pass 1, 2026-12-27, lens `quick`: high 0, medium 3, low 3, false 0, maybe-false 
 
 **Commands:**
 - `cd composer && swift build` -- expected: no errors, no new warnings
-- `cd composer && swift run AgentPier --self-check` -- expected: "Self-check passed."
+- `cd composer && swift run Gorge --self-check` -- expected: "Self-check passed."
 - `./install.sh --yes --home "$(mktemp -d)"` and `./composer/scripts/build.sh --no-install` -- expected: exit 0; the bundle with `--agent claude` opens the launcher
 
 **Manual checks:**

@@ -16,25 +16,25 @@ risk: high
 
 Mansour can see two chats side by side, each with its own account and model. He can ask one agent to write a prompt, send it to the other chat and get the reply back.
 
-- **Today:** AgentPier shows one chat at a time in the main area. Mansour carries prompts and replies between chats by hand.
+- **Today:** Gorge shows one chat at a time in the main area. Mansour carries prompts and replies between chats by hand.
 - **Needed:** a side by side view of two chats, and a way for one agent to send a prompt to the other and receive the reply.
 
 ## Requirements
 
-- **REQ-01 — Side by side:** WHEN Mansour opens a second chat beside the first, AgentPier shall show both chats as two panes of the same window.
-- **REQ-02 — Own model:** AgentPier shall let Mansour choose the model of each of the two chats separately.
-- **REQ-03 — Find the other:** WHILE two chats are side by side, AgentPier shall give each agent the chat ID of the other.
-- **REQ-04 — Send a prompt:** WHEN Mansour asks an agent to send a prompt to the other chat, AgentPier shall show that prompt in the other chat.
-- **REQ-05 — Waits:** WHEN a prompt from the other agent arrives, AgentPier shall wait for Mansour before the receiving agent acts on it.
-- **REQ-10 — Reply returns:** WHEN the receiving agent finishes its reply, AgentPier shall return that reply to the chat that asked, where the agent continues by itself.
-- **REQ-06 — Both ways:** AgentPier shall offer sending and replying to the left agent and to the right agent alike.
-- **REQ-07 — Visible sender:** AgentPier shall show each prompt or reply from the other agent as coming from that agent, not from Mansour.
-- **REQ-08 — Failure:** IF a prompt or reply cannot be delivered, THEN AgentPier shall tell the asking agent the reason.
+- **REQ-01 — Side by side:** WHEN Mansour opens a second chat beside the first, Gorge shall show both chats as two panes of the same window.
+- **REQ-02 — Own model:** Gorge shall let Mansour choose the model of each of the two chats separately.
+- **REQ-03 — Find the other:** WHILE two chats are side by side, Gorge shall give each agent the chat ID of the other.
+- **REQ-04 — Send a prompt:** WHEN Mansour asks an agent to send a prompt to the other chat, Gorge shall show that prompt in the other chat.
+- **REQ-05 — Waits:** WHEN a prompt from the other agent arrives, Gorge shall wait for Mansour before the receiving agent acts on it.
+- **REQ-10 — Reply returns:** WHEN the receiving agent finishes its reply, Gorge shall return that reply to the chat that asked, where the agent continues by itself.
+- **REQ-06 — Both ways:** Gorge shall offer sending and replying to the left agent and to the right agent alike.
+- **REQ-07 — Visible sender:** Gorge shall show each prompt or reply from the other agent as coming from that agent, not from Mansour.
+- **REQ-08 — Failure:** IF a prompt or reply cannot be delivered, THEN Gorge shall tell the asking agent the reason.
 
-- **REQ-09 — All agents:** AgentPier shall offer sending and replying between Claude, Codex and Copilot chats in any pairing.
-- **REQ-11 — One grouped tab:** WHILE two chats are side by side, AgentPier shall show their tabs as one tab with two halves, shaded from the left account's colour to the right's. Each half keeps its icon, title, state and close button; the group has no close button of its own.
-- **REQ-12 — Split button:** AgentPier shall offer on each chat a button that opens beside it a new chat (any account), an open chat, or the side panel's terminal or browser.
-- **REQ-13 — Switch away:** WHEN Mansour selects another tab, AgentPier shall keep the pair, and selecting either half shows both again.
+- **REQ-09 — All agents:** Gorge shall offer sending and replying between Claude, Codex and Copilot chats in any pairing.
+- **REQ-11 — One grouped tab:** WHILE two chats are side by side, Gorge shall show their tabs as one tab with two halves, shaded from the left account's colour to the right's. Each half keeps its icon, title, state and close button; the group has no close button of its own.
+- **REQ-12 — Split button:** Gorge shall offer on each chat a button that opens beside it a new chat (any account), an open chat, or the side panel's terminal or browser.
+- **REQ-13 — Switch away:** WHEN Mansour selects another tab, Gorge shall keep the pair, and selecting either half shows both again.
 
 ## Invariants & Boundaries
 
@@ -56,7 +56,7 @@ Mansour can see two chats side by side, each with its own account and model. He 
 | INV-1 | Search the preferences for the prompt and reply text | No match | By hand |
 | INV-3 | Compare the agent settings files before and after | No change | By hand |
 | INV-6 | Use two accounts, one per side | Each chat keeps its account and folder | By hand in the app |
-| INV-7 | Restart AgentPier with both chats | Nothing is sent until Mansour presses Return | By hand in the app |
+| INV-7 | Restart Gorge with both chats | Nothing is sent until Mansour presses Return | By hand in the app |
 
 Verify: Put two chats side by side, have one agent send the other a prompt and use the reply.
 
@@ -75,4 +75,4 @@ Verify: Put two chats side by side, have one agent send the other a prompt and u
 - Design: Figma frames 14 (105:4754), 14b (105:5256) and 14c (106:5171). Approved by Mansour, 2026-12-31.
 - Decision: 2026-12-31 — One agent sends a prompt and gets the reply. The agents do not read each other's chats. Stated by Mansour, by voice.
 - Decision: 2026-12-31 — The reply makes the asking agent continue by itself. Stated by Mansour.
-- Unknown: whether Claude, Codex and Copilot can each take a tool from AgentPier at launch, without writing agent settings. Check this first.
+- Unknown: whether Claude, Codex and Copilot can each take a tool from Gorge at launch, without writing agent settings. Check this first.

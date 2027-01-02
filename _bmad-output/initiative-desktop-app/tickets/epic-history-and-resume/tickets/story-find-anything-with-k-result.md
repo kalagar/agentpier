@@ -11,9 +11,9 @@ baseline_revision: "4df298d057c06e286e0e00b8a139c688ddd81a33"
 
 ## How it was checked
 
-"Self-check" is `cd composer && swift run AgentPier --self-check`; the cases are in `checkSearch` in `Workspace/SelfCheck.swift:1640`. "Live" is a scratch copy of the app with its own home folder, 1,806 made-up conversations, two Claude accounts that work and a Codex stub that fails. A driver in that copy, which is not in the repository, posted keys and clicks and took screenshots.
+"Self-check" is `cd composer && swift run Gorge --self-check`; the cases are in `checkSearch` in `Workspace/SelfCheck.swift:1640`. "Live" is a scratch copy of the app with its own home folder, 1,806 made-up conversations, two Claude accounts that work and a Codex stub that fails. A driver in that copy, which is not in the repository, posted keys and clicks and took screenshots.
 
-The live run was repeated after the review fixes. The scratch app often lost its place as the active app because the Mac was in use, and checks that need the keyboard window then fail. No single run after the last edit had every check pass while active. Each check passed while active in at least one run. The check "opens from the side panel's terminal" passed while active only before the last edit, which did not touch its code. Source paths are relative to `composer/Sources/AgentPier/`.
+The live run was repeated after the review fixes. The scratch app often lost its place as the active app because the Mac was in use, and checks that need the keyboard window then fail. No single run after the last edit had every check pass while active. Each check passed while active in at least one run. The check "opens from the side panel's terminal" passed while active only before the last edit, which did not touch its code. Source paths are relative to `composer/Sources/Gorge/`.
 
 ## Verification & AC Proof
 

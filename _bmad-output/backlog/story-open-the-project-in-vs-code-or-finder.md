@@ -3,7 +3,7 @@ id: 23
 type: story
 title: "Open the project in VS Code or Finder"
 invariants: ["INV-5"]
-context: ["_bmad-output/initiative-desktop-app/initiative-desktop-app.md", "composer/Sources/AgentPier/Workspace/WorkspaceView.swift", "composer/Sources/AgentPier/Workspace/SidePanel.swift"]
+context: ["_bmad-output/initiative-desktop-app/initiative-desktop-app.md", "composer/Sources/Gorge/Workspace/WorkspaceView.swift", "composer/Sources/Gorge/Workspace/SidePanel.swift"]
 after: []
 refined: true
 hitl: false
@@ -18,13 +18,13 @@ A vertical three-dots button at the end of the chat tab header opens a menu that
 
 ## Requirements
 
-- **REQ-01 — Button:** WHILE the selected project's folder exists, AgentPier shall show a ⋮ button in the chat tab header, before the side panel button.
-- **REQ-02 — Menu:** WHEN Mansour presses ⋮, AgentPier shall show "Open in VS Code" and "Open in Finder", each with the app's own icon. Terminal writes them in lower case.
-- **REQ-03 — Installed apps:** IF VS Code is not installed, THEN AgentPier shall leave its row out.
-- **REQ-04 — Open:** WHEN Mansour picks a row, AgentPier shall open the project folder in that app and close the menu.
-- **REQ-05 — Close:** WHEN Mansour presses Escape, clicks outside or changes chat, AgentPier shall close the menu and open nothing.
+- **REQ-01 — Button:** WHILE the selected project's folder exists, Gorge shall show a ⋮ button in the chat tab header, before the side panel button.
+- **REQ-02 — Menu:** WHEN Mansour presses ⋮, Gorge shall show "Open in VS Code" and "Open in Finder", each with the app's own icon. Terminal writes them in lower case.
+- **REQ-03 — Installed apps:** IF VS Code is not installed, THEN Gorge shall leave its row out.
+- **REQ-04 — Open:** WHEN Mansour picks a row, Gorge shall open the project folder in that app and close the menu.
+- **REQ-05 — Close:** WHEN Mansour presses Escape, clicks outside or changes chat, Gorge shall close the menu and open nothing.
 - **REQ-06 — Keyboard:** WHILE the menu is open, arrows and Return shall pick a row, as in the side panel's new tab menu.
-- **REQ-07 — Failure:** IF the app cannot open the folder, THEN AgentPier shall show the system's error.
+- **REQ-07 — Failure:** IF the app cannot open the folder, THEN Gorge shall show the system's error.
 
 ## Invariants & Boundaries
 

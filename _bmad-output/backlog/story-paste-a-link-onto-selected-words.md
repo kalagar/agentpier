@@ -23,21 +23,21 @@ In a message box, selecting words and pasting a web address turns those words in
 
 ## Requirements
 
-- **REQ-01 — Make a link:** WHEN Mansour pastes one web address while words on one line are selected in a message box, AgentPier shall show those words as an underlined link to that address.
-- **REQ-02 — Other pastes:** IF the clipboard is not one `http` or `https` address, or no words are selected, or the selection runs over several lines, THEN AgentPier shall paste as it does today.
-- **REQ-03 — Send:** WHEN Mansour sends a message with a link, AgentPier shall send the link as `[words](address)`.
-- **REQ-04 — Exact address:** AgentPier shall send the pasted address unchanged in where it leads.
-- **REQ-05 — Undo:** WHEN Mansour presses Command-Z right after making a link, AgentPier shall show the selected words without the link.
-- **REQ-06 — Edit the words:** WHEN Mansour edits text inside a link, AgentPier shall keep the link on the edited words.
-- **REQ-07 — Type after:** WHEN Mansour types right after a link, AgentPier shall add plain text.
-- **REQ-08 — Draft:** WHEN Mansour returns to a message box with an unsent link, AgentPier shall still show the link.
-- **REQ-09 — Earlier message:** WHEN Mansour brings back an earlier message with the arrow keys, AgentPier shall show its links as links.
-- **REQ-10 — Sent message:** AgentPier shall show each `[words](address)` web link in Mansour's messages, pasted or typed, as clickable words with the address hidden, except in code or as an image.
-- **REQ-11 — Open:** WHEN Mansour clicks a link in a sent message, AgentPier shall open the address in the same way as a link in an agent's answer.
-- **REQ-12 — Replace a link:** WHEN Mansour pastes one web address while the selected words are a link, AgentPier shall give that link the new address.
-- **REQ-13 — Brackets in words:** IF the linked words contain `[` or `]`, THEN AgentPier shall send and show a working link with the words as selected.
-- **REQ-14 — Show the address:** WHILE the pointer is over a link in a message box or a sent message, AgentPier shall show its address.
-- **REQ-15 — Copy:** WHEN Mansour copies a link out of a message box, AgentPier shall put `[words](address)` on the clipboard.
+- **REQ-01 — Make a link:** WHEN Mansour pastes one web address while words on one line are selected in a message box, Gorge shall show those words as an underlined link to that address.
+- **REQ-02 — Other pastes:** IF the clipboard is not one `http` or `https` address, or no words are selected, or the selection runs over several lines, THEN Gorge shall paste as it does today.
+- **REQ-03 — Send:** WHEN Mansour sends a message with a link, Gorge shall send the link as `[words](address)`.
+- **REQ-04 — Exact address:** Gorge shall send the pasted address unchanged in where it leads.
+- **REQ-05 — Undo:** WHEN Mansour presses Command-Z right after making a link, Gorge shall show the selected words without the link.
+- **REQ-06 — Edit the words:** WHEN Mansour edits text inside a link, Gorge shall keep the link on the edited words.
+- **REQ-07 — Type after:** WHEN Mansour types right after a link, Gorge shall add plain text.
+- **REQ-08 — Draft:** WHEN Mansour returns to a message box with an unsent link, Gorge shall still show the link.
+- **REQ-09 — Earlier message:** WHEN Mansour brings back an earlier message with the arrow keys, Gorge shall show its links as links.
+- **REQ-10 — Sent message:** Gorge shall show each `[words](address)` web link in Mansour's messages, pasted or typed, as clickable words with the address hidden, except in code or as an image.
+- **REQ-11 — Open:** WHEN Mansour clicks a link in a sent message, Gorge shall open the address in the same way as a link in an agent's answer.
+- **REQ-12 — Replace a link:** WHEN Mansour pastes one web address while the selected words are a link, Gorge shall give that link the new address.
+- **REQ-13 — Brackets in words:** IF the linked words contain `[` or `]`, THEN Gorge shall send and show a working link with the words as selected.
+- **REQ-14 — Show the address:** WHILE the pointer is over a link in a message box or a sent message, Gorge shall show its address.
+- **REQ-15 — Copy:** WHEN Mansour copies a link out of a message box, Gorge shall put `[words](address)` on the clipboard.
 
 ## Invariants & Boundaries
 
@@ -77,4 +77,4 @@ Verify: In a running chat, select a word, paste a web address, send, and click t
 - Decision: 2027-01-01 — Copying a link out of the box gives `[words](address)`.
 - Decision: 2027-01-01 — Pasting an address onto a link replaces its address. A selection over several lines pastes as today.
 - Decision: 2027-01-01 — Tab titles, past conversations and search may show the full `[words](address)`.
-- Also: the side chat box is a plain text field today (`composer/Sources/AgentPier/Workspace/SideChatView.swift`). It cannot show a link, so it has to be rebuilt on the message editor or similar.
+- Also: the side chat box is a plain text field today (`composer/Sources/Gorge/Workspace/SideChatView.swift`). It cannot show a link, so it has to be rebuilt on the message editor or similar.

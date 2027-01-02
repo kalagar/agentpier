@@ -23,7 +23,7 @@ The English clip used the macOS Karen voice. The German and Persian clips used e
 
 `cargo build --offline --release --features c-api` produced a 20,861,512-byte arm64 archive. Cross-compiling with the same flags and `--target x86_64-apple-darwin` produced a 21,810,632-byte archive. Clang linked both probes with the macOS 15 deployment target. `lipo -create probe probe-intel -output probe-universal` produced a probe with both architectures. Both architectures declare macOS 15 as their minimum and link only to macOS libSystem. Intel runtime is unverified because this Mac cannot run the Intel probe.
 
-A local probe using a damaged model file failed with an error from TinyASR. The C probe, synthetic clips, raw events, and timing logs are in the local scratch folder `/tmp/agentpier-tinyasr.gQptKF`.
+A local probe using a damaged model file failed with an error from TinyASR. The C probe, synthetic clips, raw events, and timing logs are in the local scratch folder `/tmp/gorge-tinyasr.gQptKF`.
 
 For shipping without Rust, the release process can build and package a universal helper in advance. A local app build can copy that executable into the bundle. Ship the Apache 2.0 TinyASR license and the MIT Silero VAD license, and preserve the upstream credit for YODAS v3.
 

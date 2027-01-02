@@ -2,7 +2,7 @@
 title: "Side panel: behaviour"
 status: final
 updated: "2026-12-27"
-sources: ["../epic-side-panel.md", "../prd-epic-side-panel/prd-epic-side-panel.md", "../../../../../composer/Sources/AgentPier/DesignSystem/Theme.swift"]
+sources: ["../epic-side-panel.md", "../prd-epic-side-panel/prd-epic-side-panel.md", "../../../../../composer/Sources/Gorge/DesignSystem/Theme.swift"]
 ---
 
 # Side panel: behaviour
@@ -77,7 +77,7 @@ Long names are cut at the end. Hovering shows the full name and, for a terminal,
 - Back, forward and reload stand before the address. WHILE a page loads, reload becomes stop.
 - The button after the address opens the page in the default browser.
 - IF a page cannot be loaded, THEN the address stays, and the reason and "Try Again" show in place of the page.
-- After a restart the tab loads its last address again. Sign-ins stay, in AgentPier's own storage, separate from Safari.
+- After a restart the tab loads its last address again. Sign-ins stay, in Gorge's own storage, separate from Safari.
 
 ## Side chat
 

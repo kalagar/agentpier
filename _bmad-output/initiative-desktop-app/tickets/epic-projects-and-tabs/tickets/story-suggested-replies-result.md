@@ -51,7 +51,7 @@ Quick review: 0 high, 0 medium, 4 low.
 
 **Commands:**
 - `cd composer && swift build` -- expected: no errors or new warnings
-- `cd composer && swift run AgentPier --self-check` -- expected: passes
+- `cd composer && swift run Gorge --self-check` -- expected: passes
 - `./composer/scripts/build.sh --no-install` -- expected: builds the app bundle
 - `./install.sh --yes --home "$(mktemp -d)"` -- expected: finishes
 

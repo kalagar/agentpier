@@ -47,4 +47,4 @@ risk = "medium"
 context = ["_bmad-output/initiative-desktop-app/tickets/epic-agent-browser/epic-agent-browser.md", "_bmad-output/initiative-desktop-app/tickets/epic-side-panel/ux-epic-side-panel/EXPERIENCE.md"]
 references = ["design — _bmad-output/initiative-desktop-app/tickets/epic-side-panel/ux-epic-side-panel/EXPERIENCE.md#browser", "design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=62-3505", "design — https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag?node-id=13-1582"]
 refine = true
-unknown = "Does Copilot accept a tool from AgentPier, as Claude and Codex do? Check this first."
+unknown = "Does Copilot accept a tool from Gorge, as Claude and Codex do? Check this first."

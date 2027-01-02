@@ -1,6 +1,6 @@
 #!/bin/zsh
-# Restores everything AgentPier changed, from the backup made by the FIRST
-# install (the state before AgentPier), and removes AgentPier.
+# Restores everything Gorge changed, from the backup made by the FIRST
+# install (the state before Gorge), and removes Gorge.
 #   ./uninstall.sh            restore and remove
 #   ./uninstall.sh --home DIR undo a sandbox install in DIR
 setopt err_exit pipe_fail no_unset
@@ -9,7 +9,7 @@ TARGET=$HOME SANDBOX=0
 
 KITCONF=$TARGET/.config/cmux-kit
 backup=$(ls -d "$KITCONF"/backups/*(N/) 2>/dev/null | sort | head -1)
-[[ -n $backup ]] || { print -u2 "No AgentPier backup found in $KITCONF/backups — nothing to undo."; exit 1; }
+[[ -n $backup ]] || { print -u2 "No Gorge backup found in $KITCONF/backups — nothing to undo."; exit 1; }
 print "Restoring from ${backup/#$HOME/~}"
 
 for f in .config/cmux/cmux.json .config/ghostty/config .claude/statusline.sh \
@@ -40,12 +40,12 @@ if (( ! SANDBOX )); then
     done <"$backup/cmux-preferences.tsv"
     print "  restored cmux preferences"
   fi
-  rm -rf "$HOME/Applications/AgentPier.app" "$HOME/.local/bin/agentpier" \
-         "$HOME/.config/session-composer" "$HOME/Library/Caches/AgentPier" "$HOME/.cache/agentpier"
+  rm -rf "$HOME/Applications/Gorge.app" "$HOME/.local/bin/gorge" \
+         "$HOME/.config/session-composer" "$HOME/Library/Caches/Gorge" "$HOME/.cache/gorge"
   # Sign-ins and other data of the pages in browser tabs.
-  rm -rf "$HOME"/Library/{WebKit,Caches,HTTPStorages}/net.kalagar.agentpier \
-         "$HOME/Library/HTTPStorages/net.kalagar.agentpier.binarycookies"
-  print "  removed AgentPier"
+  rm -rf "$HOME"/Library/{WebKit,Caches,HTTPStorages}/net.kalagar.gorge \
+         "$HOME/Library/HTTPStorages/net.kalagar.gorge.binarycookies"
+  print "  removed Gorge"
   [[ -n ${CMUX_SURFACE_ID:-} ]] && CMUX_QUIET=1 cmux reload-config >/dev/null 2>&1 || true
 fi
 rm -f "$KITCONF/accounts.json"

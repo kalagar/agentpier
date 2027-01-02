@@ -13,7 +13,7 @@ A Codex tab lists the skills that `skills/list` returns for its account and fold
 
 ## Verification & AC Proof
 
-Paths are under `composer/Sources/AgentPier`. "Self-check" is `cd composer && swift run AgentPier --self-check`, which ends with "Self-check passed."; the new cases are in `Workspace/SelfCheck/SelfCheckSkills.swift`. "Real Codex" is codex-cli 0.180.0 in a temporary home folder without a sign-in.
+Paths are under `composer/Sources/Gorge`. "Self-check" is `cd composer && swift run Gorge --self-check`, which ends with "Self-check passed."; the new cases are in `Workspace/SelfCheck/SelfCheckSkills.swift`. "Real Codex" is codex-cli 0.180.0 in a temporary home folder without a sign-in.
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 |---|---|---|---|

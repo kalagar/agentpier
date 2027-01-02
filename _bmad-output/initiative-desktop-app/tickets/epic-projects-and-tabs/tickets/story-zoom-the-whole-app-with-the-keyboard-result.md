@@ -11,7 +11,7 @@ baseline_revision: "a1b3e6d967f17e38a3444be0a7545fad679c27da"
 
 ## How it was checked
 
-"Self-check" is `cd composer && swift run AgentPier --self-check`; the cases are in `Workspace/SelfCheck.swift` (`checkZoom`). "Live" is a scratch copy of the app with its own home folder. A driver in that copy, which is not in the repository, sent keys and clicks and took screenshots. Agents were stubs. Source paths are relative to `composer/Sources/AgentPier/`.
+"Self-check" is `cd composer && swift run Gorge --self-check`; the cases are in `Workspace/SelfCheck.swift` (`checkZoom`). "Live" is a scratch copy of the app with its own home folder. A driver in that copy, which is not in the repository, sent keys and clicks and took screenshots. Agents were stubs. Source paths are relative to `composer/Sources/Gorge/`.
 
 ## Verification & AC Proof
 

@@ -1,5 +1,5 @@
 ---
-title: "AgentPier has a light look"
+title: "Gorge has a light look"
 ticket: 5
 status: done
 interactive: true
@@ -16,10 +16,10 @@ baseline_revision: "af3f8a730d2d5631cbbbdba29978880211c4cecc"
 
 | ID | Implementation | Executed Test / Command | Observed Result |
 |---|---|---|---|
-| REQ-01 | `composer/Sources/AgentPier/DesignSystem/Theme.swift` (Palette) | Scratch app, First Run, light | Light. Comparison with the frame by Mansour: NOT VERIFIED |
+| REQ-01 | `composer/Sources/Gorge/DesignSystem/Theme.swift` (Palette) | Scratch app, First Run, light | Light. Comparison with the frame by Mansour: NOT VERIFIED |
 | REQ-02 | `Theme.Choice.apply`, `TerminalHost.swift`, `DiffPage.swift` | Scratch app, First Run only | Chat, terminal, menus, Settings, sign-in, launcher, Changes: NOT VERIFIED |
-| REQ-03 | Same dark values as before | `swift run AgentPier --self-check` | Passed. Comparison by eye: NOT VERIFIED |
-| REQ-04 | `SelfCheckLook.swift` | `swift run AgentPier --self-check` | Passed, except the dark muted text below |
+| REQ-03 | Same dark values as before | `swift run Gorge --self-check` | Passed. Comparison by eye: NOT VERIFIED |
+| REQ-04 | `SelfCheckLook.swift` | `swift run Gorge --self-check` | Passed, except the dark muted text below |
 | INV-5 | No installer or launcher script change | `swift build` | Passed |
 
 Rulings:

@@ -25,7 +25,7 @@ baseline_revision: "7118d053f6aa2602e4977259c484f789276df482"
 | INV-1 | No preference changes | Diff read | No new stored data; search by hand NOT VERIFIED |
 | INV-5 | Unchanged | `./install.sh --yes --home "$(mktemp -d)"` | Exit 0 |
 
-`swift build` and `swift run AgentPier --self-check` passed after the last edit.
+`swift build` and `swift run Gorge --self-check` passed after the last edit.
 
 ## Review
 

@@ -61,7 +61,7 @@ context: ["AGENTS.md", "_bmad-output/initiative-desktop-app/tickets/epic-codex-p
 
 ## Code Map
 
-Paths under `composer/Sources/AgentPier/`.
+Paths under `composer/Sources/Gorge/`.
 
 - `Workspace/CodexChat.swift` -- rewrite `CodexChat`; keep the `AgentChat` protocol, `ResumeFailure` and `permissionNote`.
 - `Workspace/ClaudeChat.swift` -- pattern to follow: one process, pipes, buffer, 2 s fallback. Behaviour must not change.
@@ -96,7 +96,7 @@ Measured 2026-12-26, codex-cli 0.180.0:
 **Acceptance Criteria:**
 - E02-REQ-01: WHILE a long answer arrives, typing in the input shall stay smooth.
 - INV-3: WHEN a session with another model ends, `config.toml` shall be unchanged.
-- INV-5: WHEN AgentPier starts with `--agent codex`, the launcher shall start the Codex CLI as before.
+- INV-5: WHEN Gorge starts with `--agent codex`, the launcher shall start the Codex CLI as before.
 - INV-7: WHEN a restored Codex tab is shown, no Codex chat process shall start.
 
 ## Implementation Notes
@@ -128,7 +128,7 @@ Measured 2026-12-26, codex-cli 0.180.0:
 
 **Commands** (in `composer/`):
 - `swift build` -- expected: no errors
-- `swift run AgentPier --self-check` -- expected: `Self-check passed.`
+- `swift run Gorge --self-check` -- expected: `Self-check passed.`
 - `./scripts/build.sh --no-install` -- expected: bundle built
 - `../install.sh --yes --home "$(mktemp -d)"` -- expected: finishes
 

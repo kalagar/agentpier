@@ -25,28 +25,28 @@ In a Codex chat, Mansour can type `$` anywhere in a message, choose several skil
 
 ## Requirements
 
-- **E09-REQ-07 — Anywhere:** WHEN the cursor is at the end of a `$` word that follows a space, a line break, `(`, `[`, `{` or the start of the text, AgentPier shall list the Codex skills that match that word.
-- **E09-REQ-07 — Both editors:** AgentPier shall apply the same `$` rule to the first message of a new Codex tab and to later messages.
-- **E09-REQ-07 — Claude:** AgentPier shall open the Claude command list only for a `/` word that is the whole message.
-- **E09-REQ-08 — Replace one word:** WHEN Mansour chooses a skill with Return, Tab or a click, AgentPier shall replace only the `$` word at the cursor.
-- **E09-REQ-08 — Cursor:** WHEN AgentPier inserts a chosen name, AgentPier shall place the cursor after that name and one space.
-- **E09-REQ-08 — Keep the rest:** WHEN Mansour chooses a skill, AgentPier shall keep the other text, the chosen skills of other names and the attachments.
-- **E09-REQ-08 — Same name:** WHEN Mansour chooses a skill that has the name of an earlier chosen skill, AgentPier shall keep only the later choice.
-- **E09-REQ-08 — Undo:** WHEN Mansour presses Undo after choosing, AgentPier shall bring back the word that he typed.
-- **E09-REQ-08 — Undo same name:** WHEN Mansour presses Undo after a choice replaced an earlier one of the same name, AgentPier shall keep the earlier choice again.
-- **E09-REQ-08 — Keys:** WHILE the list is open, AgentPier shall move through it with the arrow keys and close it with Escape.
-- **E09-REQ-08 — Reopened list:** WHEN the list opens on a `$` word whose name has a chosen skill, AgentPier shall select the row of that skill.
-- **E09-REQ-08 — No send:** WHEN Mansour chooses a skill, AgentPier shall send no message.
-- **E09-REQ-09 (OKR-1) — Send each once:** WHEN Mansour sends a message, AgentPier shall send one skill reference for each distinct chosen name that the text still holds.
-- **E09-REQ-09 — Visible text:** WHEN AgentPier sends that message, AgentPier shall send all of its visible text.
-- **E09-REQ-09 — Removed:** IF the text no longer holds a chosen name as a whole word, THEN AgentPier shall send no reference to that skill.
-- **E09-REQ-09 — Name returns:** WHEN a chosen name that was removed is in the text again as a whole word at send time, AgentPier shall send the reference for that skill.
-- **E09-REQ-09 — Whole word:** AgentPier shall count a chosen name as a whole word when it follows the start of the text, a space, a line break, `(`, `[` or `{`, and is followed by the end of the text or by a space or line break, with any of `.,;:!?)]}` allowed between.
-- **E09-REQ-09 — Typed only:** IF no skill of a `$` word's name was chosen from the list for this message, THEN AgentPier shall send no skill reference for that word.
-- **E09-REQ-09 — Not a skill:** AgentPier shall send no skill reference for an amount of money, a web address or an email address.
-- **E09-REQ-09 — Comes back:** IF a message, or several messages, return unsent, THEN AgentPier shall restore their text, attachments and chosen skills.
-- **E09-REQ-09 — Merged names:** IF messages that return together hold different skills of one name, THEN AgentPier shall keep the skill of the message further down the combined text.
-- **E09-REQ-09 — Account or folder:** IF the account or folder of the tab changes, THEN AgentPier shall send none of the skills chosen before the change.
+- **E09-REQ-07 — Anywhere:** WHEN the cursor is at the end of a `$` word that follows a space, a line break, `(`, `[`, `{` or the start of the text, Gorge shall list the Codex skills that match that word.
+- **E09-REQ-07 — Both editors:** Gorge shall apply the same `$` rule to the first message of a new Codex tab and to later messages.
+- **E09-REQ-07 — Claude:** Gorge shall open the Claude command list only for a `/` word that is the whole message.
+- **E09-REQ-08 — Replace one word:** WHEN Mansour chooses a skill with Return, Tab or a click, Gorge shall replace only the `$` word at the cursor.
+- **E09-REQ-08 — Cursor:** WHEN Gorge inserts a chosen name, Gorge shall place the cursor after that name and one space.
+- **E09-REQ-08 — Keep the rest:** WHEN Mansour chooses a skill, Gorge shall keep the other text, the chosen skills of other names and the attachments.
+- **E09-REQ-08 — Same name:** WHEN Mansour chooses a skill that has the name of an earlier chosen skill, Gorge shall keep only the later choice.
+- **E09-REQ-08 — Undo:** WHEN Mansour presses Undo after choosing, Gorge shall bring back the word that he typed.
+- **E09-REQ-08 — Undo same name:** WHEN Mansour presses Undo after a choice replaced an earlier one of the same name, Gorge shall keep the earlier choice again.
+- **E09-REQ-08 — Keys:** WHILE the list is open, Gorge shall move through it with the arrow keys and close it with Escape.
+- **E09-REQ-08 — Reopened list:** WHEN the list opens on a `$` word whose name has a chosen skill, Gorge shall select the row of that skill.
+- **E09-REQ-08 — No send:** WHEN Mansour chooses a skill, Gorge shall send no message.
+- **E09-REQ-09 (OKR-1) — Send each once:** WHEN Mansour sends a message, Gorge shall send one skill reference for each distinct chosen name that the text still holds.
+- **E09-REQ-09 — Visible text:** WHEN Gorge sends that message, Gorge shall send all of its visible text.
+- **E09-REQ-09 — Removed:** IF the text no longer holds a chosen name as a whole word, THEN Gorge shall send no reference to that skill.
+- **E09-REQ-09 — Name returns:** WHEN a chosen name that was removed is in the text again as a whole word at send time, Gorge shall send the reference for that skill.
+- **E09-REQ-09 — Whole word:** Gorge shall count a chosen name as a whole word when it follows the start of the text, a space, a line break, `(`, `[` or `{`, and is followed by the end of the text or by a space or line break, with any of `.,;:!?)]}` allowed between.
+- **E09-REQ-09 — Typed only:** IF no skill of a `$` word's name was chosen from the list for this message, THEN Gorge shall send no skill reference for that word.
+- **E09-REQ-09 — Not a skill:** Gorge shall send no skill reference for an amount of money, a web address or an email address.
+- **E09-REQ-09 — Comes back:** IF a message, or several messages, return unsent, THEN Gorge shall restore their text, attachments and chosen skills.
+- **E09-REQ-09 — Merged names:** IF messages that return together hold different skills of one name, THEN Gorge shall keep the skill of the message further down the combined text.
+- **E09-REQ-09 — Account or folder:** IF the account or folder of the tab changes, THEN Gorge shall send none of the skills chosen before the change.
 
 ## Invariants & Boundaries
 
@@ -78,7 +78,7 @@ In a Codex chat, Mansour can type `$` anywhere in a message, choose several skil
 | INV-1 | Choose two skills and quit | Their paths are in no saved file | Self-check |
 | INV-5 | Run `./install.sh --yes --home "$(mktemp -d)"` and build with `--no-install` | Both finish; the launcher's list is as before | By hand |
 
-Self-check means `cd composer && swift run AgentPier --self-check`, with these cases added.
+Self-check means `cd composer && swift run Gorge --self-check`, with these cases added.
 
 Verify: Compose “Use $build then $review on @File.swift” with a suffix and an image. Insert in the middle, cancel once, then select both. Check two skill paths and the file. Delete one mention and check only the remaining path. Repeat with a pasted prompt, emoji and keyboard-only input.
 

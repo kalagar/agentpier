@@ -18,12 +18,12 @@ The same branch connects the Copilot choice in a desktop project to the saved CL
 | --- | --- | --- |
 | Install | `copilot --version` | 1.0.129 |
 | Sign in, first account | Mansour ran `/user show` with token environment overrides removed | CLI reported a signed-in GitHub account |
-| Chat | Mansour ran the ACP trial. A real AgentPier window sent a separate reply test. | Both runs returned the expected word. The app displayed the reply. |
-| Approval | Mansour ran the ACP allow and deny trial. A test AgentPier window used a local ACP fixture. | The real deny prevented a file from being created and the real allow created it. The app showed the command and dismissed the card on Deny. |
-| Continue | A real AgentPier test window closed and reopened before sending a follow-up. | The earlier exchange appeared and the answer remembered the expected word. |
+| Chat | Mansour ran the ACP trial. A real Gorge window sent a separate reply test. | Both runs returned the expected word. The app displayed the reply. |
+| Approval | Mansour ran the ACP allow and deny trial. A test Gorge window used a local ACP fixture. | The real deny prevented a file from being created and the real allow created it. The app showed the command and dismissed the card on Deny. |
+| Continue | A real Gorge test window closed and reopened before sending a follow-up. | The earlier exchange appeared and the answer remembered the expected word. |
 | Wrong account | An empty CLI profile with no token variables or GitHub CLI in the search path attempted to start a chat. | Copilot reported authentication required. The app uses that restricted search path to avoid falling back to GitHub CLI. |
-| INV-2 | Reviewed the process launch and used Copilot's own saved sign-in. | AgentPier passes no token and makes no Keychain calls. |
-| App self-check | `swift run --package-path composer AgentPier --self-check` | Passed, including Copilot approval changes, draft recovery and replay. |
+| INV-2 | Reviewed the process launch and used Copilot's own saved sign-in. | Gorge passes no token and makes no Keychain calls. |
+| App self-check | `swift run --package-path composer Gorge --self-check` | Passed, including Copilot approval changes, draft recovery and replay. |
 | Bundle | `./composer/scripts/build.sh --no-install` | Built and signed the local app bundle. |
 | Models and effort, folder trust, Stop during a live command, history list, refused account and programmatic sign-out | The single-account app uses the CLI defaults and same chat connection. | NOT VERIFIED in the live trial. |
 

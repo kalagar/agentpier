@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "AgentPier",
+    name: "Gorge",
     platforms: [.macOS(.v15)],
     dependencies: [
         .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", from: "1.0.0"),
@@ -10,9 +10,9 @@ let package = Package(
     ],
     targets: [
         .executableTarget(
-            name: "AgentPier",
+            name: "Gorge",
             dependencies: ["SwiftTerm", .product(name: "WhisperKit", package: "argmax-oss-swift")],
-            path: "Sources/AgentPier",
+            path: "Sources/Gorge",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
     ]

@@ -13,7 +13,7 @@ Built: past Copilot conversations show under their project, on a new tab and in 
 
 ## Verification & AC Proof
 
-Paths are under `composer/Sources/AgentPier/`. "SC" is `swift run AgentPier --self-check`, passed three times. "Live" is Copilot CLI 1.0.129, asked by a probe or a temporary hook (removed), not the app window.
+Paths are under `composer/Sources/Gorge/`. "SC" is `swift run Gorge --self-check`, passed three times. "Live" is Copilot CLI 1.0.129, asked by a probe or a temporary hook (removed), not the app window.
 
 | ID | Implementation | Executed test | Observed result |
 |---|---|---|---|
@@ -39,7 +39,7 @@ Paths are under `composer/Sources/AgentPier/`. "SC" is `swift run AgentPier --se
 | E06-REQ-19, cannot be read | `Workspace/PastConversations.swift:62` | SC | Names Copilot and the reason |
 | Claude and Codex | Their readers are unchanged | SC | Before and after by hand: NOT VERIFIED |
 | INV-1 | The list stays in memory | Code reading | Search of the folders for a made-up title: NOT VERIFIED |
-| INV-2 | AgentPier asks Copilot and reads none of its files | Code reading | Watching opened files: NOT VERIFIED |
+| INV-2 | Gorge asks Copilot and reads none of its files | Code reading | Watching opened files: NOT VERIFIED |
 | INV-6 | Tab folder and cleaned environment, unchanged | SC: token variables removed | `pwd` in a reopened tab: NOT VERIFIED |
 | INV-7 | Listing and opening send no prompt | SC. Live: time unchanged after a load | Holds. Three tabs for a minute in the app: NOT VERIFIED |
 | Installer and launcher | Unchanged | `./install.sh --yes --home "$(mktemp -d)"`, `./composer/scripts/build.sh --no-install` | Both finish. Launcher with `--agent codex`: NOT VERIFIED |

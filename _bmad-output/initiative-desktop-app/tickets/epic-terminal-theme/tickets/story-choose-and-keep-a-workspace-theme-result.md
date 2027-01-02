@@ -9,7 +9,7 @@ baseline_revision: "aa39c279d3eaafbffa856e1eff6e87f8aab0197e"
 
 ## Verification & AC Proof
 
-Ran swift build and swift run AgentPier --self-check in composer. Both exited 0. The suite logged a sandbox extension warning and passed. Used composer/scripts/scratch-app.sh with a separate home and two test projects.
+Ran swift build and swift run Gorge --self-check in composer. Both exited 0. The suite logged a sandbox extension warning and passed. Used composer/scripts/scratch-app.sh with a separate home and two test projects.
 
 | ID | Implementation (file:line) | Executed Test / Command | Observed Result |
 | --- | --- | --- | --- |

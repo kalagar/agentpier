@@ -17,19 +17,19 @@ risk: medium
 
 ## Description
 
-AgentPier's mic button uses macOS Dictation or a downloaded Whisper model. This story adds TinyASR as a third choice in Voice Settings, for English, German and Persian. The user records, stops, and the text lands in the message box. Words while speaking come in the next story. It uses the library, version and model files that the spike records.
+Gorge's mic button uses macOS Dictation or a downloaded Whisper model. This story adds TinyASR as a third choice in Voice Settings, for English, German and Persian. The user records, stops, and the text lands in the message box. Words while speaking come in the next story. It uses the library, version and model files that the spike records.
 
 ## Requirements
 
 - **E11-REQ-01 — Choice:** The Voice Settings screen shall offer TinyASR beside macOS Dictation and Whisper.
 - **E11-REQ-02 — Language:** The Voice Settings screen shall let the user pick English, German or Persian as the TinyASR language.
 - **E11-REQ-03 — Models:** The Voice Settings screen shall let the user download and delete the model for each offered language.
-- **E11-REQ-04 — Failed download:** IF a model download fails or is cancelled, THEN AgentPier shall not offer that language as installed.
-- **E11-REQ-05 (OKR-1) — Dictate:** WHEN the user records with TinyASR, AgentPier shall put the recognized text into the message box where recording started.
-- **E11-REQ-06 — On this Mac:** While TinyASR recognizes speech, AgentPier shall keep the audio on this Mac.
-- **E11-REQ-09 — Failure:** IF recording or recognition fails, THEN AgentPier shall show the reason and keep the text that was in the message box before.
-- **E11-REQ-10 — No Rust needed:** The install and update scripts shall build AgentPier with TinyASR on a Mac without Rust.
-- **E11-REQ-11 — Notices:** AgentPier shall ship the licence and credit notices for TinyASR and its parts.
+- **E11-REQ-04 — Failed download:** IF a model download fails or is cancelled, THEN Gorge shall not offer that language as installed.
+- **E11-REQ-05 (OKR-1) — Dictate:** WHEN the user records with TinyASR, Gorge shall put the recognized text into the message box where recording started.
+- **E11-REQ-06 — On this Mac:** While TinyASR recognizes speech, Gorge shall keep the audio on this Mac.
+- **E11-REQ-09 — Failure:** IF recording or recognition fails, THEN Gorge shall show the reason and keep the text that was in the message box before.
+- **E11-REQ-10 — No Rust needed:** The install and update scripts shall build Gorge with TinyASR on a Mac without Rust.
+- **E11-REQ-11 — Notices:** Gorge shall ship the licence and credit notices for TinyASR and its parts.
 
 ## Invariants & Boundaries
 

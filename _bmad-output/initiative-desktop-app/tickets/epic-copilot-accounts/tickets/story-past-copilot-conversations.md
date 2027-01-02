@@ -25,16 +25,16 @@ Earlier Copilot conversations are found and continued like those of Claude and C
 
 ## Requirements
 
-- **E06-REQ-17 — History:** AgentPier shall list past Copilot conversations under their project.
-- **E06-REQ-18 — Reopen:** WHEN Mansour opens a past Copilot conversation, AgentPier shall open it as a tab.
+- **E06-REQ-17 — History:** Gorge shall list past Copilot conversations under their project.
+- **E06-REQ-18 — Reopen:** WHEN Mansour opens a past Copilot conversation, Gorge shall open it as a tab.
 - **E06-REQ-19 — Search:** The search palette shall find Copilot conversations by title.
 
 Detail of these three:
 
-- IF Copilot cannot be asked for its conversations, THEN AgentPier shall name Copilot and the reason.
-- WHILE Copilot's list is being read, AgentPier shall show the Claude and Codex conversations.
-- AgentPier shall leave out empty, subagent and cloud Copilot conversations.
-- WHEN Mansour opens a past Copilot conversation, AgentPier shall send no message until Mansour sends one.
+- IF Copilot cannot be asked for its conversations, THEN Gorge shall name Copilot and the reason.
+- WHILE Copilot's list is being read, Gorge shall show the Claude and Codex conversations.
+- Gorge shall leave out empty, subagent and cloud Copilot conversations.
+- WHEN Mansour opens a past Copilot conversation, Gorge shall send no message until Mansour sends one.
 
 ## Invariants & Boundaries
 
@@ -67,13 +67,13 @@ Detail of these three:
 | E06-REQ-19, speed | Search while the Copilot list is still being read | Results of the others show, with a sign that reading goes on | By hand in the app |
 | E06-REQ-19, cannot be read | Search while Copilot cannot be asked | The search names Copilot and the reason, and shows the other results | Self-check |
 | Claude and Codex | Compare their lists and search results before and after this change | The same | By hand in the app |
-| INV-1 | Search `~/.config/session-composer`, `~/.cache/agentpier` and AgentPier's own preferences for a made-up title | No match | By hand |
-| INV-2 | Watch which files AgentPier opens while it lists | No sign-in file and no Keychain item | By hand |
+| INV-1 | Search `~/.config/session-composer`, `~/.cache/gorge` and Gorge's own preferences for a made-up title | No match | By hand |
+| INV-2 | Watch which files Gorge opens while it lists | No sign-in file and no Keychain item | By hand |
 | INV-6 | Open a past Copilot conversation, ask it to run `pwd`, and check the launch for token variables | The folder is the tab's, and no token variable reaches Copilot, so it uses its saved sign-in | By hand, and self-check |
 | INV-7 | Open three past Copilot conversations and wait one minute | No message is sent, and their ages do not change | By hand in the app |
-| Installer and launcher | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit AgentPier, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/AgentPier.app/Contents/MacOS/AgentPier --agent codex` | The installer finishes. The launcher opens with Codex chosen and shows no Copilot | By hand |
+| Installer and launcher | Run `./install.sh --yes --home "$(mktemp -d)"`. Quit Gorge, run `./composer/scripts/build.sh --no-install`, then `composer/.build/bundle/Gorge.app/Contents/MacOS/Gorge --agent codex` | The installer finishes. The launcher opens with Codex chosen and shows no Copilot | By hand |
 
-Self-check means `cd composer && swift run AgentPier --self-check`, with these cases added. They use messages in the shape Copilot sends, with made-up text.
+Self-check means `cd composer && swift run Gorge --self-check`, with these cases added. They use messages in the shape Copilot sends, with made-up text.
 
 Verify: Find last week's Copilot conversation with search, open it, and continue it.
 
@@ -94,4 +94,4 @@ Verify: Find last week's Copilot conversation with search, open it, and continue
 - Not checked, check first: whether the list holds empty, subagent or cloud conversations, and how to tell them apart.
 - Not checked: whether opening a conversation without sending a message changes its time (INV-7), and whether a rename changes the title.
 - Decision: 2026-12-29 — A Mac without Copilot shows the notice, also if Copilot was never used there. Stated by Mansour.
-- Known, not tried: the files in `session-state` have no documented format, so AgentPier asks Copilot and does not read them.
+- Known, not tried: the files in `session-state` have no documented format, so Gorge asks Copilot and does not read them.

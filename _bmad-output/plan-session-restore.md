@@ -5,7 +5,7 @@ Checked against Claude Code 2.1.358 and codex-cli 0.180.0.
 
 ## Result
 
-Open AgentPier and the sidebar looks as you left it: same sessions, names, projects and
+Open Gorge and the sidebar looks as you left it: same sessions, names, projects and
 order. Click one to read the conversation. Send a message to continue it.
 
 No agent starts, and no plan usage happens, until you send something.
@@ -36,7 +36,7 @@ A new file, `~/.config/session-composer/sessions.json`, holding references only:
 
 - No prompts, replies or names. Conversations stay in Claude's and Codex's own files.
 - Written whenever a session starts, closes or is selected, so it also survives a crash.
-- AgentPier only reads the agents' files. It never edits or deletes them.
+- Gorge only reads the agents' files. It never edits or deletes them.
 
 ## How each agent works
 
@@ -74,7 +74,7 @@ because the two agents must stay equal.
 - **Project folder moved or deleted.** Show the conversation, block sending, say why.
 - **Very long conversations.** The largest Claude file here is 28 MB. Read in the background
   and show the latest 200 items.
-- **Same session open in a terminal.** Both would write to one conversation. AgentPier can't
+- **Same session open in a terminal.** Both would write to one conversation. Gorge can't
   detect this reliably, so it is a known limit.
 - **Rewound Claude conversations.** Abandoned branches may appear. Fix only if it bothers you.
 

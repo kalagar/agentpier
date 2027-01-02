@@ -13,7 +13,7 @@ Skill and command lists follow Codex's notice and a refresh button, failures sho
 
 ## Verification & AC Proof
 
-Paths are under `composer/Sources/AgentPier`. "Self-check" is `cd composer && swift run AgentPier --self-check`, which passed with a simulated Codex and Claude. No real turn was sent. The app was not used by hand.
+Paths are under `composer/Sources/Gorge`. "Self-check" is `cd composer && swift run Gorge --self-check`, which passed with a simulated Codex and Claude. No real turn was sent. The app was not used by hand.
 
 | ID | Implementation | Executed check | Observed result |
 | --- | --- | --- | --- |

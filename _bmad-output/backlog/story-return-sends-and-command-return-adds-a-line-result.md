@@ -9,11 +9,11 @@ baseline_revision: "8d52fbcefdbf161285119e93ab2372f7ac5f6818"
 
 ## Verification & AC Proof
 
-Commands, run in `composer/` after the last edit: `swift build` (exit 0), `swift run AgentPier --self-check` (exit 0, "Self-check passed.").
+Commands, run in `composer/` after the last edit: `swift build` (exit 0), `swift run Gorge --self-check` (exit 0, "Self-check passed.").
 
 | ID | Implementation | Executed Test / Command | Observed Result |
 |---|---|---|---|
-| REQ-01 | composer/Sources/AgentPier/Composer/PromptEditor.swift, `insertNewline` without a chat | SelfCheckRecall, prompt field | Return and Shift-Return call submit. Live start: NOT VERIFIED |
+| REQ-01 | composer/Sources/Gorge/Composer/PromptEditor.swift, `insertNewline` without a chat | SelfCheckRecall, prompt field | Return and Shift-Return call submit. Live start: NOT VERIFIED |
 | REQ-02 | unchanged chat and side chat Return | SelfCheckRecall, SelfCheckSideChat | Message sent. Codex chat by hand: NOT VERIFIED |
 | REQ-03 | PromptEditor.swift `performKeyEquivalent`; Workspace/SideChatView.swift `CommandReturnNewLine` | SelfCheckRecall, SelfCheckSideChat | New line added, keypad Enter too in the running chat |
 | REQ-04 | same | same | Nothing sent or started |

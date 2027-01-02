@@ -6,7 +6,7 @@ parent: epic-terminal-theme
 covers: ["E10-REQ-14","E10-REQ-15","E10-REQ-16","E10-REQ-17","E10-REQ-18"]
 okrs: ["OKR-1", "OKR-2"]
 invariants: ["INV-1","INV-2","INV-3","INV-4","INV-5","INV-6","INV-7"]
-context: ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/AgentPier/DesignSystem/Theme.swift","composer/Sources/AgentPier/Workspace/WorkspaceView.swift","composer/Sources/AgentPier/Workspace/SettingsView.swift","composer/Sources/AgentPier/Workspace/ChatView.swift","composer/Sources/AgentPier/Workspace/SearchPalette.swift","composer/Sources/AgentPier/Composer/ComposerView.swift","composer/Sources/AgentPier/Pickers/ModelPicker.swift","composer/Sources/AgentPier/Pickers/EffortPicker.swift"]
+context: ["_bmad-output/initiative-desktop-app/tickets/epic-terminal-theme/epic-terminal-theme.md","composer/Sources/Gorge/DesignSystem/Theme.swift","composer/Sources/Gorge/Workspace/WorkspaceView.swift","composer/Sources/Gorge/Workspace/SettingsView.swift","composer/Sources/Gorge/Workspace/ChatView.swift","composer/Sources/Gorge/Workspace/SearchPalette.swift","composer/Sources/Gorge/Composer/ComposerView.swift","composer/Sources/Gorge/Pickers/ModelPicker.swift","composer/Sources/Gorge/Pickers/EffortPicker.swift"]
 after: [3]
 hitl: false
 risk: "medium"
@@ -19,7 +19,7 @@ refined: true
 
 Use the Figma details when choosing an account, starting a chat and reviewing a reply.
 
-[Terminal Workspace v2](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-4806) · [New Chat v2](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-5157) · [Command Palette v2](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-5328) · [Model & Effort Picker v2](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-5515) · [Settings (Accounts) v2](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/AgentPier-for-Mac--full-app-redesign?node-id=88-6187)
+[Terminal Workspace v2](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-4806) · [New Chat v2](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-5157) · [Command Palette v2](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-5328) · [Model & Effort Picker v2](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-5515) · [Settings (Accounts) v2](https://www.figma.com/design/3lMyNqR2qQTzEpqTg458ag/Gorge-for-Mac--full-app-redesign?node-id=88-6187)
 
 ## Requirements
 

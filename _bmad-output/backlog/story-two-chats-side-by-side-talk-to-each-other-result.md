@@ -8,7 +8,7 @@ baseline_revision: "9fe762a"
 
 ## Verification
 
-Commands, run in `composer/` after the last code edit: `swift build`, `swift run AgentPier --self-check` ("Self-check passed.").
+Commands, run in `composer/` after the last code edit: `swift build`, `swift run Gorge --self-check` ("Self-check passed.").
 
 - Self-check `checkPairs`: pairing, tab order, closing one half, saved pairs, the sender marking.
 - A rendered picture showed the grouped tab, both panes and a waiting prompt.
