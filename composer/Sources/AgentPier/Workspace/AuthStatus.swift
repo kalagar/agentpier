@@ -154,7 +154,7 @@ final class AuthModel {
 
     /// Reads the usage of accounts whose values are missing or old, or of all with `usage`.
     func refresh(usage: Bool = false) {
-        if usage { usageWanted.formUnion(AgentID.allCases) }
+        if usage { usageWanted.formUnion(AgentID.accountRows) }
         for agent in AgentID.accountRows where !signingOut.contains(agent) { check(agent) }
     }
 
@@ -182,7 +182,7 @@ final class AuthModel {
         statuses[agent] = status
         guard readUsage else { return }
         let wanted = usageWanted.remove(agent) != nil
-        guard status.loggedIn, !agent.provider.speaksACP, wanted || usage[agent]?.isOlder(than: usageAge) != false else { return }
+        guard status.loggedIn, wanted || usage[agent]?.isOlder(than: usageAge) != false else { return }
         let model = usage[agent] ?? UsageModel(agent: agent, load: loadUsage)
         usage[agent] = model
         Task { await model.refresh() }

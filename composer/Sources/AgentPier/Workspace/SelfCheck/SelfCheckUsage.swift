@@ -36,6 +36,27 @@ extension SessionHistory {
             .init(title: "Weekly limit", percent: 0)])
         precondition(Usage(codex: [:]) == nil)
 
+        let gemini = Usage(gemini: object("""
+        {"command":{"data":{"groups":[{"name":"Gemini Models","buckets":[
+          {"window":"weekly","remaining_fraction":0.752348,"reset_time":"2027-01-07T09:22:59Z"}]}]}}}
+        """))!
+        precondition(gemini.limits.map(\.title) == ["Weekly limit"] && gemini.limits[0].percent == 25 && gemini.limits[0].resets != nil)
+        precondition(Usage(gemini: [:]) == nil)
+
+        let copilot = Usage(copilot: object("""
+        {"quotaSnapshots":{"chat":{"isUnlimitedEntitlement":true,"remainingPercentage":100},
+          "premium_interactions":{"isUnlimitedEntitlement":false,"remainingPercentage":8.4,"tokenBasedBilling":true,
+            "resetDate":"2027-02-01T00:00:00.000Z"}}}
+        """))!
+        precondition(copilot.limits.map(\.title) == ["AI credits"] && copilot.limits[0].percent == 92)
+        precondition(copilot.limits[0].level == .critical && copilot.limits[0].resets != nil)
+        precondition(Usage(copilot: [:]) == nil)
+
+        // Server messages arrive with a length, possibly in pieces.
+        let framed = Data(["{\"method\":\"log\"}", "{\"id\":1,\"result\":{}}"]
+            .map { "Content-Length: \($0.utf8.count)\r\n\r\n\($0)" }.joined().utf8)
+        precondition(Usage.message(id: 1, in: framed) != nil && Usage.message(id: 1, in: framed.dropLast()) == nil)
+
         // The time itself follows the Mac's settings.
         let calendar = Calendar.current, noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: .now)!
         func reset(_ days: Int) -> String {

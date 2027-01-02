@@ -50,7 +50,12 @@ struct Usage: Equatable, Sendable {
     static func load(_ agent: AgentID) async throws -> Usage {
         // Without its own home folder, an unknown account would show another one's usage.
         guard agent.isConfigured else { throw ProcessError.failed(agent.missingText) }
+        if agent.provider == .gemini { return try await loadGemini() }
         return try await Task.detached(priority: .userInitiated) {
+            if agent.provider == .copilot {
+                guard let usage = Usage(copilot: try copilotQuota(timeout: 30)) else { throw Unavailable() }
+                return usage
+            }
             if agent.provider == .claude {
                 guard let reply = ClaudeHandshake.run(agent, request: "get_usage", options: ClaudeHandshake.accountOnly,
                                                       directory: NSTemporaryDirectory(), timeout: 30),
@@ -64,6 +69,64 @@ struct Usage: Equatable, Sendable {
             guard let usage = Usage(codex: reply) else { throw Unavailable() }
             return usage
         }.value
+    }
+
+    private static func loadGemini() async throws -> Usage {
+        guard let path = ExecutableLocator.find("agy") else { throw ProcessError.notFound("agy") }
+        let out = try await ProcessRunner.run(path, ["usage", "--json"], environment: GeminiProvider.environment(), timeout: 30)
+        guard out.status == 0,
+              let reply = (try? JSONSerialization.jsonObject(with: Data(out.stdout.utf8))) as? [String: Any],
+              let usage = Usage(gemini: reply) else { throw Unavailable() }
+        return usage
+    }
+
+    /// `account.getQuota` of Copilot's server mode, the one its SDK uses. ACP does not have it.
+    private static func copilotQuota(timeout: TimeInterval) throws -> [String: Any] {
+        guard let path = ExecutableLocator.find("copilot") else { throw ProcessError.notFound("copilot") }
+        let process = Process(), input = Pipe(), output = Pipe()
+        process.executableURL = URL(fileURLWithPath: path)
+        process.arguments = ["--headless", "--stdio", "--no-auto-update"]
+        process.currentDirectoryURL = URL(fileURLWithPath: ACP.scratch)
+        process.environment = CopilotProvider.environment()
+        process.standardInput = input
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+        try process.run()
+        // Ends the read below, also when Copilot says nothing.
+        let stop = DispatchWorkItem { process.terminate() }
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: stop)
+        defer {
+            stop.cancel()
+            try? input.fileHandleForWriting.close()
+            if process.isRunning { process.terminate() }
+        }
+        let body = try JSONSerialization.data(withJSONObject: ["jsonrpc": "2.0", "id": 1, "method": "account.getQuota", "params": [String: Any]()])
+        try input.fileHandleForWriting.write(contentsOf: Data("Content-Length: \(body.count)\r\n\r\n".utf8) + body)
+        var received = Data()
+        while true {
+            let chunk = output.fileHandleForReading.availableData
+            guard !chunk.isEmpty else { throw Unavailable() }
+            received.append(chunk)
+            if let reply = message(id: 1, in: received) {
+                guard let result = reply["result"] as? [String: Any] else { throw Unavailable() }
+                return result
+            }
+        }
+    }
+
+    /// The reply with this id among the complete `Content-Length` messages.
+    static func message(id: Int, in data: Data) -> [String: Any]? {
+        var rest = data[...]
+        while let head = rest.range(of: Data("\r\n\r\n".utf8)) {
+            let header = String(decoding: rest[..<head.lowerBound], as: UTF8.self)
+            guard let length = header.split(separator: ":").last.flatMap({ Int($0.trimmingCharacters(in: .whitespaces)) }),
+                  let end = rest.index(head.upperBound, offsetBy: length, limitedBy: rest.endIndex) else { return nil }
+            if let object = (try? JSONSerialization.jsonObject(with: Data(rest[head.upperBound..<end]))) as? [String: Any],
+               object["id"] as? Int == id, object["method"] == nil { return object }
+            rest = rest[end...]
+        }
+        return nil
     }
 }
 
@@ -95,11 +158,53 @@ extension Usage {
             guard let window = rates[key] as? [String: Any], let used = Self.percent(window["usedPercent"]) else { return nil }
             return Limit(title: Self.title(minutes: (window["windowDurationMins"] as? NSNumber)?.intValue), percent: used,
                          resets: (window["resetsAt"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue) },
-                         level: used >= 90 ? .critical : used >= 75 ? .high : .normal)
+                         level: Self.level(used))
         }
         guard !limits.isEmpty else { return nil }
         plan = Self.planName(rates["planType"])
     }
+
+    /// The reply of `agy usage --json`.
+    init?(gemini reply: [String: Any]) {
+        let data = (reply["command"] as? [String: Any])?["data"] as? [String: Any]
+        let groups = data?["groups"] as? [[String: Any]] ?? []
+        limits = groups.flatMap { group in
+            (group["buckets"] as? [[String: Any]] ?? []).compactMap { bucket -> Limit? in
+                guard let left = (bucket["remaining_fraction"] as? NSNumber)?.doubleValue,
+                      let used = Self.percent(NSNumber(value: (1 - left) * 100)) else { return nil }
+                var title = switch bucket["window"] as? String {
+                case "weekly": "Weekly limit"
+                case "5h", "five_hour": "5-hour limit"
+                case "daily": "Daily limit"
+                default: "Limit"
+                }
+                if groups.count > 1, let name = group["name"] as? String { title += " · " + name }
+                return Limit(title: title, percent: used, resets: Self.date(bucket["reset_time"]), level: Self.level(used))
+            }
+        }
+        guard !limits.isEmpty else { return nil }
+    }
+
+    /// The reply to Copilot's `account.getQuota`. Unlimited quotas are left out.
+    init?(copilot reply: [String: Any]) {
+        let quotas = reply["quotaSnapshots"] as? [String: [String: Any]] ?? [:]
+        limits = quotas.sorted { $0.key < $1.key }.compactMap { key, quota in
+            guard quota["isUnlimitedEntitlement"] as? Bool != true,
+                  let left = (quota["remainingPercentage"] as? NSNumber)?.doubleValue,
+                  let used = Self.percent(NSNumber(value: 100 - left)) else { return nil }
+            let title = switch key {
+            case "premium_interactions": quota["tokenBasedBilling"] as? Bool == true ? "AI credits" : "Premium requests"
+            case "chat": "Chat"
+            case "completions": "Completions"
+            default: key.replacingOccurrences(of: "_", with: " ").capitalized
+            }
+            return Limit(title: title, percent: used, resets: Self.date(quota["resetDate"]), level: Self.level(used))
+        }
+        guard !limits.isEmpty else { return nil }
+    }
+
+    /// For the CLIs that report no severity.
+    private static func level(_ used: Int) -> Limit.Level { used >= 90 ? .critical : used >= 75 ? .high : .normal }
 
     private static func claudeLimit(_ entry: [String: Any]) -> Limit? {
         guard let used = percent(entry["percent"]) else { return nil }

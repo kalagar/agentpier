@@ -232,7 +232,7 @@ struct SettingsView: View {
                     }
                 }
                 field("colour") { colourButton(agent) }
-                if status?.loggedIn == true, !agent.provider.speaksACP {
+                if status?.loggedIn == true {
                     AccountUsage(state: auth.usage[agent]?.state ?? .loading, accent: agent.accent)
                 }
             }
@@ -257,8 +257,7 @@ struct SettingsView: View {
         return VStack(spacing: 0) {
             ForEach(AgentID.accountRows) { agent in
                 if agent != AgentID.allCases.first { Theme.Palette.border.frame(height: 1) }
-                // Copilot and Gemini report no usage.
-                let signedIn = auth.statuses[agent]?.loggedIn == true && !agent.provider.speaksACP
+                let signedIn = auth.statuses[agent]?.loggedIn == true
                 VStack(alignment: .leading, spacing: signedIn ? 14.zoomed : 0) {
                     // The controls move below the name where one line would be cut.
                     ViewThatFits(in: .horizontal) {
