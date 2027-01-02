@@ -44,9 +44,11 @@ final class ComposerModel {
     var skills: [Skill] = []
     @ObservationIgnored private var attachIssue: String?
 
+    let voice = VoiceChoice()
+
     /// Dictate into the focused prompt.
     func toggleDictation() {
-        Voice.shared.toggle()
+        Voice.shared.toggle(voice)
     }
 
     // UI state

@@ -17,6 +17,12 @@ struct VoiceModel: Identifiable {
     var displayName: String { "\(tinyASR == nil ? "Whisper" : "TinyASR") \(name)" }
 }
 
+/// What one chat dictates with. Nil follows the default in Voice Settings.
+@MainActor @Observable
+final class VoiceChoice {
+    var id: String?
+}
+
 /// The mic button uses macOS Dictation or a downloaded model.
 /// Audio is transcribed on this Mac and the recording is deleted after.
 @MainActor @Observable
@@ -50,7 +56,15 @@ final class Voice: NSObject, AVAudioRecorderDelegate {
             $0 + ($1.tinyASR?.diskMegabytes ?? $1.megabytes)
         }
     }
-    /// nil is macOS dictation.
+    /// macOS dictation as a chat's choice, where nil means the default.
+    static let system = "macos"
+    /// A chat's model, or the default once that model is deleted.
+    func resolved(_ choice: String?) -> String? {
+        guard let choice, choice == Self.system || installed.contains(choice) else { return selected }
+        return choice
+    }
+
+    /// The default for chats without a choice. nil is macOS dictation.
     var selected: String? = UserDefaults.standard.string(forKey: "voiceModel") {
         didSet { UserDefaults.standard.set(selected, forKey: "voiceModel") }
     }
@@ -171,11 +185,11 @@ final class Voice: NSObject, AVAudioRecorderDelegate {
         return total
     }
 
-    /// Loads the chosen model ahead of its use. A failure shows when it is used.
-    func warm() {
-        guard let selected, installed.contains(selected),
-              Self.whisperModels.contains(where: { $0.id == selected }) else { return }
-        Task { _ = try? await kit(selected) }
+    /// Loads a Whisper model ahead of its use. A failure shows when it is used.
+    func warm(_ id: String? = nil) {
+        guard let id = id ?? selected, installed.contains(id),
+              Self.whisperModels.contains(where: { $0.id == id }) else { return }
+        Task { _ = try? await kit(id) }
     }
 
     private func kit(_ id: String) async throws -> WhisperKit {
@@ -210,10 +224,10 @@ final class Voice: NSObject, AVAudioRecorderDelegate {
     }
 
     /// Starts or stops dictation into the focused prompt.
-    func toggle() {
+    func toggle(_ choice: VoiceChoice? = nil) {
         if case .recording = state { return finish() }
         guard state == .idle, !requestingMic else { return }
-        let model = Self.models.first { $0.id == selected }
+        let model = Self.models.first { $0.id == resolved(choice?.id) }
         if let model, let tinyASR = model.tinyASR, !tinyASR.installed {
             installed.remove(model.id)
             return fail("The TinyASR \(model.name) model is missing. Download it again in Voice Settings.")
@@ -246,7 +260,7 @@ final class Voice: NSObject, AVAudioRecorderDelegate {
                 state = .recording(since: Date())
                 watchReturn()
                 // Loads while the user talks.
-                warm()
+                warm(model.id)
                 listen(with: model)
             } catch {
                 try? FileManager.default.removeItem(at: file)

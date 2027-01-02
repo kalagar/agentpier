@@ -236,9 +236,11 @@ extension SessionHistory {
         )
         let saved = SavedTab(
             id: UUID(), project: project.path, agent: AgentID(rawValue: "check-codex"), model: "m7",
-            effort: "low", conversation: "c9")
+            effort: "low", voice: "tinyasr-de", conversation: "c9")
         tab = controller.session(for: saved, in: project, text: "")
         chat = tab.chat
+        // The chat's own voice comes back, also when its model is not here.
+        precondition(tab.voice.id == "tinyasr-de" && tab.saved.voice == "tinyasr-de")
         store.add(tab)
         chat.restored(Loaded(name: "plum\nmore"))
         precondition(chat.send("one") && tab.openCard == nil)

@@ -7,7 +7,7 @@ struct VoiceSettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                Text("Choose what the mic button uses. Audio stays on this Mac.")
+                Text("Choose what the mic button uses by default. Each chat can pick its own next to the mic. Audio stays on this Mac.")
                     .font(Theme.Typeface.control)
                     .foregroundStyle(Theme.Palette.textSecondary)
                 row(nil, name: "macOS Dictation", note: "Built in. No download. Words appear as you speak.") {}
@@ -104,6 +104,48 @@ struct VoiceSettingsView: View {
         Button(title, action: action)
             .buttonStyle(AccountButtonStyle(agent: .fallback, secondary: true, height: 26))
             .accessibilityLabel("\(title) \(model.displayName)")
+    }
+}
+
+/// Picks what this chat dictates with. Shown once there is a model to pick.
+struct VoiceMenu: View {
+    @Bindable var choice: VoiceChoice
+    private var voice = Voice.shared
+
+    init(_ choice: VoiceChoice) { self.choice = choice }
+
+    var body: some View {
+        if !voice.installed.isEmpty {
+            let current = voice.resolved(choice.id)
+            Menu {
+                Picker("Voice for this chat", selection: $choice.id) {
+                    Text("Default (\(name(voice.selected)))").tag(String?.none)
+                    Text("macOS Dictation").tag(String?.some(Voice.system))
+                    ForEach(Voice.models.filter { voice.installed.contains($0.id) }) {
+                        Text($0.displayName).tag(String?.some($0.id))
+                    }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                Text(short(current))
+                    .font(Theme.Typeface.secondary)
+                    .foregroundStyle(Theme.Palette.textSecondary)
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help("Voice for this chat: \(name(current))")
+            .accessibilityLabel("Voice for this chat: \(name(current))")
+        }
+    }
+
+    private func name(_ id: String?) -> String {
+        Voice.models.first { $0.id == id }?.displayName ?? "macOS Dictation"
+    }
+
+    /// The language of a TinyASR model. Whisper detects it.
+    private func short(_ id: String?) -> String {
+        guard let model = Voice.models.first(where: { $0.id == id }) else { return "macOS" }
+        return model.tinyASR?.language.uppercased() ?? "Whisper"
     }
 }
 

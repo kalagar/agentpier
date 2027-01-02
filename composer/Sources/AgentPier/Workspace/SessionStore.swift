@@ -13,6 +13,8 @@ final class Session: Identifiable {
     /// Agent/model/effort choices of a session that has not started yet.
     let setup: ComposerModel?
     let chat: DeferredChat
+    /// Shared with `setup`, so that it stays when the first message is sent.
+    let voice: VoiceChoice
     /// Where the chat works: the project folder, or one of its worktrees. A
     /// chat that moves gets a new tab object.
     var folder: String { chat.folder }
@@ -113,6 +115,7 @@ final class Session: Identifiable {
                  model: setup?.model ?? fixedPreference?.model ?? chat.reported.model,
                  effort: setup?.effort ?? fixedPreference?.effort ?? chat.reported.effort,
                  permission: (isNew ? setup?.permission : chat.permission)?.saved(for: agent.provider),
+                 voice: voice.id,
                  conversation: chat.resumableID, stopped: chat.savedStop,
                  side: savedSideTabs.isEmpty ? nil : savedSideTabs, sideFront: frontSideTab,
                  pinned: pinned ? true : nil,
@@ -132,6 +135,7 @@ final class Session: Identifiable {
         fixedPreference = preference
         setup = nil
         self.chat = chat
+        voice = VoiceChoice()
         returnTexts()
     }
 
@@ -142,6 +146,7 @@ final class Session: Identifiable {
         fixedPreference = nil
         self.setup = setup
         self.chat = chat
+        voice = setup.voice
         returnTexts()
     }
 

@@ -92,6 +92,8 @@ struct SavedTab: Codable, Equatable {
     var effort: String?
     /// A `PermissionMode` that can be chosen. Nil for the account's setting, and in files of older versions.
     var permission: String?
+    /// A `VoiceChoice`. Nil for the default in Voice Settings.
+    var voice: String?
     /// The agent's id for the conversation; nil until it can be reopened.
     var conversation: String?
     /// When the agent was last known to work, if the app closed meanwhile.

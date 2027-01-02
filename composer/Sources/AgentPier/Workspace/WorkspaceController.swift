@@ -612,6 +612,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
         old.chatDraft = ""
         old.chatAttachments = []
         old.chatSkills = []
+        session.voice.id = old.voice.id
         store.add(session)
     }
 
@@ -637,7 +638,8 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
             case .after(let at):
                 let saved = old.saved
                 let tab = SavedTab(id: UUID(), project: old.project.path, agent: old.agent, model: saved.model, effort: saved.effort,
-                                   permission: saved.permission, folder: saved.folder, fork: ForkPoint(source: source, at: at))
+                                   permission: saved.permission, voice: saved.voice,
+                                   folder: saved.folder, fork: ForkPoint(source: source, at: at))
                 let new = session(for: tab, in: old.project, text: text)
                 new.forkedFrom = PastConversation.key(old.agent, source)
                 store.add(new)
@@ -654,6 +656,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
                                        folder: old.folder != old.project.path && old.place.exists ? old.folder : nil)
         let level = old.chat.permission.flatMap { $0 == .unknown ? nil : $0 }
         session.setup?.restore(choice, permission: level, prompt: prompt, attachments: [])
+        session.voice.id = old.voice.id
         store.add(session)
     }
 
@@ -684,6 +687,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
                                        folder: old.folder != old.project.path ? old.folder : nil)
         let level = old.chat.permission.flatMap { $0 == .unknown ? nil : $0 } ?? .manual
         session.setup?.restore(choice, permission: level, prompt: message, attachments: [])
+        session.voice.id = old.voice.id
         store.add(session)
         do { try session.chat.start(Draft(text: message)) } catch {
             session.setup?.errorMessage = error.localizedDescription
@@ -862,6 +866,7 @@ final class WorkspaceController: NSObject, NSWindowDelegate, NSMenuItemValidatio
     func session(for tab: SavedTab, in project: Project, text: String, attachments: [Attachment] = [], skills: [Skill] = []) -> Session {
         let session = chat(for: tab, in: project, text: text, attachments: attachments, skills: skills)
         session.pinned = tab.pinned ?? false
+        session.voice.id = tab.voice
         session.forkedFrom = tab.forkedFrom
         for side in tab.side ?? [] {
             if let kind = SideTab.Kind(rawValue: side.type) { addSideTab(kind, id: side.id, address: side.address, forAgent: side.agent == true, beside: session) }

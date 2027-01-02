@@ -470,7 +470,7 @@ private struct SessionPage: View {
                     }
                 }
         } else {
-            ChatView(chat: session.chat, agent: session.agent, choices: session.modelAndEffort, directory: session.folder, switcher: session.folderActions,
+            ChatView(chat: session.chat, agent: session.agent, choices: session.modelAndEffort, directory: session.folder, voice: session.voice, switcher: session.folderActions,
                      draft: Bindable(session).chatDraft, attachments: Bindable(session).chatAttachments,
                      skills: Bindable(session).chatSkills, suggestion: Bindable(session).suggestion,
                      recalled: session.recalled != nil, onArrow: session.recall, onAttach: session.attach,

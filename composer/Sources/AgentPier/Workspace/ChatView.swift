@@ -8,6 +8,7 @@ struct ChatView: View {
     /// Model and effort.
     var choices: [String] = []
     let directory: String
+    var voice = VoiceChoice()
     var switcher: FolderActions?
     @Binding var draft: String
     @Binding var attachments: [Attachment]
@@ -401,9 +402,10 @@ struct ChatView: View {
             }
             Spacer(minLength: 0)
             HStack(spacing: Theme.Space.xs) {
+                VoiceMenu(voice)
                 MicSlot {
                     Button("Dictate", systemImage: "mic") {
-                        Voice.shared.toggle()
+                        Voice.shared.toggle(voice)
                     }
                     .buttonStyle(BoxButtonStyle())
                     .disabled(chat.ended)
@@ -456,9 +458,10 @@ struct ChatView: View {
                 Button("Attach files", systemImage: "paperclip") { Attachment.choose(in: directory, onAttach, done: takeFocus) }
                     .help("Attach files")
             }
+            VoiceMenu(voice)
             MicSlot {
                 Button("Dictate", systemImage: "mic") {
-                    Voice.shared.toggle()
+                    Voice.shared.toggle(voice)
                 }
                 .help("Dictate")
             }

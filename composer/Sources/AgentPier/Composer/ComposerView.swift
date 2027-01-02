@@ -374,6 +374,7 @@ private struct ComposerToolbar: View {
                 PermissionButton(mode: mode, isOpen: model.popover == .permission) { model.toggle(.permission) }
             }
             HStack(spacing: 6.zoomed) {
+                VoiceMenu(model.voice)
                 MicButton(model: model)
                 if !Theme.isTerminal { SendButton(model: model) }
             }
