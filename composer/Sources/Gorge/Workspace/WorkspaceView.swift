@@ -16,6 +16,7 @@ struct WorkspaceView: View {
     let onOpenPast: (PastConversation, Project) -> Void
     /// With a project: only its past conversations.
     let onSearch: (Project?) -> Void
+    @Environment(\.colorScheme) private var colorScheme
     let onSettings: () -> Void
     var onUsage: (AgentID) -> Void = { _ in }
     var onSignIn: (AgentID) -> Void = { _ in }
@@ -68,7 +69,13 @@ struct WorkspaceView: View {
     private var split: some View {
         NavigationSplitView(columnVisibility: $columns) {
             VStack(spacing: 0) {
-                if Theme.isTerminal { terminalSearch } else { searchButton.padding(.top, Theme.Space.sm) }
+                if Theme.isTerminal {
+                    terminalSearch
+                } else {
+                    // The artwork is dark only: on a light sidebar it is a grey smudge.
+                    if colorScheme == .dark, let banner = Self.banner { sidebarBanner(banner) }
+                    searchButton.padding(.top, Theme.Space.sm)
+                }
                 if !Theme.isTerminal { projectsHeader }
                 if store.projects.isEmpty {
                     if Theme.isTerminal { terminalNoProjects } else { noProjectsYet }
@@ -111,6 +118,8 @@ struct WorkspaceView: View {
                 }
                 if Theme.isTerminal { terminalSettings } else { settingsButton }
             }
+            // The banner starts at the window's top edge.
+            .ignoresSafeArea(.container, edges: !Theme.isTerminal && colorScheme == .dark ? .top : [])
             .modifier(PaneFrame(title: "projects"))
             .modifier(FirstFolderDrop(store: store))
             .zoomedDefaults()
@@ -328,6 +337,27 @@ struct WorkspaceView: View {
         }
         .pickerStyle(.menu)
         Button("Remove Project…") { onRemoveProject(project) }
+    }
+
+    private static let banner = Bundle.main.image(forResource: "Banner")
+
+    /// Flush with the top and left, under the window's buttons. The other two edges fade
+    /// into the sidebar, and the search field lies over the lower fade.
+    private func sidebarBanner(_ image: NSImage) -> some View {
+        // Not zoomed: the window's buttons, which the wordmark must clear, are not either.
+        Color.clear
+            .frame(height: 112)
+            .overlay(alignment: .leading) { Image(nsImage: image).resizable().scaledToFill() }
+            .clipped()
+            .mask {
+                LinearGradient(stops: [.init(color: .black, location: 0.6), .init(color: .clear, location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+                    .mask(LinearGradient(stops: [.init(color: .black, location: 0.75), .init(color: .clear, location: 1)],
+                                         startPoint: .leading, endPoint: .trailing))
+            }
+            .padding(.bottom, -24)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     /// Figma's "Search Field". It opens the palette, which has the real field.
