@@ -73,7 +73,11 @@ struct WorkspaceView: View {
                     terminalSearch
                 } else {
                     // The artwork is dark only: on a light sidebar it is a grey smudge.
-                    if colorScheme == .dark, let banner = Self.banner { sidebarBanner(banner) }
+                    if Theme.isFoobar {
+                        foobarLogo
+                    } else if colorScheme == .dark, let banner = Self.banner {
+                        sidebarBanner(banner)
+                    }
                     searchButton.padding(.top, Theme.Space.sm)
                 }
                 if !Theme.isTerminal { projectsHeader }
@@ -87,6 +91,7 @@ struct WorkspaceView: View {
                                     missing: store.isMissing(project),
                                     open: project.path == store.selectedPath,
                                     colour: store.colours[project.path],
+                                    onOpen: { store.select(path: project.path) },
                                     onNewChat: {
                                         store.select(path: project.path)
                                         onNewSession()
@@ -94,6 +99,11 @@ struct WorkspaceView: View {
                             .contextMenu { projectMenu(project) }
                             .listRowBackground(RoundedRectangle(cornerRadius: Theme.Radius.row)
                                 .fill(project.path == store.selectedPath ? Theme.Palette.selection : .clear)
+                                .overlay(alignment: .leading) {
+                                    if project.path == store.selectedPath, let brand = Theme.brandFill {
+                                        Capsule().fill(brand).frame(width: 3).padding(.vertical, 4)
+                                    }
+                                }
                                 .padding(.horizontal, Theme.isTerminal ? 0 : 10)
                                 .background(NoSystemSelection()))
                         if project.path == store.selectedPath {
@@ -119,7 +129,7 @@ struct WorkspaceView: View {
                 if Theme.isTerminal { terminalSettings } else { settingsButton }
             }
             // The banner starts at the window's top edge.
-            .ignoresSafeArea(.container, edges: !Theme.isTerminal && colorScheme == .dark ? .top : [])
+            .ignoresSafeArea(.container, edges: Theme.isFoobar || (!Theme.isTerminal && colorScheme == .dark) ? .top : [])
             .modifier(PaneFrame(title: "projects"))
             .modifier(FirstFolderDrop(store: store))
             .zoomedDefaults()
@@ -164,6 +174,11 @@ struct WorkspaceView: View {
             }
             // Or a wide sidebar pushes the side panel out of a small window.
             .frame(minWidth: panel.shown && !panel.maximized ? 361 + SidePanel.minWidth : 360)
+        }
+        .overlay(alignment: .top) {
+            if Theme.isFoobar {
+                Theme.foobarGradient.frame(height: 3).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+            }
         }
         // A folder may have been moved, deleted or put back in Finder.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -340,6 +355,18 @@ struct WorkspaceView: View {
     }
 
     private static let banner = Bundle.main.image(forResource: "Banner")
+
+    /// The brand's inline logo, white on dark and black on light, under the window's buttons.
+    @ViewBuilder private var foobarLogo: some View {
+        if let logo = Bundle.main.image(forResource: colorScheme == .dark ? "fA-logo-inline_white" : "fA-logo-inline_black") {
+            Image(nsImage: logo).resizable().scaledToFit()
+                .frame(maxWidth: 180.zoomed)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Theme.Space.md)
+                .padding(.top, 48)
+                .accessibilityLabel("foobar Agency")
+        }
+    }
 
     /// Flush with the top and left, under the window's buttons. The other two edges fade
     /// into the sidebar, and the search field lies over the lower fade.
@@ -574,6 +601,7 @@ private struct ProjectItem<Options: View>: View {
     let missing: Bool
     let open: Bool
     let colour: AccountColour?
+    let onOpen: () -> Void
     let onNewChat: () -> Void
     @ViewBuilder let menu: () -> Options
 
@@ -600,6 +628,8 @@ private struct ProjectItem<Options: View>: View {
         .frame(minHeight: 26.zoomed - 8)
         .help(missing ? project.missingText : project.abbreviatedPath)
         .accessibilityElement(children: .combine)
+        .contentShape(Rectangle())
+        .simultaneousGesture(TapGesture().onEnded(onOpen))
     }
 
     private var ink: Color { open ? Theme.Palette.textPrimary : Theme.Palette.textSecondary }
@@ -648,6 +678,9 @@ private struct ProjectItem<Options: View>: View {
         }
         .help(missing ? project.missingText : project.abbreviatedPath)
         .accessibilityElement(children: .combine)
+        // The list's own selection misses clicks on a row with a folder colour.
+        .contentShape(Rectangle())
+        .simultaneousGesture(TapGesture().onEnded(onOpen))
     }
 }
 
@@ -673,8 +706,11 @@ struct TabRow: View {
     var body: some View {
         let tabs = store.tabs(of: project)
         let pinned = tabs.filter(\.pinned).count
+        // Keeps the outer tabs' borders off the scroll view's clip, which cuts them.
+        let inset: CGFloat = Theme.isTerminal ? 0 : 1
+        let strip = max(width - 2 * inset, 0)
         // What the pinned tabs leave for the others.
-        let rest = max(width - CGFloat(pinned) * (Self.pinnedWidth + Theme.Space.tabGap), min(140.zoomed, width))
+        let rest = max(strip - CGFloat(pinned) * (Self.pinnedWidth + Theme.Space.tabGap), min(140.zoomed, strip))
         HStack(spacing: 0) {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal) {
@@ -701,6 +737,7 @@ struct TabRow: View {
                         }
                     }
                     .motion(value: tabs.map(\.id))
+                    .padding(.horizontal, inset)
                     .frame(maxHeight: .infinity)
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { used = $0 }
                 }

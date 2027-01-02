@@ -91,8 +91,9 @@ struct SideChatView: View {
                 editor
                 Button("Send", systemImage: "arrow.up", action: send)
                     .labelStyle(.iconOnly)
-                    .buttonStyle(BoxButtonStyle(tint: ready ? agent.onAccent : Palette.textMuted,
-                                                fill: ready ? agent.accent : Palette.popoverBackground))
+                    .buttonStyle(BoxButtonStyle(tint: ready ? Theme.isFoobar ? Theme.onBrand : agent.onAccent : Palette.textMuted,
+                                                fill: ready ? agent.accent : Palette.popoverBackground,
+                                                gradient: ready ? Theme.brandFill : nil))
                     .disabled(!ready)
                     .help("Send (↩)")
             }

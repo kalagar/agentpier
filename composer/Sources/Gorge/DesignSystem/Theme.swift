@@ -8,7 +8,7 @@ enum Theme {
     enum Style: String, CaseIterable, Codable {
         case standard = "default"
         case terminal
-        /// foobar Agency's brand: navy and slate, Exo 2, cyan to magenta.
+        /// foobar Agency's brand: Brand Book 2.0 (July 2023): dark neutrals, neon pink and neon blue, Exo 2.
         case foobar
 
         init(from decoder: Decoder) throws {
@@ -48,6 +48,7 @@ enum Theme {
                 PreferencesStore().recordTheme(style)
                 // The terminal and the diffs keep copies of the colours.
                 NotificationCenter.default.post(name: Theme.lookDidChange, object: nil)
+                MainActor.assumeIsolated { applyIcon() }
             }
         }
         var look = PreferencesStore().data.look ?? .dark {
@@ -68,9 +69,27 @@ enum Theme {
         var typeKey: String { "\(style.rawValue)|\(englishFont)|\(persianFont)" }
         @ObservationIgnored private var watch: NSKeyValueObservation?
 
+        /// The Dock icon while the app runs: foobar's dark mark on its pink, as on the brand's cards, else the app's own.
+        @MainActor private func applyIcon() {
+            guard style == .foobar, let mark = Bundle.main.image(forResource: "fA-icon_black") else {
+                NSApp.applicationIconImage = nil
+                return
+            }
+            NSApp.applicationIconImage = NSImage(size: NSSize(width: 1024, height: 1024), flipped: false) { _ in
+                // The margin and corner of a macOS icon.
+                let tile = NSBezierPath(roundedRect: NSRect(x: 100, y: 100, width: 824, height: 824), xRadius: 185, yRadius: 185)
+                NSColor(Color(hex: 0xFC01FC)).setFill()
+                tile.fill()
+                let height: CGFloat = 520, width = height * mark.size.width / mark.size.height
+                mark.draw(in: NSRect(x: 512 - width / 2, y: 512 - height / 2, width: width, height: height))
+                return true
+            }
+        }
+
         /// Gives every window the chosen look, also those opened later.
         @MainActor func apply() {
             NSApp.appearance = look.appearance
+            applyIcon()
             if watch == nil {
                 watch = NSApp.observe(\.effectiveAppearance) { _, _ in
                     NotificationCenter.default.post(name: Theme.lookDidChange, object: nil)
@@ -82,30 +101,40 @@ enum Theme {
     static var isTerminal: Bool { Choice.shared.style == .terminal }
     static var isFoobar: Bool { Choice.shared.style == .foobar }
 
-    /// foobar's signature gradient. The order is fixed by the brand.
+    static let neonPink = Color(hex: 0xFC01FC)
+    static let neonBlue = Color(hex: 0x08E8E9)
+    /// The brand pattern's two neons, blue to pink.
     static let foobarGradient = LinearGradient(
-        colors: [Color(hex: 0x06B6D4), Color(hex: 0xE11D9B), Color(hex: 0xC026D3)],
+        colors: [Color(hex: 0x08E8E9), Color(hex: 0xFC01FC)],
         startPoint: .leading, endPoint: .trailing)
+    /// foobar's dominant colour, behind the main action: neon pink.
+    static var brandFill: LinearGradient? {
+        isFoobar ? LinearGradient(colors: [Color(hex: 0xFC01FC)], startPoint: .top, endPoint: .bottom) : nil
+    }
+    /// On neon pink, where white is hard to read.
+    static let onBrand = Color(hex: 0x12141D)
 
     enum Palette {
-        static var windowBackground: Color { dynamic(0x15171C, 0xFBFBFC, foobar: (0x0F172A, 0xFAFBFC)) }
+        /// The brand's "Light" neutral, as in the foobot's eye.
+        static let eye = Color(hex: 0xE5E9FC)
+        static var windowBackground: Color { dynamic(0x15171C, 0xFBFBFC, foobar: (0x12141D, 0xFFFFFF)) }
         /// The sidebar, and recessed areas such as code boxes.
-        static var sidebarBackground: Color { dynamic(0x111318, 0xECEEF1, foobar: (0x0A0E24, 0xF1F5F9)) }
-        static var elevated: Color { dynamic(0x1D2027, 0xFFFFFF, foobar: (0x17203A, 0xFFFFFF)) }
+        static var sidebarBackground: Color { dynamic(0x111318, 0xECEEF1, foobar: (0x0C0E14, 0xF1F3FD)) }
+        static var elevated: Color { dynamic(0x1D2027, 0xFFFFFF, foobar: (0x1C212B, 0xFFFFFF)) }
         static var composerBackground: Color { elevated }
-        static var popoverBackground: Color { dynamic(0x232730, 0xECEEF1, foobar: (0x1E293B, 0xF1F5F9)) }
-        static var hover: Color { dynamic(0x262A33, 0xE6E9EE, foobar: (0x273449, 0xE8EDF4)) }
-        static var selection: Color { dynamic(0x2D323D, 0xDDE1E8, foobar: (0x334155, 0xDDE4EE)) }
+        static var popoverBackground: Color { dynamic(0x232730, 0xECEEF1, foobar: (0x232A33, 0xEDEDE6)) }
+        static var hover: Color { dynamic(0x262A33, 0xE6E9EE, foobar: (0x2A333A, 0xE6E6DC)) }
+        static var selection: Color { dynamic(0x2D323D, 0xDDE1E8, foobar: (0x3B2246, 0xFAD7FA)) }
         /// Highlight for rows drawn on the native (vibrant) popover material.
         static let rowHighlight = dynamic(0xFFFFFF, 0x000000, opacity: (0.08, 0.06))
 
-        static var textPrimary: Color { dynamic(0xECEEF2, 0x1B1E24, foobar: (0xFFFFFF, 0x0F172A)) }
-        static var textSecondary: Color { dynamic(0xA4AAB6, 0x555C69, foobar: (0xCBD5E1, 0x475569)) }
-        static var textMuted: Color { dynamic(0x7F8694, 0x555C69, foobar: (0x94A3B8, 0x475569)) }
+        static var textPrimary: Color { dynamic(0xECEEF2, 0x1B1E24, foobar: (0xFFFFFF, 0x12141D)) }
+        static var textSecondary: Color { dynamic(0xA4AAB6, 0x555C69, foobar: (0xCDCDBE, 0x2A333A)) }
+        static var textMuted: Color { dynamic(0x7F8694, 0x555C69, foobar: (0xB0AC98, 0x4F5860)) }
         static var textPlaceholder: Color { textMuted }
 
-        static var border: Color { dynamic(0x2A2E37, 0xDFE2E7, foobar: (0x26334D, 0xE2E8F0)) }
-        static var borderStrong: Color { dynamic(0x3A404C, 0xCFD4DC, foobar: (0x475569, 0xCBD5E1)) }
+        static var border: Color { dynamic(0x2A2E37, 0xDFE2E7, foobar: (0x2A333A, 0xDEDED3)) }
+        static var borderStrong: Color { dynamic(0x3A404C, 0xCFD4DC, foobar: (0x45525C, 0xCDCDBE)) }
         static var divider: Color { border }
         /// Over the workspace while the search is open.
         static let scrim = dynamic(0x000000, 0x000000, opacity: (0.6, 0.25))
@@ -117,9 +146,9 @@ enum Theme {
         static var addedTint: Color { isTerminal ? dynamic(0x1B2B22, 0xE8F1E7) : success.opacity(0.08) }
         static var removedTint: Color { isTerminal ? dynamic(0x2D1B22, 0xF6E7E9) : error.opacity(0.08) }
         /// Links.
-        static var focus: Color { dynamic(0x8FB4FF, 0x1D56B3, foobar: (0x22D3EE, 0x0E7490)) }
+        static var focus: Color { dynamic(0x8FB4FF, 0x1D56B3, foobar: (0x08E8E9, 0x006A6B)) }
         /// Other colours in code are `success`, `warning` and `focus`.
-        static var codeKeyword: Color { dynamic(0xCBA6F7, 0x7A4FC0, foobar: (0xF472B6, 0xA21CAF)) }
+        static var codeKeyword: Color { dynamic(0xCBA6F7, 0x7A4FC0, foobar: (0xFF66FF, 0x9E009E)) }
 
         /// Named and ordered by `AccountColour`. Figma's light orange is 0xB4532F,
         /// which has a contrast below 4.5 on the sidebar.
@@ -184,13 +213,17 @@ enum Theme {
         static var popover: CGFloat { corner(isFoobar ? 16 : 12) }
         static var control: CGFloat { corner(8) }
         static var row: CGFloat { corner(8) }
-        static var send: CGFloat { corner(isFoobar ? 999 : 10) }
+        static var send: CGFloat { corner(10) }
+        /// The composer's send button only: on a card it makes an oval that cuts the text.
+        static var sendButton: CGFloat { isFoobar ? corner(999) : send }
+        /// A button with a fill of its own: a pill in foobar, as the brand's buttons.
+        static var button: CGFloat { isFoobar ? send : control }
         static var key: CGFloat { corner(4) }
     }
 
     enum Typeface {
         // Sizes and weights follow Figma's text styles.
-        static var welcome: Font { font(32, .semibold) }
+        static var welcome: Font { font(32, isFoobar ? .bold : .semibold) }
         static var prompt: NSFont { text(16) }
         /// For text without a font of its own.
         static var standard: Font { font(13) }

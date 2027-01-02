@@ -430,10 +430,10 @@ struct ChatView: View {
                     Label("Send", systemImage: "arrow.up")
                 }
             }
-                .buttonStyle(BoxButtonStyle(tint: ready || Theme.isTerminal ? agent.onAccent : Palette.textMuted,
+                .buttonStyle(BoxButtonStyle(tint: ready && Theme.isFoobar ? Theme.onBrand : ready || Theme.isTerminal ? agent.onAccent : Palette.textMuted,
                                             fill: ready || Theme.isTerminal ? agent.accent : Palette.popoverBackground,
                                             wide: Theme.isTerminal, size: Theme.isTerminal ? 32 : 28,
-                                            dims: !Theme.isTerminal))
+                                            dims: !Theme.isTerminal, gradient: ready ? Theme.brandFill : nil))
                 .disabled(!ready)
                 .help("Send (↩)")
         }
@@ -664,18 +664,20 @@ struct BoxButtonStyle: ButtonStyle {
     var size: CGFloat = 28
     /// Fades while it does nothing.
     var dims = true
+    /// Over `fill`.
+    var gradient: LinearGradient?
     @State private var hovering = false
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.Radius.control)
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.button)
         configuration.label
             .font(Theme.font(14))
             .foregroundStyle(tint)
             .fixedSize()
             .padding(.horizontal, wide ? Theme.Space.xs : 0)
             .frame(width: wide ? nil : size.zoomed, height: size.zoomed)
-            .background(fill == .clear && hovering && enabled ? Palette.hover : fill, in: shape)
+            .background(gradient.map(AnyShapeStyle.init) ?? AnyShapeStyle(fill == .clear && hovering && enabled ? Palette.hover : fill), in: shape)
             .contentShape(shape)
             .terminalBorder()
             .opacity(configuration.isPressed ? 0.7 : enabled || !dims ? 1 : 0.5)
@@ -791,19 +793,19 @@ struct AccountButtonStyle: ButtonStyle {
     var font = Theme.Typeface.secondary.weight(.medium)
 
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.Radius.control)
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.button)
         HStack(spacing: 6.zoomed) {
             if Theme.isTerminal { Text("[").accessibilityHidden(true) }
             configuration.label.font(font)
             if let shortcut {
-                Text(shortcut).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.faded(secondary ? Palette.textPrimary : agent.onAccent, 0.75)).accessibilityHidden(true)
+                Text(shortcut).font(Theme.Typeface.caption).foregroundStyle(Theme.Palette.faded(secondary ? Palette.textPrimary : Theme.isFoobar ? Theme.onBrand : agent.onAccent, 0.75)).accessibilityHidden(true)
             }
             if Theme.isTerminal { Text("]").accessibilityHidden(true) }
         }
-        .foregroundStyle(secondary ? Palette.textPrimary : agent.onAccent)
+        .foregroundStyle(secondary ? Palette.textPrimary : Theme.isFoobar ? Theme.onBrand : agent.onAccent)
         .padding(.horizontal, Theme.Space.sm)
         .frame(height: height.zoomed)
-        .background(secondary ? .clear : agent.accent, in: shape)
+        .background(secondary ? AnyShapeStyle(.clear) : Theme.brandFill.map(AnyShapeStyle.init) ?? AnyShapeStyle(agent.accent), in: shape)
         .overlay { if secondary { shape.strokeBorder(Palette.borderStrong) } }
         .contentShape(shape)
         .opacity(configuration.isPressed ? 0.7 : 1)

@@ -58,7 +58,13 @@ struct ComposerView: View {
         }
         .background {
             Theme.Palette.windowBackground
-                .overlay { if !Theme.isTerminal { ProviderGlow(color: model.agent.accent) } }
+                .overlay {
+                    if Theme.isFoobar {
+                        FooPattern()
+                    } else if !Theme.isTerminal {
+                        ProviderGlow(color: model.agent.accent)
+                    }
+                }
                 .clipped()
                 .ignoresSafeArea()
                 .allowsHitTesting(false) // It reaches under the tabs, and would take their clicks.
@@ -236,15 +242,25 @@ private struct WelcomeHeader: View {
 
     private var standard: some View {
         VStack(spacing: 21.zoomed) {
-            BrandGlyph(mark: agent.mark, color: agent.accent, size: 40)
-                .id(agent.mark)
-                .transition(.opacity.combined(with: .scale(scale: 0.92)))
+            if Theme.isFoobar {
+                FooBot().frame(width: 96.zoomed)
+            } else {
+                BrandGlyph(mark: agent.mark, color: agent.accent, size: 40)
+                    .id(agent.mark)
+                    .transition(.opacity.combined(with: .scale(scale: 0.92)))
+            }
             Text("What are we building today?")
                 .font(Theme.Typeface.welcome)
                 .foregroundStyle(Theme.Palette.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
+            if Theme.isFoobar {
+                // The claim ends in the brand's pink dot.
+                (Text("make digital life work") + Text(".").foregroundColor(Theme.neonPink))
+                    .font(Theme.Typeface.heading)
+                    .foregroundStyle(Theme.Palette.textSecondary)
+            }
         }
         .motion(Theme.Motion.standard, value: agent)
     }
@@ -320,10 +336,17 @@ private struct ComposerCard: View {
         .overlay(
             RoundedRectangle(cornerRadius: Theme.Radius.composer, style: .continuous)
                 .strokeBorder(
-                    Theme.isFoobar && !dropTargeted && !filesTargeted
-                        ? AnyShapeStyle(Theme.foobarGradient) : AnyShapeStyle(borderColor),
+                    borderColor,
                     lineWidth: dropTargeted || filesTargeted ? 1.5 : 1)
         )
+        .overlay {
+            // The brand's cards end in a pink bar.
+            if Theme.isFoobar {
+                VStack { Spacer(); Theme.neonPink.frame(height: 6.zoomed) }
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.composer, style: .continuous))
+                    .allowsHitTesting(false)
+            }
+        }
         .overlay {
             if dropTargeted {
                 DropHint(text: "Drop a folder to select it", icon: "folder.badge.plus", accent: model.agent.accent)
@@ -470,9 +493,13 @@ private struct SendButton: View {
     var body: some View {
         Button { model.start() } label: {
             ZStack {
-                RoundedRectangle(cornerRadius: Theme.Radius.send, style: .continuous)
+                RoundedRectangle(cornerRadius: Theme.Radius.sendButton, style: .continuous)
                     .fill(ready || Theme.isTerminal ? model.agent.accent : Theme.Palette.popoverBackground)
                     .brightness(hovering && ready ? 0.06 : 0)
+                if ready, let brand = Theme.brandFill {
+                    RoundedRectangle(cornerRadius: Theme.Radius.sendButton, style: .continuous)
+                        .fill(brand).brightness(hovering ? 0.06 : 0)
+                }
                 if Theme.isTerminal {
                     // Stays while launching, so the button keeps its width.
                     Text("[ send ↩ ]").font(Theme.Typeface.controlSemibold).fixedSize()
@@ -485,12 +512,12 @@ private struct SendButton: View {
                 } else if !Theme.isTerminal {
                     Image(systemName: "arrow.up")
                         .font(Theme.font(16, .medium))
-                        .foregroundStyle(ready ? model.agent.onAccent : Theme.Palette.textMuted)
+                        .foregroundStyle(ready ? Theme.brandFill == nil ? model.agent.onAccent : Theme.onBrand : Theme.Palette.textMuted)
                 }
             }
             .frame(width: Theme.isTerminal ? nil : 36.zoomed, height: (Theme.isTerminal ? 32 : 36).zoomed)
             .fixedSize(horizontal: Theme.isTerminal, vertical: false)
-            .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.send))
+            .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.sendButton))
         }
         .buttonStyle(PressScaleStyle())
         .disabled(!ready)
