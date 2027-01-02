@@ -586,6 +586,22 @@ extension ChatRow {
 }
 
 extension [ChatItem] {
+    /// The files of the running tools, for verbose mode. Between tools, the one
+    /// touched last, as a read is over too fast to be seen.
+    func workingFiles(in folder: String) -> [String] {
+        func files(_ item: ChatItem) -> [String] {
+            switch item.activity {
+            case .edits(let edits): edits.map { $0.movedTo ?? $0.path }
+            case .looks(let looks): looks.filter { $0.kind == .read }.map(\.name)
+            default: []
+            }
+        }
+        let tools = filter { $0.kind == .tool }, running = tools.filter { $0.state == .running }
+        let shown = running.isEmpty ? tools.last { $0.state == .done && !files($0).isEmpty }.map(files) ?? [] : running.flatMap(files)
+        var seen = Set<String>()
+        return shown.map { $0.path(in: folder) }.filter { seen.insert($0).inserted }
+    }
+
     /// Tools that will get no result any more.
     mutating func stopTools() {
         for index in indices where self[index].kind == .tool && self[index].state == .running { self[index].state = .stopped }

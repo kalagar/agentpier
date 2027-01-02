@@ -19,6 +19,7 @@ extension SessionHistory {
         precondition(PreferencesStore().data.theme == .terminal)
         choice.style = .foobar
         precondition(PreferencesStore().data.theme == .foobar && Theme.Radius.composer == 16.zoomed)
+        precondition(Theme.Typeface.message.familyName == "Exo 2")
         choice.style = .standard
         precondition(PreferencesStore().data.theme == .standard && Theme.Radius.row == 8.zoomed)
         precondition(!Theme.Typeface.message.isFixedPitch)

@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 private typealias Palette = Theme.Palette
 
@@ -81,10 +82,7 @@ struct ChatView: View {
                     }
                     // A question does not stop Codex; every card stops Claude.
                     if chat.busy && chat.approvals.allSatisfy({ agent.provider == .codex && $0.isQuestion }) {
-                        HStack(spacing: Theme.Space.xs) {
-                            ProgressView().controlSize(.small).zoomedControl()
-                            Text("Working").font(Theme.Typeface.caption).foregroundStyle(Palette.textSecondary)
-                        }
+                        WorkingRow(files: Array(chat.items[turn...]).workingFiles(in: directory))
                     }
                 }
                 .scrollTargetLayout()
@@ -881,6 +879,45 @@ private extension ApprovalRequest.Block {
         case .removed: Palette.error
         }
     }
+}
+
+/// "Working", and in verbose mode the files that the agent works on.
+private struct WorkingRow: View {
+    let files: [String]
+    /// One choice for all chats.
+    @AppStorage("verbose") private var verbose = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            HStack(spacing: Theme.Space.xs) {
+                spinner
+                Text("Working").font(Theme.Typeface.caption).foregroundStyle(Palette.textSecondary)
+                Toggle("Verbose", isOn: $verbose)
+                    .toggleStyle(.checkbox)
+                    .font(Theme.Typeface.caption)
+                    .foregroundStyle(Palette.textMuted)
+                    .help("Show the files the agent works on")
+            }
+            if verbose {
+                ForEach(files, id: \.self) { file in
+                    HStack(spacing: Theme.Space.xs) {
+                        Image(nsImage: NSWorkspace.shared.icon(for: UTType(filenameExtension: (file as NSString).pathExtension) ?? .data))
+                            .resizable()
+                            .frame(width: 16.zoomed, height: 16.zoomed)
+                            .accessibilityHidden(true)
+                        Text(file.directed)
+                            .font(Theme.Typeface.path)
+                            .foregroundStyle(Palette.textSecondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        spinner
+                    }
+                }
+            }
+        }
+    }
+
+    private var spinner: some View { ProgressView().controlSize(.small).zoomedControl() }
 }
 
 private struct ToolDetail: View {

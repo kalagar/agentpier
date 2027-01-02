@@ -299,7 +299,7 @@ enum Theme {
         private static let jetBrains = "JetBrainsMono-Regular"
         private static let hasJetBrains = NSFont(name: jetBrains, size: 12) != nil
 
-        /// Inter, Dorost and Vazirmatn come with the app. Without Inter, the system's font is used.
+        /// Inter, Exo 2, Dorost and Vazirmatn come with the app. Without Inter, the system's font is used.
         static let hasFonts: Bool = {
             var folder = Bundle.main.resourceURL?.appending(path: "Fonts")
             #if DEBUG

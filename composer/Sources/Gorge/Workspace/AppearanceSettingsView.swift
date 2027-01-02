@@ -32,7 +32,8 @@ struct AppearanceSettingsView: View {
                 heading("Fonts")
                 card {
                     row("English font", note: theme.style == .terminal
-                        ? "The Terminal theme always uses JetBrains Mono." : "For menus, chats and the message box.") {
+                        ? "The Terminal theme always uses JetBrains Mono."
+                        : theme.style == .foobar ? "The foobar theme always uses Exo 2." : "For menus, chats and the message box.") {
                         menu("English font", $theme.englishFont,
                              choices([Theme.Typeface.inter, Theme.Typeface.system], english, theme.englishFont)) { $0 }
                     }

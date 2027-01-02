@@ -89,6 +89,11 @@ extension SessionHistory {
     // MARK: Checks
 
     static func checkTools() {
+        func tool(_ activity: ToolActivity, _ state: ToolState) -> ChatItem { ChatItem(kind: .tool, text: "", state: state, activity: activity) }
+        let read = tool(.looks([Look(kind: .read, name: "\(place)/a.swift")]), .done)
+        precondition([read, tool(.command("ls"), .done)].workingFiles(in: place) == ["a.swift"])
+        precondition([read, tool(.edits([FileEdit(path: "\(place)/b.md")]), .running)].workingFiles(in: place) == ["b.md"])
+        precondition([read, tool(.command("ls"), .running)].workingFiles(in: place).isEmpty)
         checkDiffs()
         checkStates()
         checkCommands()
