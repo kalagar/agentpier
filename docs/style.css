@@ -13,7 +13,8 @@ body {
   font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
-header, footer, section { width: min(89%, 1280px); margin: auto }
+header, footer, section, .banner { width: min(89%, 1280px); margin: auto }
+.banner { display: block; height: auto; margin-top: 24px }
 header, footer, nav, .brand, h3, .views:not([hidden]) {
   display: flex;
   align-items: center;

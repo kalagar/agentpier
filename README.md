@@ -1,8 +1,8 @@
-# Gorge
+# ![Gorge](docs/gorge-banner.png)
 
 **Claude Code, Codex, GitHub Copilot and Gemini in one Mac window.** Ask Claude to make a change, open a second tab for a Codex review, and run tests beside the chat. Gorge groups chats by project and keeps each chat’s terminals together.
 
-[Website](https://kalagar.github.io/gorge/) · [Run the Mac app](#run-the-mac-app) · [Start a session](#start-a-session) · [Check account usage](#check-account-usage) · [Set up cmux](#set-up-cmux)
+[Website](https://kalagar.github.io/agentpier/) · [Run the Mac app](#run-the-mac-app) · [Start a session](#start-a-session) · [Check account usage](#check-account-usage) · [Set up cmux](#set-up-cmux)
 
 ![An Gorge chat with projects on the left, Claude's edits in the middle and the Changes panel showing the diff](docs/screenshots/changes.png)
 
